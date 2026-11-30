@@ -163,7 +163,7 @@ export default function WalletPage() {
               <Wallet className="w-5 h-5 text-emerald-400" />
             </div>
             <div>
-              <h1 className="font-display italic font-bold text-white text-lg leading-tight">My Wallet</h1>
+              <h1 className="font-display font-bold text-white text-lg leading-tight">My Wallet</h1>
               <p className="text-[12px] text-emerald-400">TouchGift Balance</p>
             </div>
           </div>
@@ -184,7 +184,7 @@ export default function WalletPage() {
               <div className="w-20 h-20 rounded-3xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto mb-4 shadow-[0_0_40px_rgba(16,185,129,0.15)]">
                 <Wallet className="w-10 h-10 text-emerald-400" />
               </div>
-              <h2 className="font-display italic font-bold text-2xl mb-2">Access Your Wallet</h2>
+              <h2 className="font-display font-bold text-2xl mb-2">Access Your Wallet</h2>
               <p className="text-white/50 text-sm">We'll send you a quick OTP to verify it's you.</p>
             </div>
 
@@ -280,7 +280,7 @@ export default function WalletPage() {
             {/* No wallet yet */}
             {!wallet && !loading && (
               <div className="bg-white/5 border border-white/10 rounded-3xl p-8 text-center">
-                <div className="text-4xl mb-3">🎁</div>
+                <Gift className="w-10 h-10 mx-auto mb-3" aria-hidden="true" />
                 <p className="text-white/60 text-sm">No wallet yet.</p>
                 <p className="text-white/30 text-xs mt-1">Open a gift card link to create your wallet automatically.</p>
               </div>
