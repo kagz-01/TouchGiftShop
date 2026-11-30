@@ -24,7 +24,15 @@ export default function ProductGallery({
   is_personalizable,
   materialType = "default",
 }: ProductGalleryProps) {
-  const allImages = images.length > 0 ? images : (image_url ? [image_url] : []);
+  // Merge primary image_url + extra images[] so thumbnails always appear for multi-image products
+  const allImages = (() => {
+    const all: string[] = [];
+    if (image_url) all.push(image_url);
+    for (const img of (images ?? [])) {
+      if (img && img !== image_url) all.push(img);
+    }
+    return all;
+  })();
   const [activeIndex, setActiveIndex] = useState(0);
 
   const [showCustomizer, setShowCustomizer] = useState(false);
