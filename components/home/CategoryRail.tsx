@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import Link from "next/link";
 import { Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -16,14 +16,26 @@ export type CategoryTileData = {
   is18Plus?: boolean;
 };
 
-function Tile({ tile }: { tile: CategoryTileData }) {
+function Tile({
+  tile,
+  onHover,
+}: {
+  tile: CategoryTileData;
+  onHover: (hovered: boolean) => void;
+}) {
   return (
     <Link
       href={tile.href ?? `/shop?category=${tile.slug}`}
+      onMouseEnter={() => onHover(true)}
+      onMouseLeave={() => onHover(false)}
+      onFocus={() => onHover(true)}
+      onBlur={() => onHover(false)}
       className={cn(
-        "group relative w-[230px] sm:w-[260px] shrink-0 overflow-hidden rounded-[1.5rem]",
-        "border border-surface-border card-theme transition-all duration-500 hover:-translate-y-1.5",
-        "hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
+        "group/tile relative w-[230px] sm:w-[260px] shrink-0 overflow-hidden rounded-[1.5rem]",
+        "border border-surface-border card-theme transition-all duration-500",
+        "hover:-translate-y-1.5 hover:shadow-card-hover",
+        "focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none",
+        "cursor-pointer"
       )}
     >
       <div className="relative aspect-[4/5] overflow-hidden bg-gradient-to-br from-brand/10 to-brand/20">
@@ -32,7 +44,7 @@ function Tile({ tile }: { tile: CategoryTileData }) {
             src={tile.heroImage}
             alt={tile.heroName || tile.name}
             loading="lazy"
-            className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
+            className="absolute inset-0 w-full h-full object-cover group-hover/tile:scale-110 transition-transform duration-700 ease-out"
           />
         ) : null}
 
@@ -48,14 +60,19 @@ function Tile({ tile }: { tile: CategoryTileData }) {
           </div>
         )}
 
-        {/* Keeps the label legible over any photograph */}
+        {/* Gradient overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+
         <div className="absolute bottom-0 inset-x-0 p-4">
-          <p className="font-display font-bold text-lg text-white leading-tight mb-1 group-hover:text-gold transition-colors">
+          <p className="font-display font-bold text-lg text-white leading-tight mb-1 group-hover/tile:text-gold transition-colors">
             {tile.name}
           </p>
           <p className="text-xs text-white/75">
             {tile.count} {tile.count === 1 ? "gift" : "gifts"}
+          </p>
+          {/* Browse hint on hover */}
+          <p className="text-xs text-gold/90 opacity-0 group-hover/tile:opacity-100 transition-opacity duration-200 mt-1 font-semibold">
+            Browse →
           </p>
         </div>
       </div>
@@ -71,8 +88,15 @@ export default function CategoryRail({
   totalCount: number;
 }) {
   const [isPaused, setIsPaused] = useState(false);
+  const [tileHovered, setTileHovered] = useState(false);
+
+  const handleTileHover = useCallback((hovered: boolean) => {
+    setTileHovered(hovered);
+  }, []);
 
   if (!tiles.length) return null;
+
+  const paused = isPaused || tileHovered;
 
   // 3 copies to ensure smooth infinite loop across ultra-wide viewports
   const loop = [...tiles, ...tiles, ...tiles];
@@ -100,7 +124,7 @@ export default function CategoryRail({
               onClick={() => setIsPaused((prev) => !prev)}
               aria-label={isPaused ? "Play category marquee" : "Pause category marquee"}
               className="p-2 rounded-full border border-surface-border bg-white dark:bg-white/[0.06] text-theme-body hover:text-brand transition-colors shadow-sm"
-              title={isPaused ? "Play marquee" : "Pause marquee"}
+              title={isPaused ? "Resume" : "Pause"}
             >
               {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
             </button>
@@ -114,17 +138,23 @@ export default function CategoryRail({
         </div>
       </div>
 
-      <div
-        className="relative overflow-x-hidden group w-[calc(100%+3rem)] md:w-[calc(100%+4rem)] -ml-6 md:-ml-8 px-6 md:px-8 [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]"
-      >
+      {/* Paused indicator */}
+      {paused && (
+        <div className="absolute top-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 bg-brand/90 text-white text-[10px] font-semibold px-2.5 py-1 rounded-full shadow pointer-events-none select-none">
+          <Pause className="w-2.5 h-2.5" />
+          paused — click to browse
+        </div>
+      )}
+
+      <div className="relative overflow-x-hidden w-[calc(100%+3rem)] md:w-[calc(100%+4rem)] -ml-6 md:-ml-8 px-6 md:px-8 [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
         <div
           className={cn(
-            "flex gap-4 md:gap-5 pb-4 w-max whitespace-nowrap animate-marquee group-hover:[animation-play-state:paused] focus-within:[animation-play-state:paused]",
-            isPaused && "[animation-play-state:paused]"
+            "flex gap-4 md:gap-5 pb-4 w-max whitespace-nowrap animate-marquee focus-within:[animation-play-state:paused]",
+            paused && "[animation-play-state:paused]"
           )}
         >
           {loop.map((tile, i) => (
-            <Tile key={`${tile.slug}-${i}`} tile={tile} />
+            <Tile key={`${tile.slug}-${i}`} tile={tile} onHover={handleTileHover} />
           ))}
         </div>
       </div>

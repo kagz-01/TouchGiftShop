@@ -78,10 +78,10 @@ const config: Config = {
         "typewriter": "typewriter 3s steps(40) forwards",
         "blink": "blink 0.7s step-end infinite",
         "spin-slow": "spin 3s linear infinite",
-        "marquee": "marquee 40s linear infinite",
-        "marquee-reverse": "marqueeReverse 40s linear infinite",
-        "marquee-vertical": "marqueeVertical 30s linear infinite",
-        "marquee-vertical-reverse": "marqueeVerticalReverse 30s linear infinite",
+        "marquee": "marquee 70s linear infinite",
+        "marquee-reverse": "marqueeReverse 70s linear infinite",
+        "marquee-vertical": "marqueeVertical 55s linear infinite",
+        "marquee-vertical-reverse": "marqueeVerticalReverse 55s linear infinite",
       },
       keyframes: {
         growWidth: {

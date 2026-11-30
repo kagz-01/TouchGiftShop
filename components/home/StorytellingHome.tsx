@@ -907,16 +907,22 @@ export function SolutionSection({ shots }: { shots: CorporateShot[] }) {
 
           {/* RIGHT — marquee, NO Reveal wrapper (Reveal's opacity animation fights CSS transform and causes the glitch)
               Exactly 2× content matches the translateY(-50%) keyframe loop point perfectly */}
-          <div className="hidden lg:grid grid-cols-2 gap-2 overflow-hidden rounded-2xl" style={{ height: "min(60vh, 600px)" }}>
-            {/* Col 1 scrolls down */}
+          <div className="hidden lg:grid grid-cols-2 gap-2 overflow-hidden rounded-2xl group/cols" style={{ height: "min(60vh, 600px)" }}>
+            {/* Col 1 scrolls down — pauses when user hovers the whole panel */}
             <div className="overflow-hidden h-full">
-              <div className="animate-marquee-vertical-reverse" style={{ willChange: "transform" }}>
+              <div
+                className="animate-marquee-vertical-reverse group-hover/cols:[animation-play-state:paused]"
+                style={{ willChange: "transform", animationDuration: "55s" }}
+              >
                 {[...A, ...A].map((g, i) => renderCard(g, i))}
               </div>
             </div>
             {/* Col 2 scrolls up, offset slightly so columns feel naturally staggered */}
             <div className="overflow-hidden h-full" style={{ paddingTop: "60px" }}>
-              <div className="animate-marquee-vertical" style={{ willChange: "transform" }}>
+              <div
+                className="animate-marquee-vertical group-hover/cols:[animation-play-state:paused]"
+                style={{ willChange: "transform", animationDuration: "55s" }}
+              >
                 {[...B, ...B].map((g, i) => renderCard(g, i))}
               </div>
             </div>
@@ -1007,7 +1013,7 @@ export function SocialProof() {
             <div
               className="relative flex overflow-x-hidden group w-[calc(100%+3rem)] md:w-[calc(100%+4rem)] -ml-6 md:-ml-8 px-6 md:px-8 [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]"
             >
-              <div className="animate-marquee flex gap-5 w-max items-stretch group-hover:[animation-play-state:paused]">
+              <div className="animate-marquee flex gap-5 w-max items-stretch group-hover:[animation-play-state:paused]" style={{ animationDuration: "80s" }}>
                 {[...displayReviews, ...displayReviews, ...displayReviews].map((t, i) => (
                   <div 
                     key={i} 
