@@ -36,7 +36,7 @@ export function buildCategoryTabs(categories: ShopCategory[]) {
     ...categories.filter((c) => ["perfumes", "gift-sets"].includes(c.slug)),
     { slug: "flowers", name: "Flowers", count: categories.find((c) => c.slug === "flowers")?.count || 0 },
     { slug: "drinks", name: "Drinks & Spirits", count: categories.find((c) => c.slug === "drinks")?.count || 0 },
-    { slug: "fruits", name: "Fruit Hampers", count: categories.find((c) => c.slug === "fruits")?.count || 0 },
+    { slug: "fruits", name: "Fresh Fruits", count: categories.find((c) => c.slug === "fruits")?.count || 0 },
     { slug: "apparel", name: "Wearables", count: categories.find((c) => c.slug === "apparel")?.count || 0 },
     ...categories.filter(
       (c) => !["perfumes", "gift-sets", "flowers", "drinks", "fruits", "apparel"].includes(c.slug)

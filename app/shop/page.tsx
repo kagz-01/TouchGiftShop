@@ -81,8 +81,13 @@ const SUB_META: Record<string, { title: string; subtitle: string; parent: string
     parent: "Categories",
   },
   "fruits-edibles": {
-    title: "Fruit Hampers & Edibles",
-    subtitle: "Vibrant gourmet fruits, artisanal chocolates, and wholesome indulgence.",
+    title: "Fresh Fruits",
+    subtitle: "Sun-ripened, hand-selected and packed the day it leaves us. From exotic dragon fruit to Kenyan classics.",
+    parent: "Categories",
+  },
+  fruits: {
+    title: "Fresh Fruits",
+    subtitle: "Sun-ripened, hand-selected and packed the day it leaves us. From exotic dragon fruit to Kenyan classics.",
     parent: "Categories",
   },
   apparel: {

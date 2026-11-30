@@ -46,12 +46,12 @@ const GIFT_TILES: GiftTile[] = [
   {
     id: "hampers",
     Icon: Gift,
-    title: "Gift Hampers",
-    sub: "Curated & hand-packed",
-    href: "/shop?category=gift-sets",
-    badge: "Popular",
-    from: "#9B1B5A",
-    to: "#D4A853",
+    title: "Fresh Fruits",
+    sub: "Picked at peak ripeness",
+    href: "/shop?category=fruits",
+    badge: "New",
+    from: "#166534",
+    to: "#16a34a",
   },
   {
     id: "perfumes",

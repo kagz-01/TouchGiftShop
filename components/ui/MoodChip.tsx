@@ -19,10 +19,10 @@ const MOOD_SHOP_HREF: Record<string, string> = {
   corp_appreciation: "/catalog?category=gift-sets",
   corp_milestone: "/catalog?category=awards-trophies",
   corp_welcome: "/catalog?category=gift-sets",
-  hampers: "/catalog?category=gift-sets",
+  hampers: "/shop?category=fruits",
   flowers: "/catalog?category=gift-sets",
-  perfumes: "/catalog?category=perfumes",
-  liquor: "/catalog?category=drinkware",
+  perfumes: "/shop?category=perfumes",
+  liquor: "/shop?category=drinks",
   default: "/shop",
 };
 

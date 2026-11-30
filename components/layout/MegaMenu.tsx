@@ -40,7 +40,7 @@ const VISION_LINES = [
   { slug: "apparel",        label: "Wearables & Apparel", description: "Branded polos, caps, jackets.",      icon: <Shirt className="w-4 h-4" /> },
   { slug: null,             label: "Wine & Spirits",      description: "Bottles worth toasting to.",         icon: <Wine className="w-4 h-4" /> },
   { slug: "flowers",        label: "Fresh Flowers",       description: "Same-day bouquets across Nairobi.",  icon: <Flower2 className="w-4 h-4" /> },
-  { slug: "fruits-edibles", label: "Fruit Hampers",       description: "For hospitals and fruit lovers.",    icon: <Apple className="w-4 h-4" /> },
+  { slug: "fruits", label: "Fresh Fruits",       description: "Sun-ripened, hand-selected daily.",    icon: <Apple className="w-4 h-4" /> },
   { slug: "perfumes",       label: "Luxury Fragrances",     description: "Authentic designer scents.",         icon: <Sparkles className="w-4 h-4" /> },
 ];
 
@@ -57,7 +57,7 @@ export const MEGA_MENU_DATA: MegaMenuCategory[] = [
           { href: "/shop?category=perfumes", label: "Luxury Fragrances", icon: <Sparkles className="w-4 h-4" />, description: "Designer scents for him & her." },
           { href: "/shop?category=flowers", label: "Fresh Flowers", icon: <Flower2 className="w-4 h-4" />, description: "Same-day Nairobi delivery." },
           { href: "/shop?category=drinks", label: "Wine & Spirits", icon: <Wine className="w-4 h-4" />, description: "Alcoholic & non-alcoholic." },
-          { href: "/shop?category=fruits-edibles", label: "Fruit Hampers", icon: <Apple className="w-4 h-4" />, description: "Fresh, healthy, and premium." },
+          { href: "/shop?category=fruits", label: "Fresh Fruits", icon: <Apple className="w-4 h-4" />, description: "Sun-ripened, picked daily." },
         ],
       },
       {

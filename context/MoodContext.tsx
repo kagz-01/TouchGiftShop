@@ -91,9 +91,8 @@ export const MOODS: MoodMeta[] = [
     tagline: "Picked at peak ripeness",
     heroTitle: "Picked for them, not off a shelf",
     heroSub: "Sun-ripened fruit, hand-selected at its sweetest and packed the day it leaves us.",
-    cta: "Taste What's Ripe",
-    soonBadge: "Almost Here",
-    comingSoon: "Our growers are picking right now. Fruit only ever tastes like this when it never sits in a warehouse — so we're building that supply chain first, and the crates go live shortly.",
+    cta: "Shop Fresh Fruits",
+    shopHref: "/shop?category=fruits",
   },
   // ── EMOTIONAL SITUATION MOODS ────────────────────────────────────────────
   {

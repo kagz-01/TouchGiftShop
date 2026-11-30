@@ -77,9 +77,9 @@ const PRESENCE_MESSAGES: Record<Mood | "custom", PresenceMessage[]> = {
     { text: "Leave a memory behind, {name} — it starts with a bottle.", emoji: "💫", cta: "Browse fragrances", ctaHref: "/shop" },
   ],
   hampers: [
-    { text: "Still browsing, {name}? The best gifts overflow.", emoji: "🧺", cta: "Shop hampers", ctaHref: "/shop" },
-    { text: "{name}, abundance looks good on everyone.", emoji: "🍎", cta: "See hampers", ctaHref: "/shop" },
-    { text: "One basket, every reason to celebrate, {name}", emoji: "🎁", cta: "Build a hamper", ctaHref: "/gift-lab" },
+    { text: "Still browsing, {name}? Sun-ripened fruit, picked today.", emoji: "🍎", cta: "Shop Fresh Fruits", ctaHref: "/shop?category=fruits" },
+    { text: "{name}, there's nothing like fruit that never saw a warehouse.", emoji: "🍊", cta: "See what's ripe", ctaHref: "/shop?category=fruits" },
+    { text: "Hand-picked this morning, {name} — the orchard is waiting.", emoji: "🍋", cta: "Browse fruits", ctaHref: "/shop?category=fruits" },
   ],
 };
 

@@ -64,9 +64,13 @@ export const SUBFILTER_REGISTRY: Record<string, SubFilterDef[]> = {
     { label: "Luxury Sets", param: "subcat", value: "luxury" },
   ],
   fruits: [
-    { label: "Fruit Hampers", param: "subcat", value: "hamper" },
-    { label: "Dried Fruits", param: "subcat", value: "dried" },
-    { label: "Exotic Fruits", param: "subcat", value: "exotic" },
+    { label: "Citrus", param: "tag", value: "citrus" },
+    { label: "Tropical", param: "tag", value: "tropical" },
+    { label: "Exotic", param: "tag", value: "exotic" },
+    { label: "Kenyan Local", param: "tag", value: "kenyan" },
+    { label: "Berries", param: "tag", value: "strawberry" },
+    { label: "Per Kg", param: "tag", value: "per-kg" },
+    { label: "Per Piece", param: "tag", value: "per-piece" },
   ],
   apparel: [
     { label: "T-Shirts", param: "subcat", value: "t-shirt" },
