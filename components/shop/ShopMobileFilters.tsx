@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
-import { categoryIcon } from "@/components/shop/CategoryIcons";
+import { categoryIcon, categoryActiveStyle } from "@/components/shop/CategoryIcons";
 import { useShopCategories } from "@/components/shop/useShopCategories";
 import { getSubFilters, groupSubFilters } from "@/components/shop/subfilter-registry";
 import { useTheme } from "@/components/ui/ThemeProvider";
@@ -179,12 +179,14 @@ function SheetOption({
 
 function BarChip({
   active,
+  activeClassName,
   className,
   children,
   staggerDelay,
   ...props
 }: {
   active?: boolean;
+  activeClassName?: string;
   className?: string;
   children: React.ReactNode;
   staggerDelay?: number;
@@ -218,7 +220,7 @@ function BarChip({
       className={cn(
         "shrink-0 flex items-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
         active
-          ? "bg-gradient-brand text-white shadow-[0_0_14px_rgba(155,27,90,0.4)]"
+          ? activeClassName ?? "bg-gradient-brand text-white shadow-[0_0_14px_rgba(155,27,90,0.4)]"
           : "bg-gray-100/80 dark:bg-white/[0.06] text-brand-muted hover:text-brand hover:bg-brand/5 hover:-translate-y-0.5",
         className
       )}
@@ -570,6 +572,7 @@ export function ShopBottomBar() {
               <BarChip
                 key={cat.slug || "all"}
                 active={isActive}
+                activeClassName={categoryActiveStyle(cat.slug)}
                 data-active={isActive}
                 staggerDelay={index * 0.05}
                 onClick={() => (hasDropdown ? setPickerSlug(cat.slug) : chooseCategory(cat.slug))}

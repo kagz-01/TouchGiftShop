@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useCallback, useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { categoryIcon } from "@/components/shop/CategoryIcons";
+import { categoryIcon, categoryActiveStyle } from "@/components/shop/CategoryIcons";
 import { useShopCategories } from "@/components/shop/useShopCategories";
 import {
   SORT_OPTIONS,
@@ -166,7 +166,9 @@ export default function ShopFilterBar() {
                 onClick={() => setCategory(cat.slug)}
                 className={cn(
                   "relative flex items-center gap-2 shrink-0 h-10 pl-1.5 pr-4 rounded-full text-xs font-semibold transition-all duration-300 border snap-start",
-                  isActive ? "bg-brand border-brand text-white shadow-ribbon" : "bg-white/60 hover:bg-white dark:bg-black/20 dark:hover:bg-black/40 border-black/10 dark:border-white/10 hover:border-brand/40",
+                  isActive
+                    ? categoryActiveStyle(cat.slug)
+                    : "bg-white/60 hover:bg-white dark:bg-black/20 dark:hover:bg-black/40 border-black/10 dark:border-white/10 hover:border-brand/40",
                 )}
                 style={!isActive ? {
                   color: "var(--heading-color)",
