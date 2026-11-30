@@ -69,6 +69,9 @@ PREFIX_TO_SLUG = {
     "BAG": ["bags"],
     "CLK": ["clocks"],
     "TCH": ["tech-gadgets"],
+    # Fruits catalog prefixes
+    "FRT": ["fruits"],        # Individual fruits (Fresh Fruits)
+    "HMP": ["fruits", "gift-sets"],  # Fruit hampers & gift boxes
     # Liquor catalog prefixes
     "BRD": ["drinks"],   # Brandy
     "CDR": ["drinks"],   # Cider
@@ -242,10 +245,22 @@ def link_categories() -> Counter:
     by_slug = {r["slug"]: r["id"] for r in inserted}
     print(f"  ✅  created {len(inserted)} categories")
 
-    # 3. Link products
-    products = (
-        sb.table("products").select("id, sku, tags").limit(5000).execute().data or []
-    )
+    # 3. Link products — paginate to get beyond Supabase's 1000-row default cap
+    products = []
+    PAGE = 1000
+    offset = 0
+    while True:
+        page = (
+            sb.table("products")
+            .select("id, sku, tags")
+            .range(offset, offset + PAGE - 1)
+            .execute()
+            .data or []
+        )
+        products.extend(page)
+        if len(page) < PAGE:
+            break
+        offset += PAGE
     rows, orphaned, counts = [], [], Counter()
     for p in products:
         slugs = slugs_for(p)
