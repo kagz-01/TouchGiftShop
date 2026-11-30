@@ -69,6 +69,22 @@ export const metadata: Metadata = {
   ],
 };
 
+/**
+ * Interleaves N arrays round-robin so each vertical column shows a true mix of
+ * categories rather than a single-category silo.
+ * e.g. interleave([A1,A2], [B1,B2], [C1]) → [A1, B1, C1, A2, B2]
+ */
+function interleave<T>(...arrays: T[][]): T[] {
+  const result: T[] = [];
+  const max = Math.max(...arrays.map((a) => a.length));
+  for (let i = 0; i < max; i++) {
+    for (const arr of arrays) {
+      if (i < arr.length) result.push(arr[i]);
+    }
+  }
+  return result;
+}
+
 async function getByCategory(categorySlug: string, limit = 10): Promise<Product[]> {
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -395,7 +411,7 @@ export default async function HomePage() {
       {/* ═══════════════════════════════════════════
           CHAPTER 2: Immediate Discovery (desktop only — mobile uses MobileGiftRail above)
           Answers the hero prompt with live stock ready to send
-          Trending ↓  |  Last Minute Under 3K ↑  |  Fresh Fruits ↓
+          Trending ↓  |  Under Budget Mix ↑  |  Gifting Edit ↓
           ═══════════════════════════════════════════ */}
       <div className="hidden md:block">
         <VerticalProductColumns
@@ -404,6 +420,7 @@ export default async function HomePage() {
           sectionSub="Live stock, ready to send. Same-day across Nairobi."
           columns={[
             {
+              // Col 1: Pure recency — latest additions across every category.
               title: "Trending Now",
               viewAllHref: "/shop",
               products: trending,
@@ -411,16 +428,28 @@ export default async function HomePage() {
               speed: 32,
             },
             {
-              title: "Last Minute",
+              // Col 2: Budget-smart mix — interleave last-minute deals with
+              // fresh fruits so it's never "just liquor or just scent".
+              title: "Under KES 3,000",
               viewAllHref: "/shop?budget=under-5k",
-              products: lastMinute,
+              products: interleave(
+                lastMinute.slice(0, 5),
+                fruits.slice(0, 3),
+                perfume.filter((p) => p.price <= 3000).slice(0, 2)
+              ).slice(0, 10),
               direction: "up",
               speed: 28,
             },
             {
-              title: "Fresh Fruits",
-              viewAllHref: "/shop?category=fruits",
-              products: fruits,
+              // Col 3: Curated editor's mix — fruits, scents, gift sets cycling
+              // so the scroll never reads as a single-department aisle.
+              title: "Gifting Edit",
+              viewAllHref: "/shop",
+              products: interleave(
+                fruits.slice(0, 4),
+                perfume.slice(0, 4),
+                giftSets.slice(0, 4)
+              ).slice(0, 12),
               direction: "down",
               speed: 36,
             },
