@@ -425,7 +425,7 @@ export default async function HomePage() {
               viewAllHref: "/shop",
               products: trending,
               direction: "down",
-              speed: 32,
+              speed: 60,
             },
             {
               // Col 2: Budget-smart mix — interleave last-minute deals with
@@ -438,7 +438,7 @@ export default async function HomePage() {
                 perfume.filter((p) => p.price <= 3000).slice(0, 2)
               ).slice(0, 10),
               direction: "up",
-              speed: 28,
+              speed: 55,
             },
             {
               // Col 3: Curated editor's mix — fruits, scents, gift sets cycling
@@ -451,7 +451,7 @@ export default async function HomePage() {
                 giftSets.slice(0, 4)
               ).slice(0, 12),
               direction: "down",
-              speed: 36,
+              speed: 65,
             },
           ]}
           height={520}

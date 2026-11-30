@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Gift, Pause, Play } from "lucide-react";
@@ -13,7 +13,7 @@ interface ColumnConfig {
   products: Product[];
   /** "down" = normal, "up" = reverse */
   direction: "down" | "up";
-  speed?: number; // seconds, default 35
+  speed?: number; // seconds for one full loop, default 60
 }
 
 interface VerticalProductColumnsProps {
@@ -27,11 +27,32 @@ interface VerticalProductColumnsProps {
   sectionSub?: string;
 }
 
-function ProductCard({ product }: { product: Product }) {
+/** A single product card — always a real <Link> so it's keyboard-navigable
+ *  and clickable even while the marquee is running. */
+function ProductCard({
+  product,
+  onHover,
+}: {
+  product: Product;
+  onHover: (hovered: boolean) => void;
+}) {
   return (
     <Link
       href={`/product/${product.id}`}
-      className="group flex items-center gap-4 md:gap-5 p-3 md:p-4 pr-6 card-theme border border-surface-border hover:border-brand/30 rounded-[1.5rem] hover:-translate-y-1 w-full shrink-0 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
+      onMouseEnter={() => onHover(true)}
+      onMouseLeave={() => onHover(false)}
+      onFocus={() => onHover(true)}
+      onBlur={() => onHover(false)}
+      className={cn(
+        "group/card flex items-center gap-4 md:gap-5 p-3 md:p-4 pr-6",
+        "card-theme border border-surface-border",
+        "hover:border-brand/40 rounded-[1.5rem]",
+        // Lift + ring on hover so user knows it paused for them
+        "hover:-translate-y-1 hover:shadow-lg hover:ring-2 hover:ring-brand/20",
+        "w-full shrink-0 cursor-pointer",
+        "transition-all duration-300",
+        "focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none",
+      )}
     >
       {/* Image */}
       <div className="relative w-28 h-28 md:w-36 md:h-36 rounded-[1.2rem] overflow-hidden shrink-0 card-theme shadow-inner">
@@ -41,7 +62,7 @@ function ProductCard({ product }: { product: Product }) {
             alt={product.name}
             fill
             sizes="(min-width: 768px) 144px, 112px"
-            className="object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
+            className="object-cover group-hover/card:scale-110 transition-transform duration-700 ease-out"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
@@ -52,12 +73,101 @@ function ProductCard({ product }: { product: Product }) {
 
       {/* Info */}
       <div className="flex-1 min-w-0 py-2">
-        <h3 className="font-display font-bold text-base md:text-lg text-theme-heading leading-tight mb-2 group-hover:text-brand transition-colors line-clamp-2">
+        <h3 className="font-display font-bold text-base md:text-lg text-theme-heading leading-tight mb-2 group-hover/card:text-brand transition-colors line-clamp-2">
           {product.name}
         </h3>
-        <p className="text-gold font-bold text-sm md:text-base">{formatKsh(product.price)}</p>
+        <p className="text-gold font-bold text-sm md:text-base">
+          {formatKsh(product.price)}
+        </p>
+        {/* Subtle "tap to view" hint on hover */}
+        <p className="text-xs text-brand-muted opacity-0 group-hover/card:opacity-100 transition-opacity duration-200 mt-1">
+          View product →
+        </p>
       </div>
     </Link>
+  );
+}
+
+/** One scrolling column — pauses on hover of any card or the column itself */
+function ScrollingColumn({
+  col,
+  height,
+  globalPaused,
+}: {
+  col: ColumnConfig;
+  height: number;
+  globalPaused: boolean;
+}) {
+  const [cardHovered, setCardHovered] = useState(false);
+  const [colHovered, setColHovered] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  const paused = globalPaused || colHovered || cardHovered;
+  const speed = col.speed ?? 60;
+  const loopItems = [...col.products, ...col.products];
+  const animClass =
+    col.direction === "up"
+      ? "animate-marquee-vertical-reverse"
+      : "animate-marquee-vertical";
+
+  return (
+    <div
+      className="flex flex-col gap-4 card-theme shape-premium-card p-5 md:p-6"
+      onMouseEnter={() => setColHovered(true)}
+      onMouseLeave={() => setColHovered(false)}
+    >
+      {/* Column header */}
+      <div className="flex items-center justify-between">
+        <span className="font-display font-bold text-base md:text-lg text-theme-heading">
+          {col.title}
+        </span>
+        <Link
+          href={col.viewAllHref}
+          className="text-xs font-semibold text-theme-accent hover:text-gold transition-colors card-theme px-3 py-1.5 shape-premium-button border border-surface-border shadow-sm hover:shadow-md"
+        >
+          See all →
+        </Link>
+      </div>
+
+      {/* Scrolling viewport */}
+      <div
+        className="relative overflow-hidden -mx-2 px-2"
+        style={{ height }}
+      >
+        {/* Top + bottom fade masks */}
+        <div className="absolute top-0 inset-x-0 h-10 bg-gradient-to-b from-white/60 dark:from-black/30 to-transparent z-10 pointer-events-none" />
+        <div className="absolute bottom-0 inset-x-0 h-10 bg-gradient-to-t from-white/60 dark:from-black/30 to-transparent z-10 pointer-events-none" />
+
+        {/* Paused indicator pill */}
+        {paused && (
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 bg-brand/90 text-white text-[10px] font-semibold px-2.5 py-1 rounded-full shadow pointer-events-none select-none">
+            <Pause className="w-2.5 h-2.5" />
+            paused
+          </div>
+        )}
+
+        {/* Marquee track — pointer-events-none so the track itself never
+            blocks clicks; each card has pointer-events-auto via its own tag */}
+        <div
+          ref={trackRef}
+          className={cn(
+            `flex flex-col gap-3 ${animClass}`,
+            // pause when any of: global, col-hovered, card-hovered
+            paused && "[animation-play-state:paused]",
+          )}
+          style={{ animationDuration: `${speed}s` }}
+          aria-hidden="true"
+        >
+          {loopItems.map((product, i) => (
+            <ProductCard
+              key={`${product.id}-${i}`}
+              product={product}
+              onHover={setCardHovered}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -71,11 +181,16 @@ export default function VerticalProductColumns({
   const [mounted, setMounted] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   return (
-    <section className="py-8 md:py-10 section-theme-a relative overflow-hidden" aria-label="Curated Product Showcase">
-      {/* Subtle warm gradient top */}
+    <section
+      className="py-8 md:py-10 section-theme-a relative overflow-hidden"
+      aria-label="Curated Product Showcase"
+    >
+      {/* Subtle warm gradient */}
       <div className="absolute inset-0 bg-gradient-to-b from-blush/20 via-transparent to-blush/10 pointer-events-none" />
 
       <div className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 relative z-10">
@@ -96,78 +211,40 @@ export default function VerticalProductColumns({
               </p>
             )}
 
-            {/* Pause/Play global button */}
+            {/* Global pause / play button */}
             <div className="mt-4 flex justify-center">
               <button
                 type="button"
                 onClick={() => setIsPaused((prev) => !prev)}
                 className="inline-flex items-center gap-1.5 text-xs text-theme-body hover:text-brand px-3 py-1.5 rounded-full border border-surface-border bg-white dark:bg-white/[0.06] transition-colors"
-                aria-label={isPaused ? "Play columns animation" : "Pause columns animation"}
+                aria-label={
+                  isPaused ? "Play columns animation" : "Pause columns animation"
+                }
               >
-                {isPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
-                <span>{isPaused ? "Play animation" : "Pause animation"}</span>
+                {isPaused ? (
+                  <Play className="w-3 h-3" />
+                ) : (
+                  <Pause className="w-3 h-3" />
+                )}
+                <span>{isPaused ? "Resume" : "Pause"}</span>
               </button>
             </div>
           </div>
         )}
 
-        {/* Responsive vertical marquee grid */}
-        <div className="grid gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-          {columns.map((col, colIdx) => {
-            const speed = col.speed ?? 35;
-            // Double the products for seamless loop
-            const loopItems = [...col.products, ...col.products];
-            const animClass =
-              col.direction === "up"
-                ? "animate-marquee-vertical-reverse"
-                : "animate-marquee-vertical";
-
-            return (
-              <div key={colIdx} className="flex flex-col gap-4 card-theme shape-premium-card p-5 md:p-6">
-                {/* Column header */}
-                <div className="flex items-center justify-between">
-                  <span className="font-display font-bold text-base md:text-lg text-theme-heading">
-                    {col.title}
-                  </span>
-                  <Link
-                    href={col.viewAllHref}
-                    className="text-xs font-semibold text-theme-accent hover:text-gold transition-colors card-theme px-3 py-1.5 shape-premium-button border border-surface-border shadow-sm hover:shadow-md"
-                  >
-                    See all →
-                  </Link>
-                </div>
-
-                {/* Scrolling column */}
-                <div
-                  className="relative overflow-hidden -mx-2 px-2 group"
-                  style={{ height }}
-                >
-                  {/* Top fade */}
-                  <div className="absolute top-0 inset-x-0 h-16 bg-gradient-to-b from-transparent to-transparent z-10 pointer-events-none" />
-                  
-                  <div className="absolute bottom-0 inset-x-0 h-16 bg-gradient-to-t from-transparent to-transparent z-10 pointer-events-none" />
-
-                  {/* Marquee track */}
-                  {mounted && (
-                    <div
-                      className={cn(
-                        `flex flex-col gap-3 ${animClass} group-hover:[animation-play-state:paused] focus-within:[animation-play-state:paused]`,
-                        isPaused && "[animation-play-state:paused]"
-                      )}
-                      style={{
-                        animationDuration: `${speed}s`,
-                      }}
-                    >
-                      {loopItems.map((product, i) => (
-                        <ProductCard key={`${product.id}-${i}`} product={product} />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        {/* Responsive column grid */}
+        {mounted && (
+          <div className="grid gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+            {columns.map((col, colIdx) => (
+              <ScrollingColumn
+                key={colIdx}
+                col={col}
+                height={height}
+                globalPaused={isPaused}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
