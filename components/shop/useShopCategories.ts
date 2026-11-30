@@ -10,14 +10,16 @@ export type ShopCategory = { slug: string; name: string; count: number };
  * newly imported product line appears in the nav without a deploy.
  */
 export const FALLBACK_CATEGORIES: ShopCategory[] = [
-  { slug: "stationery-office", name: "Stationery & Office", count: 91 },
-  { slug: "gift-sets", name: "Gift Sets & Hampers", count: 75 },
-  { slug: "drinkware", name: "Drinkware", count: 50 },
-  { slug: "awards-trophies", name: "Awards & Trophies", count: 45 },
-  { slug: "accessories", name: "Accessories", count: 43 },
-  { slug: "bags", name: "Bags", count: 16 },
-  { slug: "clocks", name: "Clocks & Timepieces", count: 14 },
-  { slug: "tech-gadgets", name: "Tech & Gadgets", count: 7 },
+  { slug: "gift-sets",         name: "Gift Sets & Hampers",  count: 75 },
+  { slug: "perfumes",          name: "Luxury Fragrances",    count: 289 },
+  { slug: "fruits",            name: "Fresh Fruits",         count: 29 },
+  { slug: "stationery-office", name: "Stationery & Office",  count: 91 },
+  { slug: "drinkware",         name: "Drinkware",            count: 50 },
+  { slug: "awards-trophies",   name: "Awards & Trophies",    count: 45 },
+  { slug: "accessories",       name: "Accessories",          count: 43 },
+  { slug: "bags",              name: "Bags",                 count: 16 },
+  { slug: "clocks",            name: "Clocks & Timepieces",  count: 14 },
+  { slug: "tech-gadgets",      name: "Tech & Gadgets",       count: 7 },
 ];
 
 export function useShopCategories(): ShopCategory[] {

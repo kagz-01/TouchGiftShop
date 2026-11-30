@@ -24,7 +24,7 @@ const TAXONOMY = new Set([
   "apparel",
   "flowers",
   "perfumes",
-  "fruits-edibles",
+  "fruits",          // canonical — "fruits-edibles" is a legacy alias below
   "drinks",
 ]);
 
@@ -58,10 +58,15 @@ const LEGACY: Record<string, string[]> = {
   "bath-body-gifts": ["gift-sets"],
   "spa-experience-vouchers": ["gift-sets"],
 
-  // Deliberately absent: gourmet, chocolates, fruits, whisky-hampers.
-  // Their only home is `fruits-edibles`, which has no stock yet, so they fall
-  // through to [] and show the full catalog instead of an empty grid. Point
-  // new links straight at `fruits-edibles` once edibles are imported.
+  // Deliberately absent: gourmet, chocolates, whisky-hampers.
+  // Map legacy fruit-related slugs to the live "fruits" category.
+
+  // Legacy fruit slugs → "fruits"
+  "fruits-edibles": ["fruits"],
+  gourmet: ["fruits"],
+  "gourmet-gifts": ["fruits"],
+  chocolates: ["fruits"],
+  "fruit-hampers": ["fruits"],
 
   // No equivalent — occasions, audiences and segments must not filter
   birthdays: [],

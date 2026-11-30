@@ -280,14 +280,28 @@ export default function MegaMenu() {
   // Categories are built from the live list so a newly imported product line
   // shows up here without a deploy. Only the hand-written edits stay.
   const menus = useMemo(() => {
+    // Client-side display name overrides — guards against stale API cache
+    // returning old DB names before the route.ts normalisation kicks in.
+    const DISPLAY_NAMES: Record<string, string> = {
+      fruits:          "Fresh Fruits",
+      "gift-sets":     "Gift Sets & Hampers",
+      perfumes:        "Luxury Fragrances",
+      drinks:          "Drinks & Spirits",
+      flowers:         "Fresh Flowers",
+    };
+    // Slugs that must never appear in the nav (legacy / superseded).
+    const SUPPRESS_SLUGS = new Set(["fruits-edibles", "fruit-hampers", "hampers"]);
+
     const shopByCategory: MegaMenuSection = {
       title: "Shop by Category",
-      links: categories.map((c) => ({
-        href: `/shop?category=${c.slug}`,
-        label: c.name,
-        icon: categoryIcon(c.slug),
-        description: `${c.count} product${c.count === 1 ? "" : "s"} in stock.`,
-      })),
+      links: categories
+        .filter((c) => !SUPPRESS_SLUGS.has(c.slug))
+        .map((c) => ({
+          href: `/shop?category=${c.slug}`,
+          label: DISPLAY_NAMES[c.slug] ?? c.name,
+          icon: categoryIcon(c.slug),
+          description: `${c.count} product${c.count === 1 ? "" : "s"} in stock.`,
+        })),
     };
 
     const expandingRange: MegaMenuSection = {
