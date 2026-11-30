@@ -32,7 +32,7 @@ const STEPS = [
     body: "Pick 3–10 items, add your logo, list recipients — we package and deliver.",
     cta: "Build Hamper",
     tab: "hamper",
-    color: "text-indigo-600 bg-indigo-50 border-indigo-100",
+    color: "text-blue-600 bg-blue-50 border-blue-100",
   },
   {
     id: "pool",

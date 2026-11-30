@@ -44,7 +44,7 @@ const PATHS = [
     headline: "My team wants to pool money for a gift",
     sub: "Create a shared gift fund, share a link — colleagues contribute towards one great gift",
     badge: "Teams Love This",
-    badgeColor: "bg-indigo-100 text-indigo-700 border-indigo-200",
+    badgeColor: "bg-blue-100 text-blue-700 border-blue-200",
     cta: "Create a Pool →",
     ctaStyle: "bg-white hover:bg-gray-50 text-gray-900 border border-gray-200 hover:border-amber-300",
   },

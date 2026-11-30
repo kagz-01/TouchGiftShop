@@ -140,7 +140,7 @@ const CORPORATE_PACKS: CorporatePack[] = [
     description: "Deep comfort and wellness gifts for maternity/paternity, sick leave, or mental health weeks.",
     badge: "Care & Empathy",
     baseUnitPrice: 3600,
-    gradient: "from-rose-500/10 to-purple-600/10 border-rose-300/30",
+    gradient: "from-rose-500/10 to-pink-600/10 border-rose-300/30",
     Icon: Flower2,
     defaultItems: [
       { id: "p25", name: "Ultra-Soft Microfiber Travel Blanket", unitCost: 1200, category: "comfort" },
