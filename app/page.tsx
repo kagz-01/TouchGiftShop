@@ -178,6 +178,7 @@ type CategoryTile = {
  */
 async function getCategoryTiles(): Promise<CategoryTile[]> {
   const wanted = [
+    "fruits",
     "gift-sets",
     "perfumes",
     "stationery-office",
@@ -221,6 +222,7 @@ async function getCategoryTiles(): Promise<CategoryTile[]> {
   }
 
   const categoryMeta: Record<string, { displayName: string; badge?: string }> = {
+    "fruits": { displayName: "Fresh Fruits", badge: "New 🍎" },
     "gift-sets": { displayName: "Gift Sets & Hampers", badge: "Curated" },
     "perfumes": { displayName: "Designer Fragrances", badge: "Authentic" },
     "stationery-office": { displayName: "Stationery & Office", badge: "Corporate" },
@@ -297,7 +299,7 @@ async function getFeaturedProducts() {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  const [trending, lastMinute, perfume, giftSets, corporateShots, perfumeStats, categoryTiles] =
+  const [trending, lastMinute, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles] =
     await Promise.all([
       supabase
         .from("products")
@@ -322,6 +324,7 @@ async function getFeaturedProducts() {
       // first product moment under the hero rather than a slot further down.
       getByCategory("perfumes", 10),
       getByCategory("gift-sets", 10),
+      getByCategory("fruits", 10),
 
       // Count + price floor drive the sub-headline, so the copy can't go stale
       // when stock or pricing changes.
@@ -352,15 +355,15 @@ async function getFeaturedProducts() {
       getCategoryTiles(),
     ]);
 
-  [trending, lastMinute, perfume, giftSets].forEach((list) =>
+  [trending, lastMinute, perfume, giftSets, fruits].forEach((list) =>
     optimizeProductImagesList(list)
   );
 
-  return { trending, lastMinute, perfume, giftSets, corporateShots, perfumeStats, categoryTiles };
+  return { trending, lastMinute, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles };
 }
 
 export default async function HomePage() {
-  const { trending, lastMinute, perfume, giftSets, corporateShots, perfumeStats, categoryTiles } =
+  const { trending, lastMinute, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles } =
     await getFeaturedProducts();
 
   return (
@@ -392,7 +395,7 @@ export default async function HomePage() {
       {/* ═══════════════════════════════════════════
           CHAPTER 2: Immediate Discovery (desktop only — mobile uses MobileGiftRail above)
           Answers the hero prompt with live stock ready to send
-          Trending ↓  |  Last Minute Under 5K ↑  |  Designer Scents ↓
+          Trending ↓  |  Last Minute Under 3K ↑  |  Fresh Fruits ↓
           ═══════════════════════════════════════════ */}
       <div className="hidden md:block">
         <VerticalProductColumns
@@ -415,9 +418,9 @@ export default async function HomePage() {
               speed: 28,
             },
             {
-              title: "Perfumes",
-              viewAllHref: "/shop?category=perfumes",
-              products: perfume,
+              title: "Fresh Fruits",
+              viewAllHref: "/shop?category=fruits",
+              products: fruits,
               direction: "down",
               speed: 36,
             },
@@ -455,7 +458,7 @@ export default async function HomePage() {
 
       {/* ═══════════════════════════════════════════
           CHAPTER 7: Curated Collections (Deep Product Showcase)
-          Hampers ←  |  Perfumes →
+          Hampers ←  |  Fresh Fruits ↓  |  Perfumes →
           ═══════════════════════════════════════════ */}
       <div className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 space-y-0">
         <FeaturedRow
@@ -467,6 +470,17 @@ export default async function HomePage() {
           tint="cool"
           marqueeDirection="left"
         />
+        {fruits.length > 0 && (
+          <FeaturedRow
+            title="Fresh From The Orchard 🍎"
+            subtitle={`${fruits.length} sun-ripened varieties, hand-selected and packed today`}
+            products={fruits}
+            viewAllHref="/shop?category=fruits"
+            viewAllLabel="Shop fresh fruits"
+            tint="cool"
+            marqueeDirection="right"
+          />
+        )}
         <FeaturedRow
           title="The one they'll wear on you."
           subtitle={
