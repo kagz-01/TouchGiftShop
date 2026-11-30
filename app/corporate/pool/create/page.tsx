@@ -32,7 +32,7 @@ type PoolConfig = {
 const OCCASIONS = [
   { id: "birthday", label: "Birthday", Icon: Cake, color: "from-pink-400 to-rose-400" },
   { id: "work_anniversary", label: "Work Anniversary", Icon: PartyPopper, color: "from-teal-400 to-cyan-400" },
-  { id: "farewell", label: "Farewell / Send-off", Icon: Hand, color: "from-blue-400 to-indigo-400" },
+  { id: "farewell", label: "Farewell / Send-off", Icon: Hand, color: "from-blue-400 to-sky-500" },
   { id: "promotion", label: "Promotion", Icon: Trophy, color: "from-amber-400 to-yellow-400" },
   { id: "new_baby", label: "New Baby", Icon: Baby, color: "from-emerald-400 to-teal-400" },
   { id: "get_well", label: "Get Well Soon", Icon: Flower2, color: "from-coral to-pink-400" },

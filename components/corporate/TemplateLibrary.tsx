@@ -127,7 +127,7 @@ const CATEGORY_STYLES: Record<string, { icon: React.ReactNode; gradient: string 
   holiday: { icon: <TreePine className="w-6 h-6" />, gradient: "from-emerald-500 to-teal-500" },
   event: { icon: <PartyPopper className="w-6 h-6" />, gradient: "from-coral to-pink-400" },
   executive: { icon: <Gift className="w-6 h-6" />, gradient: "from-brand to-brand-deep" },
-  milestone: { icon: <Users className="w-6 h-6" />, gradient: "from-blue-500 to-indigo-400" },
+  milestone: { icon: <Users className="w-6 h-6" />, gradient: "from-blue-500 to-sky-400" },
   sympathy: { icon: <HeartHandshake className="w-6 h-6" />, gradient: "from-slate-400 to-gray-500" },
 };
 
