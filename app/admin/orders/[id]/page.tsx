@@ -227,12 +227,12 @@ export default function AdminOrderDetailPage() {
         </button>
 
         {/* Header */}
-        <div className="flex items-start justify-between mb-6">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-2 mb-6">
+          <div className="min-w-0">
             <h1 className="font-display text-xl font-bold text-gray-900">
               Gift for {order.recipient_name}
             </h1>
-            <p className="text-sm text-gray-500 font-mono">{order.id}</p>
+            <p className="text-xs sm:text-sm text-gray-500 font-mono break-all">{order.id}</p>
           </div>
           <span className={`px-3 py-1 rounded-full text-sm font-medium ${
             order.status === "delivered" ? "bg-green-100 text-green-700" :

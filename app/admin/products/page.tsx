@@ -502,21 +502,21 @@ export default function AdminProductsPage() {
     >
       <div>
         {/* Search + Filters */}
-        <div className="flex flex-wrap gap-3 mb-4">
-          <div className="relative flex-1 min-w-[220px]">
+        <div className="flex flex-wrap gap-2.5 sm:gap-3 mb-4">
+          <div className="relative w-full sm:flex-1 sm:min-w-[220px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search products, SKU, slug…"
-              className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand"
+              className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand min-h-[42px]"
             />
           </div>
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand"
+            className="flex-1 sm:flex-none px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-brand min-h-[42px]"
           >
             <option value="all">All Categories</option>
             {categories.map((c) => (
@@ -528,7 +528,7 @@ export default function AdminProductsPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand"
+            className="flex-1 sm:flex-none px-3 py-2.5 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-brand min-h-[42px]"
           >
             <option value="all">All Status</option>
             <option value="published">Published</option>
@@ -625,8 +625,153 @@ export default function AdminProductsPage() {
             <p className="text-gray-500">No products found</p>
           </div>
         ) : viewMode === "table" ? (
-          <div className="bg-white rounded-2xl border border-stone-200 overflow-x-auto shadow-sm">
-            <table className="w-full text-sm">
+          <>
+            {/* Mobile Product Quick-Edit Cards */}
+            <div className="md:hidden space-y-3">
+              {products.map((p) => {
+                const d = inlineDrafts[p.id] ?? {
+                  price: String(p.price),
+                  sale_price: p.sale_price != null ? String(p.sale_price) : "",
+                  stock_quantity: p.stock_quantity != null ? String(p.stock_quantity) : "",
+                  status: p.status,
+                };
+                return (
+                  <div
+                    key={p.id}
+                    className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm space-y-3"
+                  >
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(p.id)}
+                        onChange={() => toggleSelect(p.id)}
+                        className="mt-1 w-4 h-4 accent-[#9B1B5A]"
+                      />
+                      <div className="w-12 h-12 rounded-xl bg-stone-100 overflow-hidden shrink-0">
+                        {p.image_url && (
+                          <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-sm text-[#1A000A] line-clamp-2 leading-snug">
+                          {p.name}
+                        </p>
+                        <p className="text-[11px] font-mono text-gray-400 truncate mt-0.5">
+                          {p.sku || p.slug}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleStock(p)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 min-h-[32px] ${
+                          p.in_stock ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+                        }`}
+                      >
+                        {p.in_stock ? "In Stock" : "Out"}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-gray-400 mb-0.5">
+                          Price
+                        </label>
+                        <input
+                          type="number"
+                          value={d.price}
+                          onChange={(e) =>
+                            setInlineDrafts((prev) => ({
+                              ...prev,
+                              [p.id]: { ...d, price: e.target.value },
+                            }))
+                          }
+                          className="w-full px-2.5 py-2 rounded-xl border border-stone-200 text-xs font-bold min-h-[40px]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-gray-400 mb-0.5">
+                          Sale
+                        </label>
+                        <input
+                          type="number"
+                          placeholder="—"
+                          value={d.sale_price}
+                          onChange={(e) =>
+                            setInlineDrafts((prev) => ({
+                              ...prev,
+                              [p.id]: { ...d, sale_price: e.target.value },
+                            }))
+                          }
+                          className="w-full px-2.5 py-2 rounded-xl border border-stone-200 text-xs min-h-[40px]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-gray-400 mb-0.5">
+                          Qty
+                        </label>
+                        <input
+                          type="number"
+                          placeholder="∞"
+                          value={d.stock_quantity}
+                          onChange={(e) =>
+                            setInlineDrafts((prev) => ({
+                              ...prev,
+                              [p.id]: { ...d, stock_quantity: e.target.value },
+                            }))
+                          }
+                          className="w-full px-2.5 py-2 rounded-xl border border-stone-200 text-xs min-h-[40px]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={d.status}
+                        onChange={(e) =>
+                          setInlineDrafts((prev) => ({
+                            ...prev,
+                            [p.id]: { ...d, status: e.target.value },
+                          }))
+                        }
+                        className="px-2.5 py-2 rounded-xl border border-stone-200 text-xs bg-white min-h-[42px]"
+                      >
+                        <option value="published">Published</option>
+                        <option value="draft">Draft</option>
+                        <option value="archived">Archived</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={inlineSavingId === p.id}
+                        onClick={() => handleInlineSave(p)}
+                        className="flex-1 py-2 px-3 rounded-xl bg-[#1A000A] text-white text-xs font-bold hover:bg-[#9B1B5A] min-h-[42px]"
+                      >
+                        {inlineSavingId === p.id ? "Saving…" : "Save Row"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(p)}
+                        className="px-3 py-2 rounded-xl bg-stone-100 text-gray-800 hover:bg-stone-200 min-h-[42px] inline-flex items-center gap-1 text-xs font-semibold"
+                        title="Full editor"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(p.id)}
+                        className="p-2.5 rounded-xl bg-red-50 text-red-500 hover:bg-red-100 min-h-[42px] min-w-[42px] flex items-center justify-center"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block bg-white rounded-2xl border border-stone-200 overflow-x-auto shadow-sm">
+              <table className="w-full text-sm">
               <thead>
                 <tr className="bg-[#FAF7F5] border-b border-stone-200 text-left text-xs font-bold uppercase tracking-wider text-gray-500">
                   <th className="px-3 py-3 w-10">
@@ -773,6 +918,7 @@ export default function AdminProductsPage() {
               </tbody>
             </table>
           </div>
+          </>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {products.map((product) => (

@@ -3,6 +3,7 @@
 import { useEffect, useState, Suspense } from "react";
 import { usePathname } from "next/navigation";
 import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
+import ConsentBanner from "@/components/analytics/ConsentBanner";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import BottomNav from "@/components/layout/BottomNav";
@@ -92,6 +93,14 @@ export default function LayoutWrapper({
           {!isAdmin && !isPortal && <GiftChatWidget />}
         </main>
         {legalStrip && <LegalStrip kraPin={kraPin ?? null} regNo={regNo ?? null} />}
+        {!isAdmin && !isPortal && (
+          <>
+            <Suspense fallback={null}>
+              <AnalyticsTracker />
+            </Suspense>
+            <ConsentBanner />
+          </>
+        )}
         {/* Corporate mobile bottom nav — mirrors the main platform nav for corporate context */}
         {!isAdmin && <CorporateBottomNav />}
       </>
@@ -128,6 +137,7 @@ export default function LayoutWrapper({
       <MoodPresenceToast userName={userName} />
       {/* PWA 4-second intelligent install prompt */}
       <PWAInstallPrompt />
+      <ConsentBanner />
     </>
   );
 }

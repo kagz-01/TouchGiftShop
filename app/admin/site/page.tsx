@@ -216,12 +216,12 @@ export default function AdminSiteStudioPage() {
         </div>
         {/* Simulated Search + Nav */}
         <div className="p-4 space-y-3 bg-[#FAF7F5]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex-1 min-w-[220px] max-w-md px-3.5 py-2 rounded-full bg-white border border-stone-200 text-xs text-gray-400 flex items-center gap-2">
-              <Search className="w-3.5 h-3.5" />
-              {config.searchPlaceholder}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="w-full sm:flex-1 sm:min-w-[220px] max-w-md px-3.5 py-2 rounded-full bg-white border border-stone-200 text-xs text-gray-400 flex items-center gap-2 truncate">
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{config.searchPlaceholder}</span>
             </div>
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="px-3 py-1.5 rounded-full border border-[#9B1B5A]/30 text-[#9B1B5A] font-semibold bg-white">
                 {config.corporateCtaLabel} → {config.corporateCtaHref}
               </span>
@@ -257,20 +257,20 @@ export default function AdminSiteStudioPage() {
       </div>
 
       {/* Studio Mode Tabs */}
-      <div className="flex flex-wrap gap-2 mb-5">
+      <div className="flex gap-2 mb-5 overflow-x-auto pb-1.5 -mx-1 px-1">
         {[
-          { id: "menus" as StudioTab, label: "MegaMenu & Dropdown Links", icon: <LayoutGrid className="w-4 h-4" /> },
-          { id: "homepage" as StudioTab, label: "Homepage Hero & Cutoff Ops", icon: <Home className="w-4 h-4" /> },
-          { id: "banners" as StudioTab, label: "Announcement Bar & CTAs", icon: <Megaphone className="w-4 h-4" /> },
-          { id: "search" as StudioTab, label: "Search Placeholder & Tags", icon: <Search className="w-4 h-4" /> },
-          { id: "overrides" as StudioTab, label: "Expanding Range & Nav Rules", icon: <Sparkles className="w-4 h-4" /> },
-          { id: "seo" as StudioTab, label: "SEO & Google Search", icon: <Globe className="w-4 h-4" /> },
+          { id: "menus" as StudioTab, label: "MegaMenu & Links", icon: <LayoutGrid className="w-4 h-4 shrink-0" /> },
+          { id: "homepage" as StudioTab, label: "Homepage & Cutoff", icon: <Home className="w-4 h-4 shrink-0" /> },
+          { id: "banners" as StudioTab, label: "Announcements & CTAs", icon: <Megaphone className="w-4 h-4 shrink-0" /> },
+          { id: "search" as StudioTab, label: "Search & Tags", icon: <Search className="w-4 h-4 shrink-0" /> },
+          { id: "overrides" as StudioTab, label: "Range & Nav Rules", icon: <Sparkles className="w-4 h-4 shrink-0" /> },
+          { id: "seo" as StudioTab, label: "SEO, Analytics & Consent", icon: <Globe className="w-4 h-4 shrink-0" /> },
         ].map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveStudioTab(tab.id)}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border transition-colors min-h-[42px] ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-colors min-h-[44px] whitespace-nowrap shrink-0 ${
               activeStudioTab === tab.id
                 ? "bg-[#1A000A] text-white border-[#1A000A]"
                 : "bg-white text-gray-700 border-stone-200 hover:bg-stone-50"
@@ -1602,25 +1602,142 @@ export default function AdminSiteStudioPage() {
 
                 <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
                   <h3 className="font-display font-bold text-lg text-[#1A000A]">
-                    Google Search Console Verification
+                    Google Search Console & GA4 Analytics
                   </h3>
                   <p className="text-xs text-gray-500">
-                    Paste only the verification token string from Google Search Console HTML tag method.
+                    Paste your Google verification token (or full <code>&lt;meta&gt;</code> tag — we auto-extract it) and optional Google Analytics 4 Measurement ID.
                   </p>
-                  <input
-                    type="text"
-                    placeholder="Optional google-site-verification token"
-                    value={config.seo.googleSiteVerification || ""}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        seo: { ...prev.seo, googleSiteVerification: e.target.value },
-                      }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono"
-                  />
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Google Site Verification Token
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Optional google-site-verification token"
+                        value={config.seo.googleSiteVerification || ""}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const match = raw.match(/content=["']([^"']+)["']/i);
+                          const cleaned = match ? match[1].trim() : raw;
+                          setConfig((prev) => ({
+                            ...prev,
+                            seo: { ...prev.seo, googleSiteVerification: cleaned },
+                          }));
+                        }}
+                        className="w-full px-3 py-2.5 rounded-xl border border-stone-200 text-xs font-mono min-h-[42px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Google Analytics 4 (GA4) Measurement ID
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. G-XXXXXXXXXX"
+                        value={config.seo.ga4MeasurementId || ""}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            seo: { ...prev.seo, ga4MeasurementId: e.target.value.trim() },
+                          }))
+                        }
+                        className="w-full px-3 py-2.5 rounded-xl border border-stone-200 text-xs font-mono min-h-[42px]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
+                  <h3 className="font-display font-bold text-lg text-[#1A000A]">
+                    Visitor Location & Privacy Consent Banner
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Controls the bottom-left consent prompt on the storefront before recording Geo-IP city/country, optional GPS area, and GA4 events.
+                  </p>
+                  <div className="space-y-2.5">
+                    <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#FAF7F5] border border-stone-200 cursor-pointer min-h-[44px]">
+                      <span className="text-xs font-semibold text-[#1A000A]">
+                        Require visitor consent banner before tracking location & GA4
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={config.seo.consentEnabled ?? true}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            seo: { ...prev.seo, consentEnabled: e.target.checked },
+                          }))
+                        }
+                        className="w-4 h-4 accent-[#9B1B5A]"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#FAF7F5] border border-stone-200 cursor-pointer min-h-[44px]">
+                      <span className="text-xs font-semibold text-[#1A000A]">
+                        Offer optional GPS delivery-neighborhood checkbox inside banner
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={config.seo.allowGpsPrompt ?? true}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            seo: { ...prev.seo, allowGpsPrompt: e.target.checked },
+                          }))
+                        }
+                        className="w-4 h-4 accent-[#9B1B5A]"
+                      />
+                    </label>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Consent Banner Heading
+                      </label>
+                      <input
+                        type="text"
+                        value={config.seo.consentTitle || ""}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            seo: { ...prev.seo, consentTitle: e.target.value },
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-semibold min-h-[40px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Consent Banner Description
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={config.seo.consentMessage || ""}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            seo: { ...prev.seo, consentMessage: e.target.value },
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs resize-none"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Sticky Mobile Publish Bar */}
+          {isDirty && (
+            <div className="lg:hidden fixed bottom-[calc(4.4rem+env(safe-area-inset-bottom,0px))] inset-x-3 z-30">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSave}
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-[#9B1B5A] text-white text-xs font-bold shadow-[0_12px_30px_rgba(155,27,90,0.45)] min-h-[46px]"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                Publish Draft Changes Live
+              </button>
             </div>
           )}
         </>

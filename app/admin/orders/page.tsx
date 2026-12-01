@@ -125,12 +125,12 @@ export default function AdminOrdersPage() {
         </div>
 
         {/* Status filters */}
-        <div className="flex gap-2 mb-6 flex-wrap">
+        <div className="flex gap-2 mb-5 overflow-x-auto pb-1 -mx-1 px-1">
           {STATUS_FILTERS.map((s) => (
             <button
               key={s}
               onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
                 statusFilter === s
                   ? "bg-brand text-white"
                   : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
@@ -141,7 +141,7 @@ export default function AdminOrdersPage() {
           ))}
         </div>
 
-        {/* Orders table */}
+        {/* Orders list (mobile cards + desktop table) */}
         {loading ? (
           <div className="space-y-3">
             {[1, 2, 3, 4, 5].map((i) => (
@@ -154,9 +154,93 @@ export default function AdminOrdersPage() {
             <p className="text-gray-500">No orders found</p>
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+          <>
+            {/* Mobile Action Cards */}
+            <div className="md:hidden space-y-3">
+              {orders.map((order) => {
+                const config = STATUS_CONFIG[order.status];
+                return (
+                  <div
+                    key={order.id}
+                    className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-[#1A000A] truncate">
+                          {order.recipient_name}
+                        </p>
+                        <p className="text-xs text-gray-500 font-mono">
+                          {order.recipient_phone} · #{order.id.slice(0, 8)}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                          config?.color || "bg-gray-100 text-gray-600"
+                        }`}
+                      >
+                        {config?.label || order.status}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs bg-[#FAF7F5] rounded-xl px-3 py-2 border border-stone-200/70">
+                      <span className="text-gray-700 truncate font-medium">
+                        {order.products?.name || "Custom Gift Order"}
+                      </span>
+                      <span className="font-bold text-[#1A000A] shrink-0">
+                        {formatKsh(order.total_amount)}
+                      </span>
+                    </div>
+
+                    {(order.recipient_pin_requested && !order.delivery_lat) ||
+                    (order.rider_token && order.status === "dispatched") ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {order.recipient_pin_requested && !order.delivery_lat && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">
+                            <MapPin className="w-3 h-3" /> Pin pending
+                          </span>
+                        )}
+                        {order.rider_token && order.status === "dispatched" && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-100 text-orange-700">
+                            <Truck className="w-3 h-3" /> Rider active
+                          </span>
+                        )}
+                      </div>
+                    ) : null}
+
+                    <div className="flex items-center gap-2 pt-1">
+                      {NEXT_STAGE[order.status] && (
+                        <button
+                          type="button"
+                          disabled={advancingId === order.id}
+                          onClick={() =>
+                            handleAdvanceStatus(order.id, NEXT_STAGE[order.status].status)
+                          }
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-[#9B1B5A] text-white hover:bg-[#7A1345] transition-colors disabled:opacity-50 min-h-[44px]"
+                        >
+                          {advancingId === order.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          )}
+                          {NEXT_STAGE[order.status].label}
+                        </button>
+                      )}
+                      <Link
+                        href={`/admin/orders/${order.id}`}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-stone-100 text-[#1A000A] hover:bg-stone-200 transition-colors min-h-[44px]"
+                      >
+                        Manage <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block bg-white rounded-2xl border border-gray-200 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
                     <th className="text-left px-4 py-3 font-semibold text-gray-600">Order</th>
@@ -248,6 +332,7 @@ export default function AdminOrdersPage() {
               </table>
             </div>
           </div>
+          </>
         )}
       </div>
     </AdminShell>

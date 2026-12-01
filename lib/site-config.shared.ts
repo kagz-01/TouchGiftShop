@@ -57,7 +57,12 @@ export const SeoConfigSchema = z.object({
   corporateTitle: z.string().min(5).max(120),
   corporateDescription: z.string().min(10).max(260),
   keywords: z.array(z.string().min(1).max(80)).max(30),
-  googleSiteVerification: z.string().max(120).optional(),
+  googleSiteVerification: z.string().max(200).optional(),
+  ga4MeasurementId: z.string().max(40).optional(),
+  consentEnabled: z.boolean().optional(),
+  consentTitle: z.string().max(80).optional(),
+  consentMessage: z.string().max(260).optional(),
+  allowGpsPrompt: z.boolean().optional(),
 });
 
 export const SiteConfigSchema = z.object({
@@ -142,6 +147,12 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       "gift baskets Kenya",
     ],
     googleSiteVerification: "",
+    ga4MeasurementId: "",
+    consentEnabled: true,
+    consentTitle: "Privacy & Location Preferences",
+    consentMessage:
+      "Allow analytics & approximate Kenyan delivery region so we can improve gift recommendations and measure store reach.",
+    allowGpsPrompt: true,
   },
   suppressedCategorySlugs: ["fruits-edibles", "fruit-hampers", "hampers"],
   categoryDisplayNames: {

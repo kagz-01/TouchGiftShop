@@ -291,8 +291,8 @@ export default function AdminBundlesPage() {
             </div>
 
             {/* Basics */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Bundle Name</label>
                 <input type="text" value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value, slug: editingId ? form.slug : generateSlug(e.target.value) })}
@@ -331,12 +331,12 @@ export default function AdminBundlesPage() {
                   placeholder="birthday, corporate, holiday"
                   className="w-full mt-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand" />
               </div>
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Image URL</label>
                 <input type="url" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} placeholder="https://..."
                   className="w-full mt-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand" />
               </div>
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Description</label>
                 <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2}
                   className="w-full mt-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand resize-none" />
@@ -365,9 +365,9 @@ export default function AdminBundlesPage() {
                     <div key={`${item.product_id}-${idx}`} className="flex items-center justify-between bg-gray-50 rounded-xl px-3 py-2">
                       <span className="text-sm text-gray-800 truncate flex-1">{item.product_name}</span>
                       <div className="flex items-center gap-1 ml-2">
-                        <button onClick={() => updateItemQty(idx, -1)} className="w-6 h-6 bg-white border border-gray-200 rounded-lg text-xs font-bold">−</button>
+                        <button type="button" onClick={() => updateItemQty(idx, -1)} className="w-8 h-8 bg-white border border-gray-200 rounded-lg text-xs font-bold">−</button>
                         <span className="w-8 text-center text-sm font-semibold">{item.quantity}</span>
-                        <button onClick={() => updateItemQty(idx, 1)} className="w-6 h-6 bg-white border border-gray-200 rounded-lg text-xs font-bold">+</button>
+                        <button type="button" onClick={() => updateItemQty(idx, 1)} className="w-8 h-8 bg-white border border-gray-200 rounded-lg text-xs font-bold">+</button>
                       </div>
                     </div>
                   ))}
@@ -381,7 +381,7 @@ export default function AdminBundlesPage() {
                   className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand" />
               </div>
 
-              <div className="grid grid-cols-2 gap-2 mt-2 max-h-48 overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 max-h-48 overflow-y-auto">
                 {pickerLoading ? (
                   <div className="col-span-2 flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-gray-400" /></div>
                 ) : (

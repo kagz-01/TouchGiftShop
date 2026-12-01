@@ -1,3 +1,5 @@
+import { getSavedConsent } from "@/lib/consent";
+
 export type AnalyticsEventType =
   | "page_view"
   | "product_view"
@@ -14,7 +16,9 @@ export type AnalyticsTargetType =
   | "cta"
   | "nav"
   | "external"
-  | "search";
+  | "search"
+  | "consent"
+  | "checkout_complete";
 
 export interface TrackEventInput {
   event_type: AnalyticsEventType;
@@ -23,6 +27,8 @@ export interface TrackEventInput {
   target_id?: string;
   label?: string;
   metadata?: Record<string, unknown>;
+  /** When false, skip consent check only for disabled-banner CMS configurations. */
+  requireConsent?: boolean;
 }
 
 const SESSION_KEY = "tg_analytics_sid";
@@ -68,12 +74,18 @@ function getUtmParams(): { utm_source?: string; utm_medium?: string; utm_campaig
 
 /**
  * Sends a non-blocking telemetry event via `sendBeacon` (falling back to
- * `fetch(..., { keepalive: true })`). Never throws and ignores admin routes.
+ * `fetch(..., { keepalive: true })`). Respects storefront visitor consent.
  */
 export function trackEvent(input: TrackEventInput): void {
   if (typeof window === "undefined") return;
   const currentPath = input.path || window.location.pathname;
   if (currentPath.startsWith("/admin")) return;
+
+  const consent = getSavedConsent();
+  const requireConsent = input.requireConsent ?? true;
+  if (requireConsent && consent.status !== "accepted") {
+    return;
+  }
 
   const payload = JSON.stringify({
     session_id: getSessionId(),
@@ -85,6 +97,8 @@ export function trackEvent(input: TrackEventInput): void {
     target_id: input.target_id?.slice(0, 120),
     label: input.label?.slice(0, 160),
     device: getDeviceType(),
+    consent_granted: consent.status === "accepted",
+    gps: consent.status === "accepted" && consent.gps ? consent.gps : undefined,
     metadata: input.metadata ?? {},
   });
 

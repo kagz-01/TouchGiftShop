@@ -104,7 +104,7 @@ function DeskLoginForm() {
           <button
             type="submit"
             disabled={loading || !password}
-            className="w-full py-3 bg-[#9B1B5A] text-white rounded-xl font-bold text-sm hover:bg-[#7A1345] transition-colors disabled:opacity-50"
+            className="w-full py-3.5 min-h-[48px] bg-[#9B1B5A] text-white rounded-xl font-bold text-sm hover:bg-[#7A1345] transition-colors disabled:opacity-50"
           >
             {loading ? "Signing in…" : "Open TouchGift Desk"}
           </button>

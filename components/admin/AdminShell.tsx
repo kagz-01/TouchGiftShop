@@ -22,6 +22,7 @@ import {
   Smartphone,
   Truck,
   CreditCard,
+  Users,
 } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -49,6 +50,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "Command Hub", icon: <Activity className="w-4 h-4" />, group: "Operations" },
   { href: "/admin/orders", label: "Orders & Fulfillment", icon: <ShoppingCart className="w-4 h-4" />, badgeKey: "ordersNeedingAction", group: "Operations" },
+  { href: "/admin/customers", label: "Customers & Recipients", icon: <Users className="w-4 h-4" />, group: "Operations" },
   { href: "/admin/delivery", label: "Delivery & Riders", icon: <Truck className="w-4 h-4" />, group: "Operations" },
   { href: "/admin/quotes", label: "Corporate Quotes", icon: <FileCheck2 className="w-4 h-4" />, badgeKey: "pendingQuotes", group: "Operations" },
   { href: "/admin/programs", label: "Gift Cards, Pools & B2B", icon: <CreditCard className="w-4 h-4" />, group: "Operations" },
@@ -306,36 +308,103 @@ export default function AdminShell({
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Command Header */}
-        <header className="sticky top-0 z-30 bg-white/95 border-b border-stone-200 px-4 sm:px-6 lg:px-8 py-4">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-stone-200 px-3.5 sm:px-6 lg:px-8 py-3 sm:py-4">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open menu"
-                className="lg:hidden w-10 h-10 rounded-xl border border-stone-200 bg-white flex items-center justify-center text-gray-700 hover:bg-stone-50"
+                className="lg:hidden w-11 h-11 shrink-0 rounded-xl border border-stone-200 bg-white flex items-center justify-center text-gray-700 hover:bg-stone-50"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <div className="min-w-0">
-                <h1 className="font-display text-xl sm:text-2xl font-bold text-[#1A000A] truncate">
+              <div className="min-w-0 flex-1">
+                <h1 className="font-display text-lg sm:text-2xl font-bold text-[#1A000A] truncate">
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="text-xs sm:text-sm text-gray-500 truncate mt-0.5">
+                  <p className="text-[11px] sm:text-sm text-gray-500 truncate mt-0.5">
                     {subtitle}
                   </p>
                 )}
               </div>
+              <button
+                type="button"
+                onClick={() => setCommandOpen(true)}
+                aria-label="Quick jump"
+                className="lg:hidden w-11 h-11 shrink-0 rounded-xl border border-stone-200 bg-[#FAF7F5] flex items-center justify-center text-[#9B1B5A] hover:bg-stone-100"
+              >
+                <Search className="w-4 h-4" />
+              </button>
             </div>
-            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+            {actions && (
+              <div className="w-full sm:w-auto flex flex-wrap items-center gap-2">
+                {actions}
+              </div>
+            )}
           </div>
         </header>
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6">
+        <main className="flex-1 px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 lg:pb-8 overflow-x-hidden">
           <div className="max-w-7xl mx-auto">{children}</div>
         </main>
       </div>
+
+      {/* Mobile Sticky Bottom App Navigation (TouchGift Desk PWA) */}
+      <nav
+        aria-label="Mobile admin navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#1A000A]/95 backdrop-blur-md border-t border-white/10 pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-8px_24px_rgba(26,0,10,0.28)]"
+      >
+        <div className="grid grid-cols-5 gap-1 px-1.5 py-1.5">
+          {[
+            { href: "/admin", label: "Hub", icon: <Activity className="w-5 h-5" /> },
+            {
+              href: "/admin/orders",
+              label: "Orders",
+              icon: <ShoppingCart className="w-5 h-5" />,
+              badge: counts?.ordersNeedingAction ?? 0,
+            },
+            { href: "/admin/delivery", label: "Riders", icon: <Truck className="w-5 h-5" /> },
+            {
+              href: "/admin/products",
+              label: "Catalog",
+              icon: <Package className="w-5 h-5" />,
+              badge: counts?.outOfStock ?? 0,
+            },
+          ].map((tab) => {
+            const active = isActive(tab.href);
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                className={cn(
+                  "relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[52px] transition-colors",
+                  active
+                    ? "bg-[#9B1B5A] text-white"
+                    : "text-white/70 hover:text-white active:bg-white/10"
+                )}
+              >
+                <span className={active ? "text-[#D4A853]" : "text-white/75"}>{tab.icon}</span>
+                <span className="text-[10px] font-bold leading-none">{tab.label}</span>
+                {tab.badge && tab.badge > 0 ? (
+                  <span className="absolute top-1 right-2.5 px-1 min-w-[16px] h-4 rounded-full bg-[#D4A853] text-[#1A000A] text-[9px] font-extrabold flex items-center justify-center leading-none">
+                    {tab.badge > 99 ? "99+" : tab.badge}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[52px] text-white/70 hover:text-white active:bg-white/10 transition-colors"
+          >
+            <Menu className="w-5 h-5 text-[#D4A853]" />
+            <span className="text-[10px] font-bold leading-none">All</span>
+          </button>
+        </div>
+      </nav>
 
       {/* Command Palette Modal (Cmd/Ctrl + K) */}
       {commandOpen && (

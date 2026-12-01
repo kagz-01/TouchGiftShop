@@ -216,8 +216,127 @@ export default function AdminCategoriesPage() {
         </div>
       </form>
 
-      {/* Categories Table */}
-      <div className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-x-auto">
+      {/* Mobile Category Cards */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center text-gray-400 text-sm">
+            Loading categories…
+          </div>
+        ) : (
+          categories.map((cat) => (
+            <div
+              key={cat.id}
+              className={`bg-white rounded-2xl border border-stone-200 p-4 shadow-sm space-y-3 ${
+                cat.is_hidden ? "opacity-75 bg-stone-50" : ""
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-mono text-xs text-gray-500 truncate">{cat.slug}</span>
+                  <Link
+                    href={`/shop?category=${cat.slug}`}
+                    target="_blank"
+                    className="text-gray-400 hover:text-[#9B1B5A]"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handlePatch(cat, { is_hidden: !cat.is_hidden })}
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold min-h-[34px] ${
+                    cat.is_hidden
+                      ? "bg-stone-200 text-gray-600"
+                      : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  }`}
+                >
+                  {cat.is_hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  {cat.is_hidden ? "Hidden" : "Visible"}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div className="col-span-2">
+                  <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">
+                    Name
+                  </label>
+                  <input
+                    type="text"
+                    value={cat.name}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCategories((prev) =>
+                        prev.map((c) => (c.id === cat.id ? { ...c, name: val } : c))
+                      );
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm font-semibold text-[#1A000A] min-h-[42px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">
+                    Order
+                  </label>
+                  <input
+                    type="number"
+                    value={cat.display_order}
+                    onChange={(e) => {
+                      const val = Number(e.target.value) || 0;
+                      setCategories((prev) =>
+                        prev.map((c) => (c.id === cat.id ? { ...c, display_order: val } : c))
+                      );
+                    }}
+                    className="w-full px-2 py-2 rounded-xl border border-stone-200 text-sm text-center min-h-[42px]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <label className="block text-[10px] font-bold uppercase text-gray-400 mb-1">
+                    Badge ({cat.count} products)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. New"
+                    value={cat.badge ?? ""}
+                    onChange={(e) => {
+                      const val = e.target.value || null;
+                      setCategories((prev) =>
+                        prev.map((c) => (c.id === cat.id ? { ...c, badge: val } : c))
+                      );
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs min-h-[42px]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={savingId === cat.id}
+                  onClick={() => handlePatch(cat)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1A000A] text-white text-xs font-bold hover:bg-[#9B1B5A] min-h-[42px]"
+                >
+                  {savingId === cat.id ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(cat)}
+                  className="p-2.5 rounded-xl border border-stone-200 text-gray-500 hover:text-red-600 hover:bg-red-50 min-h-[42px] min-w-[42px] flex items-center justify-center"
+                  title="Delete category"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Desktop Categories Table */}
+      <div className="hidden md:block bg-white rounded-2xl border border-stone-200 shadow-sm overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-[#FAF7F5] border-b border-stone-200 text-left text-xs font-bold uppercase tracking-wider text-gray-500">

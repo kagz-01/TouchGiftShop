@@ -107,9 +107,9 @@ export default function AdminReviewsPage() {
               key={review.id}
               className="bg-white border border-surface-border rounded-2xl p-5"
             >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-2">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 mb-2">
                     <StarRating rating={review.rating} size="sm" />
                     <span className="text-sm font-semibold text-brand-deep">
                       {(review as any).reviewer_name || review.reviewerName || "Anonymous"}
@@ -171,12 +171,12 @@ export default function AdminReviewsPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="flex gap-2 flex-shrink-0">
+                <div className="flex flex-wrap gap-2 shrink-0">
                   {review.status !== "approved" && (
                     <button
                       onClick={() => updateStatus(review.id, "approved")}
                       disabled={actionLoading === review.id}
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-green-50 text-green-600 hover:bg-green-100 transition-colors disabled:opacity-50"
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-green-50 text-green-700 hover:bg-green-100 transition-colors disabled:opacity-50 min-h-[40px]"
                     >
                       Approve
                     </button>
@@ -185,7 +185,7 @@ export default function AdminReviewsPage() {
                     <button
                       onClick={() => updateStatus(review.id, "flagged")}
                       disabled={actionLoading === review.id}
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-orange-50 text-orange-600 hover:bg-orange-100 transition-colors disabled:opacity-50"
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-orange-50 text-orange-700 hover:bg-orange-100 transition-colors disabled:opacity-50 min-h-[40px]"
                     >
                       Flag
                     </button>
@@ -194,7 +194,7 @@ export default function AdminReviewsPage() {
                     <button
                       onClick={() => updateStatus(review.id, "rejected")}
                       disabled={actionLoading === review.id}
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-red-50 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-50 text-red-700 hover:bg-red-100 transition-colors disabled:opacity-50 min-h-[40px]"
                     >
                       Reject
                     </button>
@@ -202,7 +202,7 @@ export default function AdminReviewsPage() {
                   <button
                     onClick={() => deleteReview(review.id)}
                     disabled={actionLoading === review.id}
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-brand-muted hover:bg-gray-200 transition-colors disabled:opacity-50"
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-gray-100 text-brand-muted hover:bg-gray-200 transition-colors disabled:opacity-50 min-h-[40px]"
                   >
                     Delete
                   </button>

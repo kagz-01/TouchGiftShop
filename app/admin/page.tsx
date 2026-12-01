@@ -32,6 +32,9 @@ import {
   Clock,
   Sliders,
   Plus,
+  MapPin,
+  Download,
+  ShoppingBag,
 } from "lucide-react";
 
 type RangeKey = "24h" | "7d" | "30d" | "90d";
@@ -49,6 +52,44 @@ interface AnalyticsPayload {
     ordersCount: number;
     revenue: number;
     conversionRate: number;
+  };
+  liveNow?: {
+    activeSessions: number;
+    activeVisitors: Array<{
+      sessionId: string;
+      city: string | null;
+      region: string | null;
+      country: string | null;
+      locationSource: "gps" | "geo_ip" | "none";
+      device: string;
+      currentPath: string;
+      lastSeenAt: string;
+    }>;
+  };
+  geography?: {
+    topCountries: Array<{ country: string; sessions: number }>;
+    topCities: Array<{ city: string; region: string | null; country: string | null; sessions: number }>;
+    gpsSessions: number;
+    geoIpSessions: number;
+    consentAcceptedSessions: number;
+  };
+  abandonedCarts?: {
+    abandonedSessionsCount: number;
+    cartSessionsCount: number;
+    convertedSessionsCount: number;
+    dropOffRate: number;
+    estimatedValue: number;
+    topAbandonedProducts: Array<{ name: string; count: number; value: number }>;
+    recentAbandoned: Array<{
+      sessionId: string;
+      city: string | null;
+      country: string | null;
+      device: string;
+      itemsCount: number;
+      value: number;
+      checkoutStarted: boolean;
+      lastSeenAt: string;
+    }>;
   };
   timeSeries: TimeSeriesPoint[];
   clickbacksByType: Array<{ type: string; count: number }>;
@@ -137,6 +178,8 @@ const CLICKBACK_LABELS: Record<string, string> = {
   nav: "Header Navigation",
   external: "External Links",
   search: "Search Actions",
+  consent: "Location & Consent",
+  checkout_complete: "Completed Checkouts",
 };
 
 export default function AdminCommandHubPage() {
@@ -205,10 +248,51 @@ export default function AdminCommandHubPage() {
       )
     : 1;
 
+  const handleExportCsv = () => {
+    if (!analytics) return;
+    const rows: string[][] = [
+      ["Section", "Metric / Label", "Value", "Extra"],
+      ["Summary", `Visits (${range})`, String(analytics.summary.totalVisits), ""],
+      ["Summary", "Unique Shoppers", String(analytics.summary.uniqueVisitors), ""],
+      ["Summary", "Clickbacks", String(analytics.summary.totalClickbacks), ""],
+      ["Summary", "Conversion %", `${analytics.summary.conversionRate}%`, ""],
+      ["Summary", `Orders (${range})`, String(analytics.summary.ordersCount), ""],
+      ["Summary", `Revenue (${range})`, String(analytics.summary.revenue), "KES"],
+      [
+        "Abandoned Carts",
+        "Abandoned Sessions",
+        String(analytics.abandonedCarts?.abandonedSessionsCount ?? 0),
+        `Est KES ${analytics.abandonedCarts?.estimatedValue ?? 0}`,
+      ],
+      ...(analytics.geography?.topCities ?? []).map((c) => [
+        "Geography (City)",
+        `${c.city}${c.country ? ` (${c.country})` : ""}`,
+        String(c.sessions),
+        c.region || "",
+      ]),
+      ...(analytics.topProducts ?? []).map((p) => [
+        "Top Products",
+        p.name,
+        `${p.views} views`,
+        `${p.clicks} clicks`,
+      ]),
+    ];
+    const csv = rows
+      .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `touchgift-telemetry-${range}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <AdminShell
       title="Operations & Telemetry Command Hub"
-      subtitle="Live site visits, clickbacks, conversion funnel, and pending operational approvals"
+      subtitle="Live visits, visitor locations, abandoned carts & pending operational approvals"
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex bg-stone-100 rounded-xl p-1 border border-stone-200">
@@ -217,7 +301,7 @@ export default function AdminCommandHubPage() {
                 key={r}
                 type="button"
                 onClick={() => setRange(r)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-colors min-h-[34px] ${
                   range === r
                     ? "bg-[#9B1B5A] text-white shadow-sm"
                     : "text-gray-600 hover:text-gray-900"
@@ -230,24 +314,35 @@ export default function AdminCommandHubPage() {
           <button
             type="button"
             onClick={() => loadAll(range, true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 min-h-[40px]"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#9B1B5A]" : ""}`} />
-            Refresh
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+          <button
+            type="button"
+            disabled={!analytics}
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 disabled:opacity-50 min-h-[40px]"
+          >
+            <Download className="w-3.5 h-3.5 text-[#B8872A]" />
+            <span className="hidden sm:inline">CSV</span>
           </button>
           <Link
             href="/admin/site"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D4A853]/60 bg-[#D4A853]/15 text-xs font-bold text-[#1A000A] hover:bg-[#D4A853]/25 min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D4A853]/60 bg-[#D4A853]/15 text-xs font-bold text-[#1A000A] hover:bg-[#D4A853]/25 min-h-[40px]"
           >
             <Sliders className="w-3.5 h-3.5 text-[#9B1B5A]" />
-            Edit Header & Site
+            <span className="hidden sm:inline">Edit Header & Site</span>
+            <span className="sm:hidden">CMS</span>
           </Link>
           <Link
             href="/admin/products?new=1"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold hover:bg-[#7A1345] min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold hover:bg-[#7A1345] min-h-[40px]"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add Product
+            <span className="hidden sm:inline">Add Product</span>
+            <span className="sm:hidden">Product</span>
           </Link>
         </div>
       }
@@ -260,6 +355,42 @@ export default function AdminCommandHubPage() {
         </div>
       ) : (
         <>
+          {/* 0. Live Active Shoppers Pulse Bar */}
+          <div className="mb-5 bg-[#1A000A] text-white rounded-2xl border border-[#9B1B5A]/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
+            <div className="flex items-center gap-2.5">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
+              </span>
+              <span className="text-xs sm:text-sm font-bold">
+                {analytics?.liveNow?.activeSessions ?? 0} Active Shopper
+                {(analytics?.liveNow?.activeSessions ?? 0) === 1 ? "" : "s"} Right Now
+              </span>
+              <span className="text-[11px] text-white/60 hidden md:inline">
+                (last 15 min · consented Geo-IP & GPS)
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {(analytics?.liveNow?.activeVisitors ?? []).slice(0, 5).map((v) => (
+                <span
+                  key={v.sessionId}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] text-white/90 whitespace-nowrap"
+                >
+                  <MapPin className="w-3 h-3 text-[#D4A853] shrink-0" />
+                  <span>
+                    {v.city || v.country || "Consented"} ·{" "}
+                    <span className="text-white/60 font-mono">{v.currentPath.slice(0, 22)}</span>
+                  </span>
+                </span>
+              ))}
+              {!(analytics?.liveNow?.activeVisitors?.length) && (
+                <span className="text-[11px] text-white/60">
+                  Live city pings appear here as visitors accept tracking
+                </span>
+              )}
+            </div>
+          </div>
+
           {/* 1. Primary Telemetry + Business KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 mb-6">
             <KpiCard
@@ -506,6 +637,153 @@ export default function AdminCommandHubPage() {
                 <p className="text-xs text-gray-400 py-6">
                   Product views & clicks will rank here automatically as shoppers browse.
                 </p>
+              )}
+            </div>
+          </div>
+
+          {/* 3.5 Visitor Geography + Abandoned Carts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            {/* Visitor Geography & Location Consent */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-[#9B1B5A]" />
+                  <div>
+                    <h2 className="font-display font-bold text-base text-[#1A000A]">
+                      Visitor Geography & Location Consent
+                    </h2>
+                    <p className="text-xs text-gray-500">
+                      Edge Geo-IP regions + optional GPS neighborhood detections
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {analytics?.geography?.consentAcceptedSessions ?? 0} Consented
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#D4A853]/15 text-[#1A000A] border border-[#D4A853]/40">
+                    {analytics?.geography?.gpsSessions ?? 0} GPS
+                  </span>
+                </div>
+              </div>
+
+              {(analytics?.geography?.topCities.length || analytics?.geography?.topCountries.length) ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
+                      Top Cities / Towns
+                    </p>
+                    <div className="space-y-2">
+                      {(analytics?.geography?.topCities ?? []).map((c) => (
+                        <div
+                          key={`${c.city}-${c.country}`}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F5] border border-stone-200/80"
+                        >
+                          <span className="font-semibold text-[#1A000A] truncate">
+                            {c.city}
+                            {c.country ? (
+                              <span className="text-gray-400 font-normal"> · {c.country}</span>
+                            ) : null}
+                          </span>
+                          <span className="font-bold text-[#9B1B5A] shrink-0">
+                            {c.sessions}
+                          </span>
+                        </div>
+                      ))}
+                      {!analytics?.geography?.topCities.length && (
+                        <p className="text-gray-400">Waiting for edge city headers…</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-2">
+                      Countries & Diaspora Reach
+                    </p>
+                    <div className="space-y-2">
+                      {(analytics?.geography?.topCountries ?? []).map((c) => (
+                        <div
+                          key={c.country}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF7F5] border border-stone-200/80"
+                        >
+                          <span className="font-semibold text-[#1A000A]">{c.country}</span>
+                          <span className="font-bold text-gray-900">{c.sessions} sessions</span>
+                        </div>
+                      ))}
+                      {!analytics?.geography?.topCountries.length && (
+                        <p className="text-gray-400">Country breakdown populates in production.</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-4 text-xs text-gray-500 leading-relaxed">
+                  Visitor countries, cities (e.g., Nairobi, Mombasa, Diaspora), and opt-in GPS zones appear here automatically as shoppers click <strong>Accept</strong> on the storefront privacy toast.
+                </div>
+              )}
+            </div>
+
+            {/* Abandoned Carts & Checkout Drop-Off */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="flex items-center gap-2">
+                  <ShoppingBag className="w-4 h-4 text-[#B8872A]" />
+                  <div>
+                    <h2 className="font-display font-bold text-base text-[#1A000A]">
+                      Abandoned Carts & Checkout Drop-off
+                    </h2>
+                    <p className="text-xs text-gray-500">
+                      Shoppers who added gifts or reached checkout without completing payment
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                  {analytics?.abandonedCarts?.dropOffRate ?? 0}% drop-off
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5 mb-4">
+                <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3">
+                  <p className="text-[11px] text-gray-500 font-medium">Abandoned</p>
+                  <p className="font-display text-lg font-bold text-[#1A000A]">
+                    {analytics?.abandonedCarts?.abandonedSessionsCount ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3">
+                  <p className="text-[11px] text-gray-500 font-medium">Est. At Risk</p>
+                  <p className="font-display text-lg font-bold text-[#9B1B5A] truncate">
+                    {formatKsh(analytics?.abandonedCarts?.estimatedValue ?? 0)}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3">
+                  <p className="text-[11px] text-gray-500 font-medium">Completed</p>
+                  <p className="font-display text-lg font-bold text-emerald-700">
+                    {analytics?.abandonedCarts?.convertedSessionsCount ?? 0}
+                  </p>
+                </div>
+              </div>
+
+              {(analytics?.abandonedCarts?.topAbandonedProducts.length ?? 0) > 0 ? (
+                <div className="space-y-2 text-xs">
+                  <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold">
+                    Most Frequently Left in Cart
+                  </p>
+                  {(analytics?.abandonedCarts?.topAbandonedProducts ?? []).slice(0, 4).map((p) => (
+                    <div
+                      key={p.name}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-stone-50 border border-stone-200/70"
+                    >
+                      <span className="truncate font-medium text-gray-800">{p.name}</span>
+                      <span className="shrink-0 font-bold text-[#1A000A]">
+                        {p.count}x · {formatKsh(p.value)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-4 text-xs text-gray-500">
+                  No abandoned carts flagged in this window yet — cart adds without completed orders appear here after 15 minutes.
+                </div>
               )}
             </div>
           </div>

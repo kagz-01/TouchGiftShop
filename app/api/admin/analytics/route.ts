@@ -47,7 +47,7 @@ export async function GET(req: Request) {
     supabaseAdmin
       .from("analytics_events")
       .select(
-        "session_id, event_type, path, referrer, utm_source, target_type, target_id, label, device, created_at"
+        "session_id, event_type, path, referrer, utm_source, target_type, target_id, label, device, metadata, created_at"
       )
       .gte("created_at", sinceIso)
       .order("created_at", { ascending: true })
@@ -124,10 +124,91 @@ export async function GET(req: Request) {
     created_at: string;
   }> = [];
 
+  interface SessionCartProduct {
+    id: string;
+    name: string;
+    qty: number;
+    price: number;
+  }
+
+  interface SessionGeoState {
+    sessionId: string;
+    lastSeenMs: number;
+    lastSeenAt: string;
+    lastPath: string;
+    device: string;
+    country: string | null;
+    region: string | null;
+    city: string | null;
+    locationSource: "gps" | "geo_ip" | "none";
+    consentGranted: boolean;
+    cartProducts: Map<string, SessionCartProduct>;
+    checkoutStarted: boolean;
+    completed: boolean;
+  }
+
+  const sessionMap = new Map<string, SessionGeoState>();
+
   for (const ev of events) {
     sessions.add(ev.session_id);
     const evDate = new Date(ev.created_at);
+    const evMs = evDate.getTime();
     const bucket = bucketMap.get(formatBucketKey(evDate));
+
+    const meta = (ev.metadata && typeof ev.metadata === "object"
+      ? ev.metadata
+      : {}) as Record<string, unknown>;
+    const geo = (meta.geo && typeof meta.geo === "object"
+      ? meta.geo
+      : null) as Record<string, unknown> | null;
+
+    let sState = sessionMap.get(ev.session_id);
+    if (!sState) {
+      sState = {
+        sessionId: ev.session_id,
+        lastSeenMs: evMs,
+        lastSeenAt: ev.created_at,
+        lastPath: ev.path,
+        device: ev.device || "unknown",
+        country: null,
+        region: null,
+        city: null,
+        locationSource: "none",
+        consentGranted: false,
+        cartProducts: new Map(),
+        checkoutStarted: false,
+        completed: false,
+      };
+      sessionMap.set(ev.session_id, sState);
+    }
+
+    if (evMs >= sState.lastSeenMs) {
+      sState.lastSeenMs = evMs;
+      sState.lastSeenAt = ev.created_at;
+      sState.lastPath = ev.path;
+      if (ev.device && ev.device !== "unknown") sState.device = ev.device;
+    }
+
+    if (meta.consent_granted === true || ev.target_type === "consent") {
+      sState.consentGranted = true;
+    }
+
+    if (geo) {
+      const src = geo.location_source === "gps" ? "gps" : geo.location_source === "geo_ip" ? "geo_ip" : "none";
+      const geoCountry = typeof geo.country_code === "string" ? geo.country_code : null;
+      const geoRegion = typeof geo.region === "string" ? geo.region : null;
+      const geoCity = typeof geo.city === "string" ? geo.city : null;
+      if (src === "gps" || sState.locationSource === "none") {
+        if (src !== "none") sState.locationSource = src;
+        if (geoCountry) sState.country = geoCountry;
+        if (geoRegion) sState.region = geoRegion;
+        if (geoCity) sState.city = geoCity;
+      } else {
+        if (!sState.country && geoCountry) sState.country = geoCountry;
+        if (!sState.region && geoRegion) sState.region = geoRegion;
+        if (!sState.city && geoCity) sState.city = geoCity;
+      }
+    }
 
     if (ev.event_type === "page_view") {
       totalVisits++;
@@ -146,6 +227,9 @@ export async function GET(req: Request) {
         productInterest[ev.target_id] = cur;
       }
     } else if (ev.event_type === "clickback") {
+      if (ev.target_type === "checkout_complete") {
+        sState.completed = true;
+      }
       totalClickbacks++;
       const t = ev.target_type || "cta";
       clickbacksByType[t] = (clickbacksByType[t] ?? 0) + 1;
@@ -166,8 +250,19 @@ export async function GET(req: Request) {
       });
     } else if (ev.event_type === "cart_add") {
       cartAdds++;
+      const prodKey = ev.target_id || ev.label || "gift-item";
+      const qty = Number(meta.quantity) > 0 ? Number(meta.quantity) : 1;
+      const price = Number(meta.price) >= 0 ? Number(meta.price) : 0;
+      const existing = sState.cartProducts.get(prodKey);
+      sState.cartProducts.set(prodKey, {
+        id: prodKey,
+        name: ev.label || existing?.name || "Gift item",
+        qty: (existing?.qty ?? 0) + qty,
+        price: price || existing?.price || 0,
+      });
     } else if (ev.event_type === "checkout_start") {
       checkoutStarts++;
+      sState.checkoutStarted = true;
     } else if (ev.event_type === "search" && ev.label) {
       searches++;
       const q = ev.label.toLowerCase();
@@ -226,6 +321,114 @@ export async function GET(req: Request) {
   const conversionRate =
     uniqueVisitors > 0 ? Number(((orders.length / uniqueVisitors) * 100).toFixed(2)) : 0;
 
+  // Live Active Shoppers (last 15 minutes), Visitor Geography & Abandoned Carts
+  const liveCutoffMs = now.getTime() - 15 * 60_000;
+  const countryCounts: Record<string, number> = {};
+  const cityMap = new Map<string, { city: string; region: string | null; country: string | null; sessions: number }>();
+  let gpsSessions = 0;
+  let geoIpSessions = 0;
+  let consentAcceptedSessions = 0;
+
+  const activeVisitors: Array<{
+    sessionId: string;
+    city: string | null;
+    region: string | null;
+    country: string | null;
+    locationSource: "gps" | "geo_ip" | "none";
+    device: string;
+    currentPath: string;
+    lastSeenAt: string;
+  }> = [];
+
+  let cartSessionsCount = 0;
+  let convertedSessionsCount = 0;
+  let abandonedEstimatedValue = 0;
+  const abandonedProductMap = new Map<string, { name: string; count: number; value: number }>();
+  const recentAbandoned: Array<{
+    sessionId: string;
+    city: string | null;
+    country: string | null;
+    device: string;
+    itemsCount: number;
+    value: number;
+    checkoutStarted: boolean;
+    lastSeenAt: string;
+  }> = [];
+
+  for (const s of sessionMap.values()) {
+    if (s.consentGranted) consentAcceptedSessions++;
+    if (s.locationSource === "gps") gpsSessions++;
+    else if (s.locationSource === "geo_ip") geoIpSessions++;
+
+    if (s.country) {
+      countryCounts[s.country] = (countryCounts[s.country] ?? 0) + 1;
+    }
+    if (s.city) {
+      const cKey = `${s.city}|${s.country || ""}`;
+      const cur = cityMap.get(cKey) ?? {
+        city: s.city,
+        region: s.region,
+        country: s.country,
+        sessions: 0,
+      };
+      cur.sessions++;
+      cityMap.set(cKey, cur);
+    }
+
+    if (s.lastSeenMs >= liveCutoffMs) {
+      activeVisitors.push({
+        sessionId: s.sessionId.slice(0, 8),
+        city: s.city,
+        region: s.region,
+        country: s.country,
+        locationSource: s.locationSource,
+        device: s.device,
+        currentPath: s.lastPath,
+        lastSeenAt: s.lastSeenAt,
+      });
+    }
+
+    const hasCart = s.cartProducts.size > 0 || s.checkoutStarted;
+    if (hasCart) {
+      cartSessionsCount++;
+      if (s.completed) {
+        convertedSessionsCount++;
+      } else if (s.lastSeenMs < liveCutoffMs || s.checkoutStarted) {
+        let sessVal = 0;
+        let sessItems = 0;
+        for (const p of s.cartProducts.values()) {
+          const lineVal = p.price * p.qty;
+          sessVal += lineVal;
+          sessItems += p.qty;
+          const prevP = abandonedProductMap.get(p.id) ?? { name: p.name, count: 0, value: 0 };
+          prevP.count += p.qty;
+          prevP.value += lineVal;
+          abandonedProductMap.set(p.id, prevP);
+        }
+        abandonedEstimatedValue += sessVal;
+        recentAbandoned.push({
+          sessionId: s.sessionId.slice(0, 8),
+          city: s.city,
+          country: s.country,
+          device: s.device,
+          itemsCount: sessItems,
+          value: sessVal,
+          checkoutStarted: s.checkoutStarted,
+          lastSeenAt: s.lastSeenAt,
+        });
+      }
+    }
+  }
+
+  activeVisitors.sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
+  recentAbandoned.sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
+
+  const abandonedSessionsCount = recentAbandoned.length;
+  const dropOffRate =
+    cartSessionsCount > 0
+      ? Math.round((abandonedSessionsCount / cartSessionsCount) * 100)
+      : 0;
+
   return NextResponse.json({
     range,
     summary: {
@@ -239,6 +442,33 @@ export async function GET(req: Request) {
       ordersCount: orders.length,
       revenue: rangeRevenue,
       conversionRate,
+    },
+    liveNow: {
+      activeSessions: activeVisitors.length,
+      activeVisitors: activeVisitors.slice(0, 10),
+    },
+    geography: {
+      topCountries: Object.entries(countryCounts)
+        .map(([country, count]) => ({ country, sessions: count }))
+        .sort((a, b) => b.sessions - a.sessions)
+        .slice(0, 8),
+      topCities: Array.from(cityMap.values())
+        .sort((a, b) => b.sessions - a.sessions)
+        .slice(0, 8),
+      gpsSessions,
+      geoIpSessions,
+      consentAcceptedSessions,
+    },
+    abandonedCarts: {
+      abandonedSessionsCount,
+      cartSessionsCount,
+      convertedSessionsCount,
+      dropOffRate,
+      estimatedValue: abandonedEstimatedValue,
+      topAbandonedProducts: Array.from(abandonedProductMap.values())
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 6),
+      recentAbandoned: recentAbandoned.slice(0, 8),
     },
     timeSeries: Array.from(bucketMap.values()),
     clickbacksByType: Object.entries(clickbacksByType)

@@ -137,18 +137,18 @@ export default function AdminProgramsPage() {
       subtitle="Issue gift cards, supervise collaborative gift pools, verify corporate accounts & manage inquiries"
     >
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="flex gap-2 mb-5 overflow-x-auto pb-1.5 -mx-1 px-1">
         {[
-          { id: "gift_cards" as ProgramTab, label: `Gift Cards (${giftCards.length})`, icon: <CreditCard className="w-4 h-4" /> },
-          { id: "pools" as ProgramTab, label: `Group Pools (${pools.length})`, icon: <Users className="w-4 h-4" /> },
-          { id: "corporate" as ProgramTab, label: `Corporate Accounts (${accounts.length})`, icon: <Building2 className="w-4 h-4" /> },
-          { id: "inquiries" as ProgramTab, label: `Bulk Inquiries (${inquiries.length})`, icon: <Inbox className="w-4 h-4" /> },
+          { id: "gift_cards" as ProgramTab, label: `Gift Cards (${giftCards.length})`, icon: <CreditCard className="w-4 h-4 shrink-0" /> },
+          { id: "pools" as ProgramTab, label: `Group Pools (${pools.length})`, icon: <Users className="w-4 h-4 shrink-0" /> },
+          { id: "corporate" as ProgramTab, label: `Corporate (${accounts.length})`, icon: <Building2 className="w-4 h-4 shrink-0" /> },
+          { id: "inquiries" as ProgramTab, label: `Inquiries (${inquiries.length})`, icon: <Inbox className="w-4 h-4 shrink-0" /> },
         ].map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border transition-colors min-h-[42px] ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-colors min-h-[44px] whitespace-nowrap shrink-0 ${
               tab === t.id
                 ? "bg-[#1A000A] text-white border-[#1A000A]"
                 : "bg-white text-gray-700 border-stone-200 hover:bg-stone-50"
@@ -216,7 +216,52 @@ export default function AdminProgramsPage() {
                 </div>
               </form>
 
-              <div className="bg-white rounded-2xl border border-stone-200 overflow-x-auto">
+              {/* Mobile Gift Cards List */}
+              <div className="md:hidden space-y-3">
+                {giftCards.map((c) => (
+                  <div
+                    key={c.id}
+                    className="bg-white rounded-2xl border border-stone-200 p-4 space-y-2.5 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-bold text-sm text-[#9B1B5A]">{c.code}</span>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                          c.status === "active"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-stone-200 text-gray-600"
+                        }`}
+                      >
+                        {c.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-600">
+                      {c.recipient_name || "Unassigned"}{" "}
+                      {c.recipient_phone ? `· ${c.recipient_phone}` : ""}
+                    </p>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-xs font-bold text-[#1A000A]">
+                        {formatKsh(c.balance)} / {formatKsh(c.initial_amount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runPatch({
+                            action: "toggle_gift_card",
+                            id: c.id,
+                            status: c.status === "active" ? "disabled" : "active",
+                          })
+                        }
+                        className="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold min-h-[40px]"
+                      >
+                        {c.status === "active" ? "Disable" : "Activate"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block bg-white rounded-2xl border border-stone-200 overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="bg-[#FAF7F5] border-b border-stone-200 text-left font-bold uppercase text-gray-500">
@@ -273,8 +318,55 @@ export default function AdminProgramsPage() {
 
           {/* GROUP POOLS */}
           {tab === "pools" && (
-            <div className="bg-white rounded-2xl border border-stone-200 overflow-x-auto">
-              <table className="w-full text-xs">
+            <>
+              <div className="md:hidden space-y-3">
+                {pools.map((p) => (
+                  <div
+                    key={p.id}
+                    className="bg-white rounded-2xl border border-stone-200 p-4 space-y-2.5 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <Link
+                        href={`/pool/${p.slug}`}
+                        target="_blank"
+                        className="font-bold text-sm text-[#1A000A] hover:text-[#9B1B5A] inline-flex items-center gap-1"
+                      >
+                        {p.title} <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      </Link>
+                      <span className="px-2 py-0.5 rounded-full bg-stone-100 text-[10px] font-bold uppercase shrink-0">
+                        {p.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-600">
+                      {p.recipient_name} ({p.occasion})
+                    </p>
+                    <p className="text-xs font-bold text-[#9B1B5A]">
+                      {formatKsh(p.current_balance)} / {formatKsh(p.target_amount)}
+                    </p>
+                    {p.status === "active" && (
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => runPatch({ action: "pool_status", id: p.id, status: "completed" })}
+                          className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold min-h-[42px]"
+                        >
+                          Complete
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => runPatch({ action: "pool_status", id: p.id, status: "cancelled" })}
+                          className="flex-1 py-2 px-3 rounded-xl bg-red-50 text-red-700 text-xs font-bold min-h-[42px]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block bg-white rounded-2xl border border-stone-200 overflow-x-auto">
+                <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-[#FAF7F5] border-b border-stone-200 text-left font-bold uppercase text-gray-500">
                     <th className="py-3 px-4">Pool Title</th>
@@ -322,12 +414,59 @@ export default function AdminProgramsPage() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {/* CORPORATE ACCOUNTS */}
           {tab === "corporate" && (
-            <div className="bg-white rounded-2xl border border-stone-200 overflow-x-auto">
-              <table className="w-full text-xs">
+            <>
+              <div className="md:hidden space-y-3">
+                {accounts.map((a) => (
+                  <div
+                    key={a.id}
+                    className="bg-white rounded-2xl border border-stone-200 p-4 space-y-2.5 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-[#1A000A] truncate">{a.company_name}</p>
+                        <p className="text-xs text-gray-500 truncate">
+                          {a.company_email} {a.company_phone ? `· ${a.company_phone}` : ""}
+                        </p>
+                      </div>
+                      {a.is_verified ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-700 text-xs font-bold shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-amber-700 text-xs font-bold shrink-0">
+                          <XCircle className="w-3.5 h-3.5" /> Pending
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-semibold text-gray-700">
+                      Credit Limit: {formatKsh(a.credit_limit)} (used {formatKsh(a.credit_used)})
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        runPatch({
+                          action: "verify_corporate",
+                          id: a.id,
+                          is_verified: !a.is_verified,
+                        })
+                      }
+                      className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold min-h-[42px] ${
+                        a.is_verified ? "bg-stone-100 text-gray-700" : "bg-[#9B1B5A] text-white"
+                      }`}
+                    >
+                      {a.is_verified ? "Revoke Verification" : "Approve Account"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block bg-white rounded-2xl border border-stone-200 overflow-x-auto">
+                <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-[#FAF7F5] border-b border-stone-200 text-left font-bold uppercase text-gray-500">
                     <th className="py-3 px-4">Company</th>
@@ -382,6 +521,7 @@ export default function AdminProgramsPage() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {/* CORPORATE BULK INQUIRIES */}

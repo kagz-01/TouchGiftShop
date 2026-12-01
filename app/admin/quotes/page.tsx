@@ -125,14 +125,14 @@ export default function AdminQuotesPage() {
       subtitle={`${total} quote request(s) — set custom bulk pricing, inspect customizer artwork & approve requests`}
     >
       {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
           {["all", "pending", "quoted", "accepted", "declined"].map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setStatusFilter(s)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold capitalize border transition-colors ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold capitalize border transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
                 statusFilter === s
                   ? "bg-[#9B1B5A] text-white border-[#9B1B5A]"
                   : "bg-white text-gray-600 border-stone-200 hover:bg-stone-50"
@@ -321,7 +321,7 @@ export default function AdminQuotesPage() {
                       type="button"
                       disabled={busyId === q.id}
                       onClick={() => updateQuote(q.id)}
-                      className="px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50"
+                      className="px-3.5 py-2 rounded-xl border border-stone-300 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 min-h-[40px]"
                     >
                       Save Notes
                     </button>
@@ -332,7 +332,7 @@ export default function AdminQuotesPage() {
                           type="button"
                           disabled={busyId === q.id}
                           onClick={() => updateQuote(q.id, "quoted")}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#9B1B5A] text-white text-xs font-bold hover:bg-[#7A1345]"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold hover:bg-[#7A1345] min-h-[40px]"
                         >
                           {busyId === q.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                           Approve & Mark Quoted
@@ -341,7 +341,7 @@ export default function AdminQuotesPage() {
                           type="button"
                           disabled={busyId === q.id}
                           onClick={() => updateQuote(q.id, "declined")}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-bold hover:bg-red-100"
+                          className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-red-50 text-red-700 text-xs font-bold hover:bg-red-100 min-h-[40px]"
                         >
                           <XCircle className="w-3.5 h-3.5" />
                           Decline
@@ -355,7 +355,7 @@ export default function AdminQuotesPage() {
                           type="button"
                           disabled={busyId === q.id}
                           onClick={() => updateQuote(q.id, "accepted")}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 min-h-[40px]"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           Mark Accepted
@@ -364,7 +364,7 @@ export default function AdminQuotesPage() {
                           type="button"
                           disabled={busyId === q.id}
                           onClick={() => updateQuote(q.id, "declined")}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 text-xs font-bold hover:bg-red-100"
+                          className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-red-50 text-red-700 text-xs font-bold hover:bg-red-100 min-h-[40px]"
                         >
                           Decline
                         </button>
@@ -376,7 +376,7 @@ export default function AdminQuotesPage() {
                         type="button"
                         disabled={busyId === q.id}
                         onClick={() => updateQuote(q.id, "pending")}
-                        className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold"
+                        className="px-3.5 py-2 rounded-xl bg-amber-100 text-amber-800 text-xs font-bold min-h-[40px]"
                       >
                         Reopen to Pending
                       </button>
