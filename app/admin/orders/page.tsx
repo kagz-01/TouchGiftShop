@@ -2,11 +2,19 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import AdminShell from "@/components/admin/AdminShell";
 import { formatKsh } from "@/lib/utils";
 import {
-  Search, Filter, Truck, CheckCircle, Clock,
-  Package, AlertCircle, MapPin, ExternalLink,
+  Search, Truck, CheckCircle2,
+  Package, MapPin, ExternalLink, Loader2,
 } from "lucide-react";
+
+const NEXT_STAGE: Record<string, { status: string; label: string }> = {
+  pending_payment: { status: "processing", label: "Approve → Processing" },
+  processing: { status: "wrapped", label: "Mark Wrapped" },
+  wrapped: { status: "dispatched", label: "Dispatch" },
+  dispatched: { status: "delivered", label: "Mark Delivered" },
+};
 
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   pending_payment: { label: "Pending", color: "bg-yellow-100 text-yellow-700" },
@@ -49,6 +57,28 @@ export default function AdminOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [advancingId, setAdvancingId] = useState<string | null>(null);
+
+  const handleAdvanceStatus = async (orderId: string, nextStatus: string) => {
+    setAdvancingId(orderId);
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        setOrders((prev) =>
+          prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
+        );
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Could not update order status");
+      }
+    } finally {
+      setAdvancingId(null);
+    }
+  };
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -74,42 +104,11 @@ export default function AdminOrdersPage() {
   }, [fetchOrders]);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Admin Nav */}
-      <div className="bg-white border-b border-gray-200 px-6 py-3">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <Link href="/admin" className="font-display text-lg font-bold text-brand-deep">
-              TouchGift Admin
-            </Link>
-            <nav className="flex items-center gap-1">
-              <Link href="/admin" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                Dashboard
-              </Link>
-              <Link href="/admin/orders" className="px-3 py-1.5 rounded-lg text-sm font-medium bg-brand/10 text-brand">
-                Orders
-              </Link>
-              <Link href="/admin/bundles" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                Bundles
-              </Link>
-              <Link href="/admin/templates" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                Templates
-              </Link>
-              <Link href="/admin/reviews" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                Reviews
-              </Link>
-            </nav>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="font-display text-2xl font-bold text-gray-900">Orders</h1>
-            <p className="text-sm text-gray-500">{total} total orders</p>
-          </div>
-        </div>
+    <AdminShell
+      title="Orders & Fulfillment"
+      subtitle={`${total} total orders — approve pending payments, advance gift prep, or inspect rider tracking`}
+    >
+      <div>
 
         {/* Search */}
         <div className="mb-4">
@@ -216,12 +215,31 @@ export default function AdminOrdersPage() {
                           })}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <Link
-                            href={`/admin/orders/${order.id}`}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
-                          >
-                            View <ExternalLink className="w-3 h-3" />
-                          </Link>
+                          <div className="inline-flex items-center gap-1.5">
+                            {NEXT_STAGE[order.status] && (
+                              <button
+                                type="button"
+                                disabled={advancingId === order.id}
+                                onClick={() =>
+                                  handleAdvanceStatus(order.id, NEXT_STAGE[order.status].status)
+                                }
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#9B1B5A] text-white hover:bg-[#7A1345] transition-colors disabled:opacity-50"
+                              >
+                                {advancingId === order.id ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-3 h-3" />
+                                )}
+                                {NEXT_STAGE[order.status].label}
+                              </button>
+                            )}
+                            <Link
+                              href={`/admin/orders/${order.id}`}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+                            >
+                              View <ExternalLink className="w-3 h-3" />
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -232,6 +250,6 @@ export default function AdminOrdersPage() {
           </div>
         )}
       </div>
-    </div>
+    </AdminShell>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import AdminShell from "@/components/admin/AdminShell";
 import StarRating from "@/components/reviews/StarRating";
 import type { ReviewWithMedia } from "@/lib/types";
 
@@ -64,10 +65,10 @@ export default function AdminReviewsPage() {
   };
 
   return (
-    <div className="page-container py-8">
-      <h1 className="font-display text-2xl font-bold text-brand-deep mb-6">
-        Review Moderation
-      </h1>
+    <AdminShell
+      title="Review Moderation"
+      subtitle="Approve customer reviews, flag abuse, or clean up rejected entries"
+    >
 
       {/* Status filter */}
       <div className="flex gap-2 mb-6 flex-wrap">
@@ -211,6 +212,6 @@ export default function AdminReviewsPage() {
           ))}
         </div>
       )}
-    </div>
+    </AdminShell>
   );
 }

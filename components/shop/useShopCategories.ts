@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-export type ShopCategory = { slug: string; name: string; count: number };
+export type ShopCategory = { slug: string; name: string; count: number; badge?: string | null };
 
 /**
  * The categories that have products, newest taxonomy included.

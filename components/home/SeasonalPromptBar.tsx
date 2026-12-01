@@ -8,8 +8,10 @@ import CutoffCountdown from "@/components/ui/CutoffCountdown";
 
 export default function SeasonalPromptBar({
   announcements = [],
+  showSeasonal = true,
 }: {
   announcements?: string[];
+  showSeasonal?: boolean;
 }) {
   const router = useRouter();
   const [events, setEvents] = useState<SeasonalEvent[]>([]);
@@ -17,13 +19,17 @@ export default function SeasonalPromptBar({
   const [current, setCurrent] = useState(0);
 
   useEffect(() => {
+    if (!showSeasonal) {
+      setEvents([]);
+      return;
+    }
     const upcoming = getUpcomingEvents(30);
     // Filter dismissed
     const stored = localStorage.getItem("touchgift_dismissed_seasonal");
     const dismissedIds: string[] = stored ? JSON.parse(stored) : [];
     setDismissed(dismissedIds);
     setEvents(upcoming.filter((e) => !dismissedIds.includes(e.id)));
-  }, []);
+  }, [showSeasonal]);
 
   /* This bar is now the ONLY promo strip in the header — it used to sit
      above a separate announcement bar, and the two overlapped because the

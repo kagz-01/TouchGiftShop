@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, createContext, useContext } from "react";
 import type { Product } from "@/lib/types";
+import { trackEvent } from "@/lib/analytics";
 
 export interface CartItem {
   productId: string;
@@ -71,6 +72,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           effectivePrice = sizeVariant.priceOverride;
         }
       }
+
+      trackEvent({
+        event_type: "cart_add",
+        target_type: "product",
+        target_id: product.id,
+        label: product.name,
+        metadata: { quantity, price: effectivePrice },
+      });
 
       setItems((prev) => {
         const existing = prev.find((i) => i.productId === product.id && i.selectedColor === options?.selectedColor && i.selectedSize === options?.selectedSize);

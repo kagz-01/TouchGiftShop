@@ -1,14 +1,17 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
+import AdminShell from "@/components/admin/AdminShell";
+import ImageUploader from "@/components/admin/ImageUploader";
+import BulkCsvImportModal from "@/components/admin/BulkCsvImportModal";
 import { formatKsh } from "@/lib/utils";
 import type { ColorVariant, SizeVariant } from "@/lib/types";
 import {
   Search, Plus, Edit2, Trash2, Package,
   Eye, EyeOff, X, Save, Loader2,
-  ImagePlus, GripVertical, Tag, BarChart3,
-  Globe, Palette, Ruler,
+  ImagePlus, Tag, BarChart3,
+  Globe, Palette, Ruler, FileSpreadsheet,
+  LayoutGrid, Table2, CheckSquare,
 } from "lucide-react";
 
 interface Product {
@@ -93,6 +96,16 @@ export default function AdminProductsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [inStockFilter, setInStockFilter] = useState<"all" | "true" | "false">("all");
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [showCsvImport, setShowCsvImport] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [inlineDrafts, setInlineDrafts] = useState<
+    Record<string, { price: string; sale_price: string; stock_quantity: string; status: string }>
+  >({});
+  const [inlineSavingId, setInlineSavingId] = useState<string | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -105,24 +118,49 @@ export default function AdminProductsPage() {
 
   const [form, setForm] = useState(getDefaultForm());
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const cat = sp.get("category");
+    const stock = sp.get("in_stock");
+    if (cat) setCategoryFilter(cat);
+    if (stock === "true" || stock === "false") setInStockFilter(stock);
+    if (sp.get("new") === "1") {
+      setShowCreate(true);
+    }
+  }, []);
+
   const fetchProducts = useCallback(async () => {
     setLoading(true);
     const params = new URLSearchParams();
     params.set("limit", "100");
     if (search) params.set("search", search);
     if (statusFilter !== "all") params.set("status", statusFilter);
+    if (categoryFilter !== "all") params.set("category", categoryFilter);
+    if (inStockFilter !== "all") params.set("in_stock", inStockFilter);
 
     try {
       const res = await fetch(`/api/admin/products?${params}`);
       const data = await res.json();
-      setProducts(data.products ?? []);
+      const rows: Product[] = data.products ?? [];
+      setProducts(rows);
       setTotal(data.total ?? 0);
+      const nextDrafts: Record<string, { price: string; sale_price: string; stock_quantity: string; status: string }> = {};
+      for (const p of rows) {
+        nextDrafts[p.id] = {
+          price: String(p.price ?? ""),
+          sale_price: p.sale_price != null ? String(p.sale_price) : "",
+          stock_quantity: p.stock_quantity != null ? String(p.stock_quantity) : "",
+          status: p.status || "published",
+        };
+      }
+      setInlineDrafts(nextDrafts);
     } catch {
       setProducts([]);
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter]);
+  }, [search, statusFilter, categoryFilter, inStockFilter]);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -360,88 +398,219 @@ export default function AdminProductsPage() {
     setForm({ ...form, images: form.images.filter((_, i) => i !== idx) });
   };
 
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkAction = async (payload: {
+    updates?: Record<string, unknown>;
+    addCategoryId?: string;
+  }) => {
+    if (!selectedIds.length) return;
+    setBulkBusy(true);
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: selectedIds, ...payload }),
+      });
+      if (res.ok) {
+        setSelectedIds([]);
+        fetchProducts();
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleInlineSave = async (p: Product) => {
+    const d = inlineDrafts[p.id];
+    if (!d) return;
+    setInlineSavingId(p.id);
+    try {
+      const priceVal = Number(d.price);
+      if (!Number.isFinite(priceVal) || priceVal <= 0) {
+        alert("Enter a valid price");
+        return;
+      }
+      const res = await fetch("/api/admin/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: p.id,
+          price: priceVal,
+          sale_price: d.sale_price ? Number(d.sale_price) : null,
+          stock_quantity: d.stock_quantity !== "" ? Number(d.stock_quantity) : null,
+          status: d.status,
+        }),
+      });
+      if (res.ok) fetchProducts();
+    } finally {
+      setInlineSavingId(null);
+    }
+  };
+
   const salePriceNum = form.sale_price ? Number(form.sale_price) : 0;
   const salePercent = salePriceNum && form.price > salePriceNum
     ? Math.round(((form.price - salePriceNum) / form.price) * 100)
     : 0;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Admin Nav */}
-      <div className="bg-white border-b border-gray-200 px-6 py-3">
-        <div className="max-w-6xl mx-auto flex items-center gap-6">
-          <Link href="/admin" className="font-display text-lg font-bold text-brand-deep">
-            TouchGift Admin
-          </Link>
-          <nav className="flex items-center gap-1">
-            <Link href="/admin" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-              Dashboard
-            </Link>
-            <Link href="/admin/orders" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-              Orders
-            </Link>
-            <Link href="/admin/products" className="px-3 py-1.5 rounded-lg text-sm font-medium bg-brand/10 text-brand">
-              Products
-            </Link>
-              <Link href="/admin/bundles" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                Bundles
-              </Link>
-              <Link href="/admin/templates" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                Templates
-              </Link>
-              <Link href="/admin/reviews" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-              Reviews
-            </Link>
-          </nav>
-          <button
-            onClick={async () => {
-              await fetch("/api/admin/auth", { method: "DELETE" });
-              window.location.href = "/admin-access-2026";
-            }}
-            className="text-sm text-gray-500 hover:text-gray-700"
-          >
-            Logout
-          </button>
-        </div>
-      </div>
-
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="font-display text-2xl font-bold text-gray-900">Products</h1>
-            <p className="text-sm text-gray-500">{total} products</p>
+    <AdminShell
+      title="Products Catalog"
+      subtitle={`${total} product(s) — quick inline pricing/stock, direct photo uploads & bulk CSV import`}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold ${
+                viewMode === "grid" ? "bg-[#1A000A] text-white" : "text-gray-600"
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" /> Grid
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold ${
+                viewMode === "table" ? "bg-[#1A000A] text-white" : "text-gray-600"
+              }`}
+            >
+              <Table2 className="w-3.5 h-3.5" /> Quick-Edit
+            </button>
           </div>
           <button
+            type="button"
+            onClick={() => setShowCsvImport(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-xs font-bold text-gray-800 hover:bg-stone-50 min-h-[40px]"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-[#9B1B5A]" />
+            Bulk CSV Import
+          </button>
+          <button
             onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2.5 bg-brand text-white rounded-xl text-sm font-semibold hover:bg-brand-deep transition-colors"
+            className="flex items-center gap-2 px-4 py-2 bg-[#9B1B5A] text-white rounded-xl text-xs font-bold hover:bg-[#7A1345] transition-colors min-h-[40px]"
           >
             <Plus className="w-4 h-4" /> Add Product
           </button>
         </div>
-
+      }
+    >
+      <div>
         {/* Search + Filters */}
-        <div className="flex gap-3 mb-4">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap gap-3 mb-4">
+          <div className="relative flex-1 min-w-[220px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search products..."
+              placeholder="Search products, SKU, slug…"
               className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand"
             />
           </div>
           <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand"
+          >
+            <option value="all">All Categories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.slug}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand"
+            className="px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand"
           >
             <option value="all">All Status</option>
             <option value="published">Published</option>
             <option value="draft">Draft</option>
             <option value="archived">Archived</option>
           </select>
+          <select
+            value={inStockFilter}
+            onChange={(e) => setInStockFilter(e.target.value as "all" | "true" | "false")}
+            className="px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand"
+          >
+            <option value="all">Any Stock</option>
+            <option value="true">In Stock</option>
+            <option value="false">Out of Stock</option>
+          </select>
         </div>
+
+        {/* Bulk Actions Bar */}
+        {selectedIds.length > 0 && (
+          <div className="mb-4 p-3 rounded-2xl bg-[#1A000A] text-white flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-bold flex items-center gap-2">
+              <CheckSquare className="w-4 h-4 text-[#D4A853]" />
+              {selectedIds.length} product(s) selected
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => handleBulkAction({ updates: { status: "published" } })}
+                className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+              >
+                Publish
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => handleBulkAction({ updates: { status: "draft" } })}
+                className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+              >
+                Set Draft
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => handleBulkAction({ updates: { in_stock: true } })}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold"
+              >
+                Mark In Stock
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => handleBulkAction({ updates: { in_stock: false } })}
+                className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold"
+              >
+                Out of Stock
+              </button>
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  if (e.target.value) handleBulkAction({ addCategoryId: e.target.value });
+                  e.target.value = "";
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-white text-gray-900 text-xs font-semibold"
+              >
+                <option value="">+ Add to Category…</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="px-2.5 py-1.5 rounded-lg text-xs text-white/70 hover:text-white"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Products grid */}
         {loading ? (
@@ -455,6 +624,155 @@ export default function AdminProductsPage() {
             <Package className="w-12 h-12 text-gray-300 mx-auto mb-3" />
             <p className="text-gray-500">No products found</p>
           </div>
+        ) : viewMode === "table" ? (
+          <div className="bg-white rounded-2xl border border-stone-200 overflow-x-auto shadow-sm">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-[#FAF7F5] border-b border-stone-200 text-left text-xs font-bold uppercase tracking-wider text-gray-500">
+                  <th className="px-3 py-3 w-10">
+                    <input
+                      type="checkbox"
+                      checked={products.length > 0 && selectedIds.length === products.length}
+                      onChange={(e) =>
+                        setSelectedIds(e.target.checked ? products.map((p) => p.id) : [])
+                      }
+                    />
+                  </th>
+                  <th className="px-3 py-3">Product</th>
+                  <th className="px-3 py-3 w-28">Price (KES)</th>
+                  <th className="px-3 py-3 w-28">Sale (KES)</th>
+                  <th className="px-3 py-3 w-24">Qty</th>
+                  <th className="px-3 py-3 w-28">Status</th>
+                  <th className="px-3 py-3 text-center">Stock</th>
+                  <th className="px-3 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {products.map((p) => {
+                  const d = inlineDrafts[p.id] ?? {
+                    price: String(p.price),
+                    sale_price: p.sale_price != null ? String(p.sale_price) : "",
+                    stock_quantity: p.stock_quantity != null ? String(p.stock_quantity) : "",
+                    status: p.status,
+                  };
+                  return (
+                    <tr key={p.id} className="hover:bg-[#FAF7F5]/60">
+                      <td className="px-3 py-2.5">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(p.id)}
+                          onChange={() => toggleSelect(p.id)}
+                        />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-center gap-2.5 min-w-[200px]">
+                          <div className="w-10 h-10 rounded-lg bg-stone-100 overflow-hidden shrink-0">
+                            {p.image_url && (
+                              <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-gray-900 truncate max-w-[220px]">{p.name}</p>
+                            <p className="text-[11px] font-mono text-gray-400">{p.sku || p.slug}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <input
+                          type="number"
+                          value={d.price}
+                          onChange={(e) =>
+                            setInlineDrafts((prev) => ({ ...prev, [p.id]: { ...d, price: e.target.value } }))
+                          }
+                          className="w-24 px-2 py-1 rounded-lg border border-stone-200 text-xs font-bold"
+                        />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <input
+                          type="number"
+                          placeholder="—"
+                          value={d.sale_price}
+                          onChange={(e) =>
+                            setInlineDrafts((prev) => ({
+                              ...prev,
+                              [p.id]: { ...d, sale_price: e.target.value },
+                            }))
+                          }
+                          className="w-24 px-2 py-1 rounded-lg border border-stone-200 text-xs"
+                        />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <input
+                          type="number"
+                          placeholder="∞"
+                          value={d.stock_quantity}
+                          onChange={(e) =>
+                            setInlineDrafts((prev) => ({
+                              ...prev,
+                              [p.id]: { ...d, stock_quantity: e.target.value },
+                            }))
+                          }
+                          className="w-20 px-2 py-1 rounded-lg border border-stone-200 text-xs"
+                        />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <select
+                          value={d.status}
+                          onChange={(e) =>
+                            setInlineDrafts((prev) => ({ ...prev, [p.id]: { ...d, status: e.target.value } }))
+                          }
+                          className="px-2 py-1 rounded-lg border border-stone-200 text-xs bg-white"
+                        >
+                          <option value="published">Published</option>
+                          <option value="draft">Draft</option>
+                          <option value="archived">Archived</option>
+                        </select>
+                      </td>
+                      <td className="px-3 py-2.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleStock(p)}
+                          className={`px-2 py-1 rounded-full text-[11px] font-bold ${
+                            p.in_stock ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+                          }`}
+                        >
+                          {p.in_stock ? "In Stock" : "Out"}
+                        </button>
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={inlineSavingId === p.id}
+                            onClick={() => handleInlineSave(p)}
+                            className="px-2.5 py-1 rounded-lg bg-[#1A000A] text-white text-xs font-bold hover:bg-[#9B1B5A]"
+                          >
+                            {inlineSavingId === p.id ? "…" : "Save"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(p)}
+                            className="p-1.5 rounded-lg bg-stone-100 text-gray-700 hover:bg-stone-200"
+                            title="Full editor"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(p.id)}
+                            className="p-1.5 rounded-lg bg-red-50 text-red-500 hover:bg-red-100"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {products.map((product) => (
@@ -463,6 +781,13 @@ export default function AdminProductsPage() {
                 className="bg-white rounded-2xl border border-gray-200 overflow-hidden hover:shadow-md transition-shadow"
               >
                 <div className="aspect-square bg-gray-100 relative">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(product.id)}
+                    onChange={() => toggleSelect(product.id)}
+                    aria-label={`Select ${product.name}`}
+                    className="absolute top-2.5 left-2.5 z-10 w-4 h-4 accent-[#9B1B5A] rounded cursor-pointer"
+                  />
                   {product.image_url ? (
                     <img src={product.image_url} alt={product.name} className="w-full h-full object-cover" />
                   ) : (
@@ -690,43 +1015,13 @@ export default function AdminProductsPage() {
 
               {/* MEDIA TAB */}
               {activeTab === "media" && (
-                <>
-                  <div>
-                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Hero Image URL</label>
-                    <input type="url" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} placeholder="https://..." className="w-full mt-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand" />
-                    {form.image_url && (
-                      <img src={form.image_url} alt="Preview" className="mt-2 w-24 h-24 rounded-xl object-cover border" />
-                    )}
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Gallery Images</label>
-                    <p className="text-xs text-gray-400 mt-0.5">Different angles, colors, packaging shots</p>
-                    <div className="flex gap-2 mt-2">
-                      <input type="url" id="galleryInput" placeholder="Add image URL..." className="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand" />
-                      <button onClick={() => {
-                        const input = document.getElementById("galleryInput") as HTMLInputElement;
-                        if (input.value) { addGalleryImage(input.value); input.value = ""; }
-                      }} className="px-3 py-2 bg-gray-100 rounded-xl text-sm font-medium hover:bg-gray-200">
-                        <Plus className="w-4 h-4" />
-                      </button>
-                    </div>
-                    {form.images.length > 0 && (
-                      <div className="grid grid-cols-4 gap-2 mt-3">
-                        {form.images.map((img, idx) => (
-                          <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border group">
-                            <img src={img} alt="" className="w-full h-full object-cover" />
-                            <button onClick={() => removeGalleryImage(idx)} className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
-                              <X className="w-3 h-3" />
-                            </button>
-                            {idx === 0 && (
-                              <span className="absolute bottom-1 left-1 bg-brand text-white text-[9px] px-1.5 py-0.5 rounded font-bold">HERO</span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </>
+                <ImageUploader
+                  primaryUrl={form.image_url}
+                  extraUrls={form.images}
+                  onChange={(primary, extras) =>
+                    setForm({ ...form, image_url: primary, images: extras })
+                  }
+                />
               )}
 
               {/* INVENTORY TAB */}
@@ -887,7 +1182,7 @@ export default function AdminProductsPage() {
               <button
                 onClick={handleSave}
                 disabled={saving || !form.name || !form.price}
-                className="flex items-center gap-2 px-6 py-3 bg-brand text-white rounded-xl font-semibold text-sm hover:bg-brand-deep transition-colors disabled:opacity-50"
+                className="flex items-center gap-2 px-6 py-3 bg-[#9B1B5A] text-white rounded-xl font-semibold text-sm hover:bg-[#7A1345] transition-colors disabled:opacity-50"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 {editingProduct ? "Save Changes" : "Create Product"}
@@ -896,6 +1191,13 @@ export default function AdminProductsPage() {
           </div>
         </div>
       )}
-    </div>
+
+      {showCsvImport && (
+        <BulkCsvImportModal
+          onClose={() => setShowCsvImport(false)}
+          onImported={() => fetchProducts()}
+        />
+      )}
+    </AdminShell>
   );
 }

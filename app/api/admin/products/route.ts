@@ -91,8 +91,24 @@ export async function GET(req: Request) {
     query = query.eq("status", status);
   }
 
-  if (category) {
-    query = query.eq("product_categories.categories.slug", category);
+  if (category && category !== "all") {
+    const { data: catRow } = await supabase
+      .from("categories")
+      .select("id")
+      .eq("slug", category)
+      .maybeSingle();
+    if (!catRow) {
+      return NextResponse.json({ products: [], total: 0 });
+    }
+    const { data: links } = await supabase
+      .from("product_categories")
+      .select("product_id")
+      .eq("category_id", catRow.id);
+    const matchedIds = (links ?? []).map((l: { product_id: string }) => l.product_id);
+    if (matchedIds.length === 0) {
+      return NextResponse.json({ products: [], total: 0 });
+    }
+    query = query.in("id", matchedIds);
   }
 
   const { data, error, count } = await query;
@@ -176,13 +192,49 @@ export async function POST(req: Request) {
   return NextResponse.json({ product }, { status: 201 });
 }
 
-// PATCH /api/admin/products — update product (pass id in body)
+// PATCH /api/admin/products — single or bulk update products
 export async function PATCH(req: Request) {
   if (!(await requireAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json();
+
+  // Batch update support: { ids: string[], updates: Record<string, unknown>, addCategoryId?: string }
+  if (Array.isArray(body.ids) && body.ids.length > 0) {
+    const ids = body.ids.filter((x: unknown): x is string => typeof x === "string");
+    const rawUpdates = (body.updates ?? {}) as Record<string, unknown>;
+    const cleanBatchUpdates: Record<string, unknown> = {};
+    for (const field of ALLOWED_FIELDS) {
+      if (rawUpdates[field] !== undefined) {
+        cleanBatchUpdates[field] = rawUpdates[field];
+      }
+    }
+
+    if (Object.keys(cleanBatchUpdates).length > 0) {
+      const { error } = await supabase
+        .from("products")
+        .update(cleanBatchUpdates)
+        .in("id", ids);
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      }
+    }
+
+    if (typeof body.addCategoryId === "string" && body.addCategoryId) {
+      const links = ids.map((productId: string) => ({
+        product_id: productId,
+        category_id: body.addCategoryId as string,
+      }));
+      await supabase
+        .from("product_categories")
+        .upsert(links, { onConflict: "product_id,category_id" });
+    }
+
+    revalidateCatalog();
+    return NextResponse.json({ success: true, count: ids.length });
+  }
+
   const { id, categoryIds, ...updates } = body;
 
   if (!id) {
@@ -201,13 +253,15 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "No updates provided" }, { status: 400 });
   }
 
-  const { error } = await supabase
-    .from("products")
-    .update(cleanUpdates)
-    .eq("id", id);
+  if (Object.keys(cleanUpdates).length > 0) {
+    const { error } = await supabase
+      .from("products")
+      .update(cleanUpdates)
+      .eq("id", id);
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
   }
 
   // Update categories if provided

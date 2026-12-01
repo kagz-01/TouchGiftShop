@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import AdminShell from "@/components/admin/AdminShell";
 import { formatKsh } from "@/lib/utils";
 import {
   ArrowLeft, Package, Truck, CheckCircle, Clock,
@@ -212,28 +213,11 @@ export default function AdminOrderDetailPage() {
   const currentIdx = STATUS_INDEX[order.status] ?? 0;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Admin Nav */}
-      <div className="bg-white border-b border-gray-200 px-6 py-3">
-        <div className="max-w-4xl mx-auto flex items-center gap-6">
-          <Link href="/admin" className="font-display text-lg font-bold text-brand-deep">
-            TouchGift Admin
-          </Link>
-          <nav className="flex items-center gap-1">
-            <Link href="/admin" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-              Dashboard
-            </Link>
-            <Link href="/admin/orders" className="px-3 py-1.5 rounded-lg text-sm font-medium bg-brand/10 text-brand">
-              Orders
-            </Link>
-            <Link href="/admin/templates" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-              Templates
-            </Link>
-          </nav>
-        </div>
-      </div>
-
-      <div className="max-w-4xl mx-auto px-6 py-8">
+    <AdminShell
+      title={`Order #${order.id.slice(0, 8)}`}
+      subtitle={`${order.recipient_name} · ${formatKsh(order.total_amount)}`}
+    >
+      <div>
         {/* Back */}
         <button
           onClick={() => router.back()}
@@ -518,6 +502,6 @@ export default function AdminOrderDetailPage() {
           </div>
         </div>
       </div>
-    </div>
+    </AdminShell>
   );
 }

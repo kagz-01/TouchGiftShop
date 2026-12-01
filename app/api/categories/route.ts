@@ -1,72 +1,66 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { getSiteConfig } from "@/lib/site-config";
 
-export const revalidate = 300;
+export const revalidate = 60;
 
 type NavCategory = {
   id: string;
   name: string;
   slug: string;
   count: number;
+  badge?: string | null;
+  display_order?: number;
 };
 
 /**
  * Categories that currently have at least one product, with counts.
- *
- * Drives the shop chips and the MegaMenu "Collections" panel, so a newly
- * imported product line (apparel, flowers, ...) shows up in the nav without
- * a code change. Empty categories are omitted — clicking one would render an
- * empty grid.
+ * Respects both `categories.is_hidden` / `display_order` / `badge` and dynamic
+ * overrides configured from `/admin/site` (`site_settings`).
  */
 export async function GET() {
-  const { data, error } = await supabaseAdmin
-    .from("categories")
-    .select("id, name, slug, product_categories(count)")
-    .order("name", { ascending: true });
+  const [{ data, error }, { config }] = await Promise.all([
+    supabaseAdmin
+      .from("categories")
+      .select("id, name, slug, badge, is_hidden, display_order, product_categories(count)")
+      .order("display_order", { ascending: true })
+      .order("name", { ascending: true }),
+    getSiteConfig(),
+  ]);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  /**
-   * Suppress legacy slugs that have been superseded:
-   *  - "fruits-edibles" → products are now linked to "fruits"
-   *  - "fruit-hampers"  → hampers go in gift-sets; fruits go in fruits
-   *  - "hampers"        → superseded by gift-sets
-   * Also normalise display names so the nav always shows the
-   * brand-approved label regardless of what's in the DB name column.
-   */
-  const SUPPRESS = new Set([
-    "fruits-edibles",
-    "fruit-hampers",
-    "hampers",
-  ]);
-  const DISPLAY_NAMES: Record<string, string> = {
-    fruits: "Fresh Fruits",
-    "gift-sets": "Gift Sets & Hampers",
-    perfumes: "Luxury Fragrances",
-    drinks: "Drinks & Spirits",
-  };
+  const suppress = new Set(config.suppressedCategorySlugs);
+  const displayNames = config.categoryDisplayNames;
 
   const categories: NavCategory[] = ((data ?? []) as Array<{
     id: string;
     name: string;
     slug: string;
+    badge?: string | null;
+    is_hidden?: boolean | null;
+    display_order?: number | null;
     product_categories?: Array<{ count: number }>;
   }>)
     .map((c) => ({
       id: c.id,
-      name: DISPLAY_NAMES[c.slug] ?? c.name,
+      name: displayNames[c.slug] ?? c.name,
       slug: c.slug,
       count: c.product_categories?.[0]?.count ?? 0,
+      badge: c.badge ?? null,
+      display_order: c.display_order ?? 100,
+      is_hidden: Boolean(c.is_hidden),
     }))
-    .filter((c) => c.count > 0 && !SUPPRESS.has(c.slug));
+    .filter((c) => c.count > 0 && !c.is_hidden && !suppress.has(c.slug))
+    .map(({ is_hidden: _hidden, ...rest }) => rest);
 
   return NextResponse.json(
     { categories },
     {
       headers: {
-        "cache-control": "public, s-maxage=300, stale-while-revalidate=600",
+        "cache-control": "public, s-maxage=60, stale-while-revalidate=300",
       },
     }
   );

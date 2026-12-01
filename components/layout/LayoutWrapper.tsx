@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { usePathname } from "next/navigation";
+import AnalyticsTracker from "@/components/analytics/AnalyticsTracker";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import BottomNav from "@/components/layout/BottomNav";
@@ -99,6 +100,9 @@ export default function LayoutWrapper({
 
   return (
     <>
+      <Suspense fallback={null}>
+        <AnalyticsTracker />
+      </Suspense>
       <Header user={user} guest={guest} />
       <main className="flex-1 pb-20 md:pb-0 relative">
         {/* Slim mobile header (logo · menu · profile T · theme) — in-flow so it

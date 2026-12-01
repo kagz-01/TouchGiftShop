@@ -13,16 +13,11 @@ import MoodChip from "@/components/ui/MoodChip";
 import CartBadge from "@/components/layout/CartBadge";
 import SplashReveal from "@/components/ui/SplashReveal";
 import SeasonalPromptBar from "@/components/home/SeasonalPromptBar";
+import { useSiteConfig } from "@/components/layout/useSiteConfig";
 import type { SessionUser } from "@/components/layout/LayoutWrapper";
 
-const ANNOUNCEMENTS = [
-  "Nairobi Same-Day Dispatch (from KES 300 · Free above KES 8,000) · Order by 2 PM",
-  "Anonymous gifting available — surprise someone special",
-  "Free gift wrapping on all orders above KSh 3,000",
-  "Corporate & bulk orders? Get a dedicated account manager",
-];
-
 export default function Header({ user, guest }: { user: SessionUser; guest: boolean }) {
+  const siteConfig = useSiteConfig();
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -90,7 +85,10 @@ export default function Header({ user, guest }: { user: SessionUser; guest: bool
             the Mashujaa Day countdown was permanently buried. Merging the
             two rotations removes the overlap by construction and reclaims
             the announcement bar's ~34px. */}
-        <SeasonalPromptBar announcements={ANNOUNCEMENTS} />
+        <SeasonalPromptBar
+          announcements={siteConfig.announcements}
+          showSeasonal={siteConfig.showSeasonalBar}
+        />
 
         {/* ── MAIN HEADER ──
             Two rows — search/actions, then the category nav — stacked as a grid
@@ -129,7 +127,7 @@ export default function Header({ user, guest }: { user: SessionUser; guest: bool
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Escape" && setSearchQuery("")}
                   aria-label="Search products"
-                  placeholder="Search gifts, hampers, occasions..."
+                  placeholder={siteConfig.searchPlaceholder}
                   className="flex-1 bg-transparent text-theme-heading placeholder:text-theme-body/60 text-sm focus:outline-none min-w-0"
                 />
                 {searchQuery && (
@@ -141,7 +139,7 @@ export default function Header({ user, guest }: { user: SessionUser; guest: bool
               {searchQuery.length === 0 && (
                 <div className="absolute top-full left-0 right-0 pt-1 hidden group-focus-within:block z-50">
                   <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl border border-surface-border p-3 flex flex-wrap gap-2">
-                    {["Birthday", "Corporate", "Flowers", "Under KSh 2,000", "Hampers"].map((q) => (
+                    {siteConfig.searchTags.map((q) => (
                       <button key={q} type="button" onClick={() => { router.push(`/shop?q=${encodeURIComponent(q)}`); setSearchQuery(""); }} className="text-xs bg-brand/5 hover:bg-brand/10 text-brand px-3 py-1.5 rounded-full transition-colors border border-brand/10 font-medium">
                         {q}
                       </button>
@@ -156,16 +154,16 @@ export default function Header({ user, guest }: { user: SessionUser; guest: bool
           <div className="flex items-center gap-1 flex-shrink-0">
             {/* Corporate CTA */}
             <Link
-              href="/corporate"
+              href={siteConfig.corporateCtaHref}
               className="hidden xl:flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold text-brand dark:text-brand-light hover:bg-brand/8 dark:hover:bg-brand/20 transition-all duration-200 border border-brand/20 dark:border-brand/40 hover:border-brand/40 dark:hover:border-brand/60 hover:shadow-[0_0_0_3px_rgba(155,27,90,0.06)] dark:hover:shadow-[0_0_0_3px_rgba(196,41,122,0.15)]"
             >
               <Briefcase className="w-3.5 h-3.5" />
-              <span>Corporate</span>
+              <span>{siteConfig.corporateCtaLabel}</span>
             </Link>
             <div className="w-px h-5 bg-surface-border mx-1 hidden xl:block" />
-            <Link href="https://wa.me/254183172111" target="_blank" rel="noopener noreferrer" className="hidden xl:flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 transition-all duration-200 border border-green-200 dark:border-green-800">
+            <Link href={`https://wa.me/${siteConfig.whatsappNumber.replace(/[^0-9]/g, "")}`} target="_blank" rel="noopener noreferrer" className="hidden xl:flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 transition-all duration-200 border border-green-200 dark:border-green-800">
               <MessageCircle className="w-4 h-4" />
-              <span>Chat on WhatsApp</span>
+              <span>{siteConfig.whatsappCtaLabel}</span>
             </Link>
             <div className="w-px h-5 bg-surface-border mx-1 hidden xl:block" />
             <CartBadge />
@@ -231,7 +229,7 @@ export default function Header({ user, guest }: { user: SessionUser; guest: bool
               </button>
             </form>
             <div className="px-5 pb-4 flex flex-wrap gap-2">
-              {["Birthday", "Wedding", "Corporate", "Flowers", "Under KSh 2000"].map((q) => (
+              {siteConfig.searchTags.map((q) => (
                 <button key={q} onClick={() => { setSearchOpen(false); router.push(`/shop?q=${encodeURIComponent(q)}`); }} className="text-xs bg-brand/5 hover:bg-brand/10 text-brand px-3 py-1.5 shape-premium-button transition-colors border border-brand/10">
                   {q}
                 </button>

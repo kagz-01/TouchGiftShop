@@ -1,14 +1,81 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
+import AdminShell from "@/components/admin/AdminShell";
 import {
-  Package, ShoppingCart, Truck, CheckCircle, Clock,
-  AlertCircle, MapPin, TrendingUp, Users, ArrowRight,
+  TrafficTrendChart,
+  ConversionFunnel,
+  type TimeSeriesPoint,
+  type FunnelStep,
+} from "@/components/admin/AnalyticsCharts";
+import { formatKsh } from "@/lib/utils";
+import {
+  Eye,
+  Users,
+  MousePointerClick,
+  TrendingUp,
+  ShoppingCart,
+  Banknote,
+  RefreshCw,
+  ArrowRight,
+  MessageCircle,
+  FileCheck2,
+  MessageSquare,
+  AlertTriangle,
+  Smartphone,
+  Monitor,
+  Tablet,
+  Search,
+  Globe,
+  Clock,
+  Sliders,
+  Plus,
 } from "lucide-react";
 
-interface Stats {
+type RangeKey = "24h" | "7d" | "30d" | "90d";
+
+interface AnalyticsPayload {
+  range: RangeKey;
+  summary: {
+    totalVisits: number;
+    uniqueVisitors: number;
+    totalClickbacks: number;
+    productViews: number;
+    cartAdds: number;
+    checkoutStarts: number;
+    searches: number;
+    ordersCount: number;
+    revenue: number;
+    conversionRate: number;
+  };
+  timeSeries: TimeSeriesPoint[];
+  clickbacksByType: Array<{ type: string; count: number }>;
+  funnel: FunnelStep[];
+  topProducts: Array<{
+    id: string;
+    name: string;
+    image_url: string | null;
+    price: number | null;
+    views: number;
+    clicks: number;
+  }>;
+  topPaths: Array<{ path: string; count: number }>;
+  topReferrers: Array<{ source: string; count: number }>;
+  topSearches: Array<{ term: string; count: number }>;
+  devices: Record<string, number>;
+  recentClickbacks: Array<{
+    target_type: string | null;
+    target_id: string | null;
+    label: string | null;
+    path: string;
+    device: string;
+    created_at: string;
+  }>;
+}
+
+interface OrderStats {
   totalOrders: number;
   todayOrders: number;
   weekOrders: number;
@@ -18,243 +85,623 @@ interface Stats {
   pendingPinDrops: number;
 }
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  pending_payment: { label: "Pending Payment", color: "text-yellow-600 bg-yellow-50", icon: <Clock className="w-4 h-4" /> },
-  processing: { label: "Processing", color: "text-blue-600 bg-blue-50", icon: <Package className="w-4 h-4" /> },
-  wrapped: { label: "Wrapped & Ready", color: "text-rose-600 bg-rose-50", icon: <Package className="w-4 h-4" /> },
-  dispatched: { label: "Dispatched", color: "text-orange-600 bg-orange-50", icon: <Truck className="w-4 h-4" /> },
-  delivered: { label: "Delivered", color: "text-green-600 bg-green-50", icon: <CheckCircle className="w-4 h-4" /> },
-  failed: { label: "Failed", color: "text-red-600 bg-red-50", icon: <AlertCircle className="w-4 h-4" /> },
+interface ApprovalsPayload {
+  counts: {
+    ordersNeedingAction: number;
+    ordersReadyToFulfill: number;
+    pendingQuotes: number;
+    pendingReviews: number;
+    outOfStock: number;
+  };
+  queues: {
+    orders: Array<{
+      id: string;
+      status: string;
+      recipient_name: string;
+      total_amount: number;
+      created_at: string;
+      products?: { name?: string } | null;
+    }>;
+    quotes: Array<{
+      id: string;
+      company_name: string;
+      product_name: string;
+      quantity: number;
+      reference: string | null;
+      created_at: string;
+    }>;
+    reviews: Array<{
+      id: string;
+      reviewer_name: string;
+      rating: number;
+      title: string | null;
+      created_at: string;
+    }>;
+    outOfStock: Array<{ id: string; name: string; sku: string | null }>;
+  };
+  auditLogs: Array<{
+    id: string;
+    action: string;
+    entity_type: string;
+    summary: string;
+    created_at: string;
+  }>;
+}
+
+const CLICKBACK_LABELS: Record<string, string> = {
+  whatsapp: "WhatsApp Chat",
+  product: "Product Clicks",
+  category: "Category Links",
+  banner: "Promo Banners",
+  cta: "Primary CTAs",
+  nav: "Header Navigation",
+  external: "External Links",
+  search: "Search Actions",
 };
 
-export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<Stats | null>(null);
+export default function AdminCommandHubPage() {
+  const [range, setRange] = useState<RangeKey>("7d");
+  const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(null);
+  const [stats, setStats] = useState<OrderStats | null>(null);
+  const [approvals, setApprovals] = useState<ApprovalsPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadAll = useCallback(async (selectedRange: RangeKey, silent = false) => {
+    if (!silent) setLoading(true);
+    setRefreshing(true);
+    try {
+      const [aRes, sRes, qRes] = await Promise.all([
+        fetch(`/api/admin/analytics?range=${selectedRange}`),
+        fetch("/api/admin/stats"),
+        fetch("/api/admin/approvals"),
+      ]);
+      if (aRes.ok) setAnalytics(await aRes.json());
+      if (sRes.ok) setStats(await sRes.json());
+      if (qRes.ok) setApprovals(await qRes.json());
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetch("/api/admin/stats")
-      .then((r) => r.json())
-      .then((data) => {
-        setStats(data);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
+    loadAll(range);
+  }, [range, loadAll]);
 
-    // Real-time: listen for order changes and refresh stats
+  useEffect(() => {
     if (typeof window === "undefined" || !("WebSocket" in window)) return;
-
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
     );
-
     let channel: ReturnType<typeof supabase.channel> | null = null;
     try {
       channel = supabase
-        .channel("admin-dashboard")
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "orders" },
-          () => {
-            // Re-fetch stats when any order changes
-            fetch("/api/admin/stats")
-              .then((r) => r.json())
-              .then((data) => setStats(data))
-              .catch(() => {});
-          }
-        )
+        .channel("admin-command-hub")
+        .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
+          loadAll(range, true);
+        })
         .subscribe();
     } catch {
-      // skip realtime if not available
+      // ignore if realtime disabled
     }
-
     return () => {
       if (channel) {
-        try { supabase.removeChannel(channel); } catch { /* ignore */ }
+        try {
+          supabase.removeChannel(channel);
+        } catch {}
       }
     };
-  }, []);
+  }, [range, loadAll]);
+
+  const totalDevices = analytics
+    ? Math.max(
+        1,
+        (analytics.devices.mobile || 0) +
+          (analytics.devices.tablet || 0) +
+          (analytics.devices.desktop || 0) +
+          (analytics.devices.unknown || 0)
+      )
+    : 1;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Admin Nav */}
-      <div className="bg-white border-b border-gray-200 px-6 py-3">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <Link href="/admin" className="font-display text-lg font-bold text-brand-deep">
-              TouchGift Admin
-            </Link>
-            <nav className="flex items-center gap-1">
-              <Link href="/admin" className="px-3 py-1.5 rounded-lg text-sm font-medium bg-brand/10 text-brand">
-                Dashboard
-              </Link>
-              <Link href="/admin/orders" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                Orders
-              </Link>
-              <Link href="/admin/products" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                Products
-              </Link>
-              <Link href="/admin/bundles" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                Bundles
-              </Link>
-              <Link href="/admin/templates" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                Templates
-              </Link>
-              <Link href="/admin/reviews" className="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                Reviews
-              </Link>
-            </nav>
-          </div>
-          <button
-            onClick={async () => {
-              await fetch("/api/admin/auth", { method: "DELETE" });
-              window.location.href = "/admin-access-2026";
-            }}
-            className="text-sm text-gray-500 hover:text-gray-700"
-          >
-            Logout
-          </button>
-        </div>
-      </div>
-
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        <h1 className="font-display text-2xl font-bold text-gray-900 mb-6">Dashboard</h1>
-
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="bg-white rounded-2xl p-5 animate-pulse h-28" />
+    <AdminShell
+      title="Operations & Telemetry Command Hub"
+      subtitle="Live site visits, clickbacks, conversion funnel, and pending operational approvals"
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex bg-stone-100 rounded-xl p-1 border border-stone-200">
+            {(["24h", "7d", "30d", "90d"] as RangeKey[]).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRange(r)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  range === r
+                    ? "bg-[#9B1B5A] text-white shadow-sm"
+                    : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                {r.toUpperCase()}
+              </button>
             ))}
           </div>
-        ) : stats ? (
-          <>
-            {/* Stat Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-              <StatCard
-                label="Today's Orders"
-                value={stats.todayOrders}
-                icon={<ShoppingCart className="w-5 h-5 text-blue-500" />}
-                link="/admin/orders"
-              />
-              <StatCard
-                label="This Week"
-                value={stats.weekOrders}
-                icon={<TrendingUp className="w-5 h-5 text-green-500" />}
-                link="/admin/orders"
-              />
-              <StatCard
-                label="Active Riders"
-                value={stats.activeRiders}
-                icon={<Truck className="w-5 h-5 text-orange-500" />}
-                link="/admin/orders?status=dispatched"
-                alert={stats.activeRiders > 0}
-              />
-              <StatCard
-                label="Pending Pin-Drops"
-                value={stats.pendingPinDrops}
-                icon={<MapPin className="w-5 h-5 text-brand" />}
-                link="/admin/orders"
-                alert={stats.pendingPinDrops > 0}
-              />
+          <button
+            type="button"
+            onClick={() => loadAll(range, true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 min-h-[38px]"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#9B1B5A]" : ""}`} />
+            Refresh
+          </button>
+          <Link
+            href="/admin/site"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D4A853]/60 bg-[#D4A853]/15 text-xs font-bold text-[#1A000A] hover:bg-[#D4A853]/25 min-h-[38px]"
+          >
+            <Sliders className="w-3.5 h-3.5 text-[#9B1B5A]" />
+            Edit Header & Site
+          </Link>
+          <Link
+            href="/admin/products?new=1"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold hover:bg-[#7A1345] min-h-[38px]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Product
+          </Link>
+        </div>
+      }
+    >
+      {loading && !analytics ? (
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="bg-white rounded-2xl p-4 h-28 animate-pulse border border-stone-200" />
+          ))}
+        </div>
+      ) : (
+        <>
+          {/* 1. Primary Telemetry + Business KPI Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 mb-6">
+            <KpiCard
+              icon={<Eye className="w-4 h-4 text-[#9B1B5A]" />}
+              label={`Visits (${range})`}
+              value={(analytics?.summary.totalVisits ?? 0).toLocaleString()}
+              hint={`${analytics?.summary.productViews ?? 0} product views`}
+            />
+            <KpiCard
+              icon={<Users className="w-4 h-4 text-emerald-700" />}
+              label="Unique Shoppers"
+              value={(analytics?.summary.uniqueVisitors ?? 0).toLocaleString()}
+              hint={`${analytics?.summary.searches ?? 0} searches`}
+            />
+            <KpiCard
+              icon={<MousePointerClick className="w-4 h-4 text-[#B8872A]" />}
+              label="Clickbacks"
+              value={(analytics?.summary.totalClickbacks ?? 0).toLocaleString()}
+              hint={`${analytics?.summary.cartAdds ?? 0} cart adds`}
+            />
+            <KpiCard
+              icon={<TrendingUp className="w-4 h-4 text-[#9B1B5A]" />}
+              label="Conversion"
+              value={`${analytics?.summary.conversionRate ?? 0}%`}
+              hint={`${analytics?.summary.checkoutStarts ?? 0} checkouts`}
+            />
+            <KpiCard
+              icon={<ShoppingCart className="w-4 h-4 text-blue-700" />}
+              label={`Orders (${range})`}
+              value={String(analytics?.summary.ordersCount ?? 0)}
+              hint={`${stats?.todayOrders ?? 0} today · ${stats?.totalOrders ?? 0} all-time`}
+            />
+            <KpiCard
+              icon={<Banknote className="w-4 h-4 text-emerald-700" />}
+              label={`Revenue (${range})`}
+              value={formatKsh(analytics?.summary.revenue ?? 0)}
+              hint={`30d delivered: ${formatKsh(stats?.monthRevenue ?? 0)}`}
+            />
+          </div>
+
+          {/* 2. Trend Chart + Needs Approval Triage Queue */}
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+            <div className="xl:col-span-2 bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="font-display font-bold text-lg text-[#1A000A]">
+                    Traffic, Clickbacks & Product Interest
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    First-party storefront activity across desktop & mobile shoppers
+                  </p>
+                </div>
+              </div>
+              <TrafficTrendChart data={analytics?.timeSeries ?? []} />
             </div>
 
-            {/* Revenue */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-6 mb-8">
-              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                Monthly Revenue (Delivered)
+            {/* Action Queue (Hybrid Triage) */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm flex flex-col">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-display font-bold text-lg text-[#1A000A]">
+                  Needs Approval & Action
+                </h2>
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#9B1B5A]/10 text-[#9B1B5A]">
+                  Live Queue
+                </span>
+              </div>
+
+              <div className="space-y-2.5 flex-1">
+                <ApprovalRow
+                  href="/admin/orders"
+                  icon={<ShoppingCart className="w-4 h-4 text-amber-700" />}
+                  title="Orders Awaiting Fulfillment"
+                  detail={`${approvals?.counts.ordersReadyToFulfill ?? 0} paid/wrapping · ${stats?.activeRiders ?? 0} out with riders`}
+                  count={approvals?.counts.ordersNeedingAction ?? 0}
+                  accent="amber"
+                />
+                <ApprovalRow
+                  href="/admin/quotes"
+                  icon={<FileCheck2 className="w-4 h-4 text-[#9B1B5A]" />}
+                  title="Pending Corporate Quotes"
+                  detail="Review quantities, set custom quotes & approve"
+                  count={approvals?.counts.pendingQuotes ?? 0}
+                  accent="brand"
+                />
+                <ApprovalRow
+                  href="/admin/reviews"
+                  icon={<MessageSquare className="w-4 h-4 text-emerald-700" />}
+                  title="Reviews Moderation"
+                  detail="Approve customer photos & ratings"
+                  count={approvals?.counts.pendingReviews ?? 0}
+                  accent="emerald"
+                />
+                <ApprovalRow
+                  href="/admin/products?in_stock=false"
+                  icon={<AlertTriangle className="w-4 h-4 text-red-700" />}
+                  title="Published Out-of-Stock"
+                  detail="Restock or hide from storefront"
+                  count={approvals?.counts.outOfStock ?? 0}
+                  accent="red"
+                />
+              </div>
+
+              {/* Latest pending quote or order preview */}
+              {approvals?.queues.quotes && approvals.queues.quotes.length > 0 && (
+                <div className="mt-4 pt-3 border-t border-stone-100">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">
+                    Latest Corporate Quote
+                  </p>
+                  <Link
+                    href="/admin/quotes"
+                    className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-[#FAF7F5] hover:bg-stone-100 transition-colors"
+                  >
+                    <span className="font-semibold text-gray-800 truncate">
+                      {approvals.queues.quotes[0].company_name} · {approvals.queues.quotes[0].quantity}×{" "}
+                      {approvals.queues.quotes[0].product_name}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#9B1B5A] shrink-0" />
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 3. Funnel + Clickbacks + Top Products */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            {/* Conversion Funnel */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+              <h2 className="font-display font-bold text-lg text-[#1A000A] mb-1">
+                Shopping Funnel
               </h2>
-              <p className="text-3xl font-bold text-gray-900">
-                KSh {stats.monthRevenue.toLocaleString("en-KE")}
+              <p className="text-xs text-gray-500 mb-4">
+                How visitors convert from landing to completed gift order
               </p>
+              <ConversionFunnel steps={analytics?.funnel ?? []} />
             </div>
 
-            {/* Status Breakdown */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-6">
-              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">
-                Orders by Status
-              </h2>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                {Object.entries(stats.statusCounts).map(([status, count]) => {
-                  const config = STATUS_CONFIG[status];
-                  if (!config) return null;
-                  return (
-                    <Link
-                      key={status}
-                      href={`/admin/orders?status=${status}`}
-                      className={`flex items-center gap-3 p-4 rounded-xl border border-gray-100 hover:border-gray-200 transition-colors`}
+            {/* Clickbacks by Channel + Live Clickbacks */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <h2 className="font-display font-bold text-lg text-[#1A000A]">
+                    Clickbacks & Outbound Intent
+                  </h2>
+                  <p className="text-xs text-gray-500">WhatsApp, Category, Product & CTA clicks</p>
+                </div>
+                <MessageCircle className="w-4 h-4 text-emerald-600" />
+              </div>
+
+              {analytics?.clickbacksByType.length ? (
+                <div className="space-y-2 mb-4">
+                  {analytics.clickbacksByType.map((c) => {
+                    const maxCb = Math.max(1, analytics.clickbacksByType[0]?.count ?? 1);
+                    return (
+                      <div key={c.type} className="flex items-center gap-3 text-xs">
+                        <span className="w-32 truncate font-medium text-gray-700">
+                          {CLICKBACK_LABELS[c.type] ?? c.type}
+                        </span>
+                        <div className="flex-1 h-2 bg-stone-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-[#9B1B5A] rounded-full"
+                            style={{ width: `${Math.round((c.count / maxCb) * 100)}%` }}
+                          />
+                        </div>
+                        <span className="w-10 text-right font-bold text-gray-900">{c.count}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-gray-400 py-4">
+                  No clickbacks recorded in this window yet.
+                </p>
+              )}
+
+              {analytics?.recentClickbacks.length ? (
+                <div className="border-t border-stone-100 pt-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">
+                    Recent Clickbacks
+                  </p>
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                    {analytics.recentClickbacks.slice(0, 6).map((cb, idx) => (
+                      <div key={idx} className="flex items-center justify-between text-xs text-gray-600">
+                        <span className="truncate max-w-[210px]">
+                          <span className="font-semibold text-[#9B1B5A] mr-1">
+                            [{cb.target_type || "cta"}]
+                          </span>
+                          {cb.label || cb.path}
+                        </span>
+                        <span className="text-[11px] text-gray-400 shrink-0">
+                          {new Date(cb.created_at).toLocaleTimeString("en-KE", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Top Viewed / Clicked Products */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <h2 className="font-display font-bold text-lg text-[#1A000A]">
+                    Top Products by Interest
+                  </h2>
+                  <p className="text-xs text-gray-500">Product views & card clickbacks</p>
+                </div>
+                <Link href="/admin/products" className="text-xs font-semibold text-[#9B1B5A] hover:underline">
+                  Manage →
+                </Link>
+              </div>
+
+              {analytics?.topProducts.length ? (
+                <div className="space-y-2.5">
+                  {analytics.topProducts.slice(0, 6).map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center gap-3 p-2 rounded-xl bg-[#FAF7F5] border border-stone-100"
                     >
-                      <div className={`p-2 rounded-lg ${config.color}`}>
-                        {config.icon}
+                      <div className="w-10 h-10 rounded-lg bg-white border border-stone-200 overflow-hidden shrink-0 flex items-center justify-center">
+                        {p.image_url ? (
+                          <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-xs text-gray-300">TG</span>
+                        )}
                       </div>
-                      <div>
-                        <p className="text-2xl font-bold text-gray-900">{count}</p>
-                        <p className="text-xs text-gray-500">{config.label}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-gray-900 truncate">{p.name}</p>
+                        <p className="text-[11px] text-gray-500">
+                          {p.price ? formatKsh(p.price) : "Product page"}
+                        </p>
                       </div>
-                    </Link>
+                      <div className="text-right shrink-0 text-[11px]">
+                        <p className="font-bold text-[#1A000A]">{p.views} views</p>
+                        <p className="text-[#B8872A] font-medium">{p.clicks} clicks</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-gray-400 py-6">
+                  Product views & clicks will rank here automatically as shoppers browse.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* 4. Top Paths, Referrers, Search Terms, Devices & Audit Log */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+            {/* Top Pages */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+              <div className="flex items-center gap-2 mb-3">
+                <Globe className="w-4 h-4 text-[#9B1B5A]" />
+                <h3 className="font-bold text-sm text-[#1A000A]">Top Visited Pages</h3>
+              </div>
+              <div className="space-y-2 text-xs">
+                {(analytics?.topPaths ?? []).map((p) => (
+                  <div key={p.path} className="flex items-center justify-between gap-2">
+                    <span className="truncate text-gray-700 font-mono text-[11px]">{p.path}</span>
+                    <span className="font-bold text-gray-900 shrink-0">{p.count}</span>
+                  </div>
+                ))}
+                {!analytics?.topPaths.length && (
+                  <p className="text-gray-400">Waiting for page visits…</p>
+                )}
+              </div>
+            </div>
+
+            {/* Referrers & Search Terms */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+              <div className="flex items-center gap-2 mb-3">
+                <Search className="w-4 h-4 text-[#B8872A]" />
+                <h3 className="font-bold text-sm text-[#1A000A]">Sources & Searches</h3>
+              </div>
+              <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-1.5">
+                Traffic Referrers
+              </p>
+              <div className="space-y-1.5 text-xs mb-4">
+                {(analytics?.topReferrers ?? []).slice(0, 4).map((r) => (
+                  <div key={r.source} className="flex items-center justify-between">
+                    <span className="truncate text-gray-700">{r.source}</span>
+                    <span className="font-bold text-gray-900">{r.count}</span>
+                  </div>
+                ))}
+                {!analytics?.topReferrers.length && <p className="text-gray-400">No referrer data yet</p>}
+              </div>
+
+              <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold mb-1.5">
+                Top Searches
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {(analytics?.topSearches ?? []).slice(0, 6).map((s) => (
+                  <span
+                    key={s.term}
+                    className="px-2 py-0.5 rounded-full bg-stone-100 text-gray-700 text-[11px] font-medium"
+                  >
+                    {s.term} ({s.count})
+                  </span>
+                ))}
+                {!analytics?.topSearches.length && (
+                  <span className="text-xs text-gray-400">No search queries recorded yet</span>
+                )}
+              </div>
+            </div>
+
+            {/* Devices Breakdown */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+              <div className="flex items-center gap-2 mb-3">
+                <Smartphone className="w-4 h-4 text-[#9B1B5A]" />
+                <h3 className="font-bold text-sm text-[#1A000A]">Shopper Devices</h3>
+              </div>
+              <div className="space-y-3 text-xs">
+                {[
+                  { key: "mobile", label: "Mobile Phones", icon: <Smartphone className="w-3.5 h-3.5" /> },
+                  { key: "desktop", label: "Desktop / Laptop", icon: <Monitor className="w-3.5 h-3.5" /> },
+                  { key: "tablet", label: "Tablets", icon: <Tablet className="w-3.5 h-3.5" /> },
+                ].map((d) => {
+                  const val = analytics?.devices?.[d.key] ?? 0;
+                  const pct = Math.round((val / totalDevices) * 100);
+                  return (
+                    <div key={d.key}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="flex items-center gap-1.5 font-medium text-gray-700">
+                          {d.icon}
+                          {d.label}
+                        </span>
+                        <span className="font-bold text-gray-900">
+                          {val} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 bg-stone-100 rounded-full overflow-hidden">
+                        <div className="h-full bg-[#1A000A] rounded-full" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
                   );
                 })}
               </div>
             </div>
 
-            {/* Quick Links */}
-            <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Link
-                href="/admin/orders?status=processing"
-                className="flex items-center justify-between p-4 bg-white rounded-2xl border border-gray-200 hover:border-blue-300 transition-colors"
-              >
-                <span className="text-sm font-medium text-gray-700">Needs Processing</span>
-                <ArrowRight className="w-4 h-4 text-gray-400" />
-              </Link>
-              <Link
-                href="/admin/orders?status=wrapped"
-                className="flex items-center justify-between p-4 bg-white rounded-2xl border border-gray-200 hover:border-brand/30 transition-colors"
-              >
-                <span className="text-sm font-medium text-gray-700">Ready to Dispatch</span>
-                <ArrowRight className="w-4 h-4 text-gray-400" />
-              </Link>
-              <Link
-                href="/admin/orders?status=dispatched"
-                className="flex items-center justify-between p-4 bg-white rounded-2xl border border-gray-200 hover:border-orange-300 transition-colors"
-              >
-                <span className="text-sm font-medium text-gray-700">Out for Delivery</span>
-                <ArrowRight className="w-4 h-4 text-gray-400" />
-              </Link>
+            {/* Recent Admin Activity Log */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+              <div className="flex items-center gap-2 mb-3">
+                <Clock className="w-4 h-4 text-emerald-700" />
+                <h3 className="font-bold text-sm text-[#1A000A]">Recent Admin Changes</h3>
+              </div>
+              <div className="space-y-2.5 text-xs max-h-48 overflow-y-auto pr-1">
+                {(approvals?.auditLogs ?? []).slice(0, 6).map((log) => (
+                  <div key={log.id} className="border-l-2 border-[#D4A853] pl-2.5">
+                    <p className="font-medium text-gray-800 leading-snug">{log.summary}</p>
+                    <p className="text-[11px] text-gray-400">
+                      {new Date(log.created_at).toLocaleString("en-KE", {
+                        month: "short",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </div>
+                ))}
+                {!approvals?.auditLogs.length && (
+                  <p className="text-gray-400">Admin edits to site, categories, and media will log here.</p>
+                )}
+              </div>
             </div>
-          </>
-        ) : (
-          <p className="text-gray-500">Failed to load stats.</p>
-        )}
+          </div>
+        </>
+      )}
+    </AdminShell>
+  );
+}
+
+function KpiCard({
+  icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  hint: string;
+}) {
+  return (
+    <div className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-medium text-gray-500">{label}</span>
+        <span className="w-7 h-7 rounded-lg bg-[#FAF7F5] border border-stone-200 flex items-center justify-center">
+          {icon}
+        </span>
       </div>
+      <p className="text-xl sm:text-2xl font-bold text-[#1A000A] tracking-tight">{value}</p>
+      <p className="text-[11px] text-gray-400 mt-1 truncate">{hint}</p>
     </div>
   );
 }
 
-function StatCard({
-  label,
-  value,
+function ApprovalRow({
+  href,
   icon,
-  link,
-  alert,
+  title,
+  detail,
+  count,
+  accent,
 }: {
-  label: string;
-  value: number;
+  href: string;
   icon: React.ReactNode;
-  link: string;
-  alert?: boolean;
+  title: string;
+  detail: string;
+  count: number;
+  accent: "amber" | "brand" | "emerald" | "red";
 }) {
+  const pill =
+    accent === "amber"
+      ? "bg-amber-100 text-amber-800"
+      : accent === "brand"
+      ? "bg-[#9B1B5A]/15 text-[#9B1B5A]"
+      : accent === "emerald"
+      ? "bg-emerald-100 text-emerald-800"
+      : "bg-red-100 text-red-700";
+
   return (
     <Link
-      href={link}
-      className="bg-white rounded-2xl border border-gray-200 p-5 hover:border-gray-300 transition-colors relative"
+      href={href}
+      className="flex items-center justify-between gap-3 p-3 rounded-xl border border-stone-100 bg-[#FAF7F5] hover:border-[#9B1B5A]/30 hover:bg-white transition-all group"
     >
-      {alert && (
-        <span className="absolute top-3 right-3 w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse" />
-      )}
-      <div className="flex items-center gap-3 mb-3">
-        {icon}
-        <span className="text-sm font-medium text-gray-500">{label}</span>
+      <div className="flex items-center gap-3 min-w-0">
+        <span className="w-9 h-9 rounded-xl bg-white border border-stone-200 flex items-center justify-center shrink-0">
+          {icon}
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-gray-900 group-hover:text-[#9B1B5A] truncate">
+            {title}
+          </p>
+          <p className="text-[11px] text-gray-500 truncate">{detail}</p>
+        </div>
       </div>
-      <p className="text-3xl font-bold text-gray-900">{value}</p>
+      <span className={`px-2.5 py-1 rounded-full text-xs font-bold shrink-0 ${pill}`}>
+        {count}
+      </span>
     </Link>
   );
 }
