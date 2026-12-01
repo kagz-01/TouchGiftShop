@@ -7,12 +7,60 @@ import ShopHeaderActions from "@/components/shop/ShopHeaderActions";
 import { ProductGridSkeleton } from "@/components/ui/Skeletons";
 import { Sparkles, ArrowLeft, Zap, Users, ShoppingBag, ChevronRight, X, Layers, Building2 } from "lucide-react";
 import type { Metadata } from "next";
+import JsonLd from "@/components/seo/JsonLd";
+import { SITE_URL, buildBreadcrumbSchema } from "@/lib/seo-schema";
 
-export const metadata: Metadata = {
-  title: "Shop Gifts | TouchGift — Same-Day Delivery Kenya",
-  description:
-    "Browse 700+ curated gifts. Filter by occasion, budget, or let our AI find the perfect match. Same-day delivery across Nairobi.",
+type ShopSearchParams = {
+  category?: string;
+  occasion?: string;
+  audience?: string;
+  holiday?: string;
+  cultural?: string;
+  community?: string;
+  budget?: string;
+  tag?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  personalizable?: string;
+  q?: string;
+  delivery?: string;
 };
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<ShopSearchParams>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const key = params.category || params.occasion || params.tag;
+  const sub = key ? SUB_META[key] : null;
+  const title = sub
+    ? `${sub.title} in Kenya — Same-Day Nairobi Delivery`
+    : params.q
+    ? `Search “${params.q}” Gifts in Kenya`
+    : params.personalizable
+    ? "Personalized & Engraved Gifts in Kenya"
+    : "Shop Curated Gifts & Hampers in Kenya";
+  const description =
+    sub?.subtitle ||
+    "Browse curated gift hampers, corporate merchandise, designer perfumes, fresh flowers, fresh fruits, wines & custom gifts across Nairobi and Kenya. M-Pesa & card accepted.";
+  const canonicalUrl = params.category
+    ? `${SITE_URL}/shop?category=${encodeURIComponent(params.category)}`
+    : params.occasion
+    ? `${SITE_URL}/shop?occasion=${encodeURIComponent(params.occasion)}`
+    : `${SITE_URL}/shop`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: canonicalUrl },
+    openGraph: {
+      title: `${title} | TouchGift`,
+      description,
+      url: canonicalUrl,
+    },
+  };
+}
 
 const SUB_META: Record<string, { title: string; subtitle: string; parent: string }> = {
   birthday: {
@@ -188,6 +236,13 @@ export default async function ShopPage({
 
   return (
     <div className="min-h-screen section-theme-f">
+      <JsonLd
+        data={buildBreadcrumbSchema([
+          { name: "Home", url: "/" },
+          { name: "Shop Gifts", url: "/shop" },
+          ...(filterKey ? [{ name: displayTitle, url: `/shop?category=${filterKey}` }] : []),
+        ])}
+      />
       {/* ── Sticky header: back / Ask AI / AI Match + mobile cart & menu
           (+ mobile category rail below) ── */}
       <div className="backdrop-blur-md border-b sticky top-0 z-30" style={{ background: 'var(--surface)', borderColor: 'var(--surface-border)' }}>

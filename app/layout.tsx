@@ -8,6 +8,8 @@ import { ThemeProvider } from "@/components/ui/ThemeProvider";
 import { MoodProvider } from "@/context/MoodContext";
 import { SubscriptionProvider } from "@/components/reminders/SubscriptionProvider";
 import { CartProvider } from "@/lib/cart";
+import JsonLd from "@/components/seo/JsonLd";
+import { buildLocalBusinessSchema, buildWebSiteSchema } from "@/lib/seo-schema";
 import dynamic from "next/dynamic";
 
 const ReferralCapture = dynamic(() => import("@/components/referrals/ReferralCapture"), { ssr: false });
@@ -130,6 +132,7 @@ export default function RootLayout({
           (the mobile top bar scrolled away on every page). clip keeps the
           horizontal-overflow guard without creating a scrollport. */}
       <body className="min-h-screen flex flex-col font-sans overflow-x-clip" style={{ background: "var(--bg-base)", color: "var(--text-primary)", transition: "background 0.4s ease, color 0.4s ease" }}>
+        <JsonLd data={[buildLocalBusinessSchema(), buildWebSiteSchema()]} />
         <ThemeProvider>
           <MoodProvider>
           <CartProvider>

@@ -23,52 +23,39 @@ import { optimizeProductImagesList, optimizeImageUrl } from "@/lib/image-url";
 import { formatKsh } from "@/lib/utils";
 import { getSiteConfig } from "@/lib/site-config";
 import AuthErrorRedirect from "@/components/auth/AuthErrorRedirect";
+import KenyaGiftingGuide, { HOME_FAQS } from "@/components/seo/KenyaGiftingGuide";
+import JsonLd from "@/components/seo/JsonLd";
+import { SITE_URL, buildFaqSchema } from "@/lib/seo-schema";
 
-/**
- * The homepage is prerendered — without this it is frozen at build time and
- * keeps showing products that have since been deleted from the catalog.
- * 60s keeps the edge copy fresh while still absorbing bursts of traffic.
- */
 export const revalidate = 60;
 
-/**
- * Homepage SEO metadata.
- * Strategy: title = Kenya (broad reach) + description anchors Nairobi (high-intent local).
- * Covers: "gift delivery Kenya", "gifts in Nairobi", "same-day gift delivery Nairobi",
- *         "gift hampers Kenya", "birthday gifts Nairobi", "corporate gifts Kenya".
- */
-export const metadata: Metadata = {
-  title: "TouchGift — Kenya's Premium Gift Delivery | Same-Day Nairobi",
-  description:
-    "Order curated gifts, hampers & perfumes online. Same-day delivery in Nairobi, next-day across Kenya. Free gift wrapping, corporate gifting & group orders. Trusted by 5,000+ happy recipients.",
-  openGraph: {
-    title: "TouchGift — Kenya's Premium Gift Delivery",
-    description:
-      "Curated gifts & hampers delivered same-day in Nairobi and nationwide across Kenya. Beautiful wrapping included. Order in minutes.",
-    images: [{ url: "/logo/logo.webp", width: 1200, height: 630, alt: "TouchGift — Gift Delivery Kenya" }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "TouchGift — Kenya's Premium Gift Delivery",
-    description:
-      "Same-day gift delivery in Nairobi, next-day across Kenya. Beautiful wrapping. Group gifting. Corporate orders.",
-    images: ["/logo/logo.webp"],
-  },
-  keywords: [
-    "gift delivery Kenya",
-    "gifts in Nairobi",
-    "same-day gift delivery Nairobi",
-    "gift hampers Kenya",
-    "birthday gifts Nairobi",
-    "anniversary gifts Kenya",
-    "corporate gifts Nairobi",
-    "perfume gifts Kenya",
-    "gift shop Nairobi",
-    "online gift shop Kenya",
-    "group gifting Kenya",
-    "gift wrapping Nairobi",
-  ],
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { config } = await getSiteConfig();
+  const seo = config.seo;
+  return {
+    title: { absolute: seo.homeTitle },
+    description: seo.homeDescription,
+    keywords: seo.keywords,
+    alternates: { canonical: SITE_URL },
+    ...(seo.googleSiteVerification
+      ? { verification: { google: seo.googleSiteVerification } }
+      : {}),
+    openGraph: {
+      title: seo.homeTitle,
+      description: seo.homeDescription,
+      url: SITE_URL,
+      type: "website",
+      locale: "en_KE",
+      images: [{ url: "/logo/logo.webp", width: 1200, height: 630, alt: "TouchGift — Gift Shop in Kenya" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: seo.homeTitle,
+      description: seo.homeDescription,
+      images: ["/logo/logo.webp"],
+    },
+  };
+}
 
 /**
  * Interleaves N arrays round-robin so each vertical column shows a true mix of
@@ -597,8 +584,14 @@ export default async function HomePage() {
       <SocialProof />
 
       {/* ═══════════════════════════════════════════
+          CHAPTER 10B: Editorial Gifting Guide across Kenya (SEO + GEO)
+          ═══════════════════════════════════════════ */}
+      <KenyaGiftingGuide />
+      <JsonLd data={buildFaqSchema(HOME_FAQS)} />
+
+      {/* ═══════════════════════════════════════════
           CHAPTER 11: Physical Presence & Local Concierge
-          Park Towers Westlands store, interactive map, WhatsApp
+          Viewpark Towers, Utalii Street Nairobi, interactive map, WhatsApp
           ═══════════════════════════════════════════ */}
       <VisitUs />
     </div>

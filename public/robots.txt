@@ -4,6 +4,27 @@ Disallow: /admin
 Disallow: /admin-access-2026
 Disallow: /api/
 Disallow: /_next/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /shop/checkout
+Disallow: /corporate/checkout
+Disallow: /account
+Disallow: /orders
 Disallow: /payment-success
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
 
 Sitemap: https://touchgiftshop.co.ke/sitemap.xml

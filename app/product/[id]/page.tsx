@@ -12,6 +12,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase";
 import { optimizeImageUrl, optimizeImageArray } from "@/lib/image-url";
+import JsonLd from "@/components/seo/JsonLd";
+import { SITE_URL, buildProductSchema, buildBreadcrumbSchema } from "@/lib/seo-schema";
 
 /* generateMetadata() and the page body both need the product, and without this
    each one issued its own Supabase round-trip — two identical queries per
@@ -63,9 +65,24 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   // longer downgrade the response to 404. getProduct never throws.
   if (!product) notFound();
 
+  const effectivePrice = product.sale_price ?? product.price;
+  const canonicalUrl = `${SITE_URL}/product/${product.slug || product.id}`;
+  const description =
+    product.seo_description ||
+    product.description?.slice(0, 155) ||
+    `Send ${product.name} (KES ${effectivePrice.toLocaleString()}) in Kenya. Same-day delivery in Nairobi, next-day nationwide.`;
+  const ogImages = product.image_url ? [{ url: optimizeImageUrl(product.image_url, 1200) || product.image_url, alt: product.name }] : [];
+
   return {
-    title: `${product.name} | TouchGift`,
-    description: product.description?.slice(0, 155) ?? `Send ${product.name} as a gift. Same-day delivery in Nairobi.`,
+    title: product.seo_title || `${product.name} — Kenya Gift Delivery`,
+    description,
+    alternates: { canonical: canonicalUrl },
+    openGraph: {
+      title: `${product.name} | TouchGift Kenya`,
+      description,
+      url: canonicalUrl,
+      ...(ogImages.length > 0 ? { images: ogImages } : {}),
+    },
   };
 }
 
@@ -222,6 +239,16 @@ export default async function ProductPage({
 
   return (
     <div className="min-h-screen section-theme-a">
+      <JsonLd
+        data={[
+          buildProductSchema(product),
+          buildBreadcrumbSchema([
+            { name: "Home", url: "/" },
+            { name: "Shop Gifts", url: "/shop" },
+            { name: product.name, url: `/product/${product.slug || product.id}` },
+          ]),
+        ]}
+      />
       {/* ── Top bar ── */}
       <div className="bg-white dark:bg-[#0B0B0E] border-b border-black/5 dark:border-white/10 sticky top-0 z-30">
         <div className="page-container-capped py-3 flex items-center gap-3">

@@ -32,6 +32,10 @@ export async function getSiteConfig(): Promise<{ config: SiteConfig; updatedAt: 
         ...DEFAULT_SITE_CONFIG.homepage,
         ...((rawVal.homepage as Record<string, unknown> | undefined) ?? {}),
       },
+      seo: {
+        ...DEFAULT_SITE_CONFIG.seo,
+        ...((rawVal.seo as Record<string, unknown> | undefined) ?? {}),
+      },
     };
     const parsed = SiteConfigSchema.safeParse(merged);
     if (!parsed.success) {

@@ -25,9 +25,10 @@ import {
   AlertCircle,
   Loader2,
   Home,
+  Globe,
 } from "lucide-react";
 
-type StudioTab = "menus" | "homepage" | "banners" | "search" | "overrides";
+type StudioTab = "menus" | "homepage" | "banners" | "search" | "overrides" | "seo";
 
 export default function AdminSiteStudioPage() {
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
@@ -44,6 +45,7 @@ export default function AdminSiteStudioPage() {
   const [newSuppress, setNewSuppress] = useState("");
   const [newDisplaySlug, setNewDisplaySlug] = useState("");
   const [newDisplayLabel, setNewDisplayLabel] = useState("");
+  const [newKeyword, setNewKeyword] = useState("");
 
   const fetchConfig = useCallback(async () => {
     setLoading(true);
@@ -262,6 +264,7 @@ export default function AdminSiteStudioPage() {
           { id: "banners" as StudioTab, label: "Announcement Bar & CTAs", icon: <Megaphone className="w-4 h-4" /> },
           { id: "search" as StudioTab, label: "Search Placeholder & Tags", icon: <Search className="w-4 h-4" /> },
           { id: "overrides" as StudioTab, label: "Expanding Range & Nav Rules", icon: <Sparkles className="w-4 h-4" /> },
+          { id: "seo" as StudioTab, label: "SEO & Google Search", icon: <Globe className="w-4 h-4" /> },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -1453,6 +1456,169 @@ export default function AdminSiteStudioPage() {
                       />
                     </div>
                   </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: PLATFORM SEO & GOOGLE SEARCH CONTROLS */}
+          {activeStudioTab === "seo" && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+                <div>
+                  <h2 className="font-display font-bold text-lg text-[#1A000A]">
+                    Homepage &amp; Corporate Search Snippets
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    Controls Google search titles, descriptions &amp; social sharing cards
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Homepage SEO Title
+                  </label>
+                  <input
+                    type="text"
+                    value={config.seo.homeTitle}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        seo: { ...prev.seo, homeTitle: e.target.value },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Homepage Meta Description ({config.seo.homeDescription.length}/260)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={config.seo.homeDescription}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        seo: { ...prev.seo, homeDescription: e.target.value },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Corporate Page Title
+                  </label>
+                  <input
+                    type="text"
+                    value={config.seo.corporateTitle}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        seo: { ...prev.seo, corporateTitle: e.target.value },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Corporate Page Meta Description ({config.seo.corporateDescription.length}/260)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={config.seo.corporateDescription}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        seo: { ...prev.seo, corporateDescription: e.target.value },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm resize-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
+                  <h3 className="font-display font-bold text-lg text-[#1A000A]">
+                    Target Kenya Search Keywords
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {config.seo.keywords.map((kw) => (
+                      <span
+                        key={kw}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#9B1B5A]/10 text-[#9B1B5A] text-xs font-semibold"
+                      >
+                        {kw}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfig((prev) => ({
+                              ...prev,
+                              seo: {
+                                ...prev.seo,
+                                keywords: prev.seo.keywords.filter((k) => k !== kw),
+                              },
+                            }))
+                          }
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Add keyword (e.g. corporate hampers Mombasa)…"
+                      value={newKeyword}
+                      onChange={(e) => setNewKeyword(e.target.value)}
+                      className="flex-1 px-3 py-2 rounded-xl border border-stone-200 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newKeyword.trim()) return;
+                        setConfig((prev) => ({
+                          ...prev,
+                          seo: {
+                            ...prev.seo,
+                            keywords: Array.from(new Set([...prev.seo.keywords, newKeyword.trim()])),
+                          },
+                        }));
+                        setNewKeyword("");
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#1A000A] text-white text-xs font-bold"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
+                  <h3 className="font-display font-bold text-lg text-[#1A000A]">
+                    Google Search Console Verification
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Paste only the verification token string from Google Search Console HTML tag method.
+                  </p>
+                  <input
+                    type="text"
+                    placeholder="Optional google-site-verification token"
+                    value={config.seo.googleSiteVerification || ""}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        seo: { ...prev.seo, googleSiteVerification: e.target.value },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono"
+                  />
                 </div>
               </div>
             </div>

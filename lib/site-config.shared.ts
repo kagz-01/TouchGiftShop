@@ -51,6 +51,15 @@ export const HomepageConfigSchema = z.object({
   perfumesRowTitle: z.string().min(1).max(80),
 });
 
+export const SeoConfigSchema = z.object({
+  homeTitle: z.string().min(5).max(120),
+  homeDescription: z.string().min(10).max(260),
+  corporateTitle: z.string().min(5).max(120),
+  corporateDescription: z.string().min(10).max(260),
+  keywords: z.array(z.string().min(1).max(80)).max(30),
+  googleSiteVerification: z.string().max(120).optional(),
+});
+
 export const SiteConfigSchema = z.object({
   announcements: z.array(z.string().min(1).max(200)).max(10),
   showSeasonalBar: z.boolean(),
@@ -63,6 +72,7 @@ export const SiteConfigSchema = z.object({
   whatsappNumber: z.string().min(6).max(24),
   whatsappCtaLabel: z.string().min(1).max(40),
   homepage: HomepageConfigSchema,
+  seo: SeoConfigSchema,
   megaMenuTabs: z.array(SiteMegaMenuTabSchema).max(10),
   visionLines: z.array(SiteVisionLineSchema).max(12),
   suppressedCategorySlugs: z.array(z.string().min(1).max(80)).max(50),
@@ -108,6 +118,30 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     hampersRowSubtitle: "Hand-packed hampers & curated sets",
     fruitsRowTitle: "Fresh From The Orchard 🍎",
     perfumesRowTitle: "The one they'll wear on you.",
+  },
+  seo: {
+    homeTitle: "TouchGift — Gift Shop in Kenya | Same-Day Gift Delivery Nairobi",
+    homeDescription:
+      "Kenya's curated online gift shop for custom hampers, corporate gifting, fresh flowers, perfumes, fresh fruits, wines, group gift pools, and digital gift cards. Same-day delivery in Nairobi, next-day nationwide.",
+    corporateTitle: "Corporate Gifting & Branded Gift Hampers in Kenya",
+    corporateDescription:
+      "Custom corporate gifts, branded merchandise, client appreciation kits, and team gift pools across Nairobi and Kenya. Bulk pricing, logo branding, proforma invoices & same-day Nairobi dispatch.",
+    keywords: [
+      "gift shops in Kenya",
+      "gift shop Nairobi",
+      "online gift shop Kenya",
+      "corporate gifting Kenya",
+      "corporate gift hampers Nairobi",
+      "branded corporate gifts Kenya",
+      "custom gift hampers Nairobi",
+      "same-day gift delivery Nairobi",
+      "personalized gifts Kenya",
+      "digital gift cards Kenya",
+      "group gift pool M-Pesa",
+      "fresh flowers delivery Nairobi",
+      "gift baskets Kenya",
+    ],
+    googleSiteVerification: "",
   },
   suppressedCategorySlugs: ["fruits-edibles", "fruit-hampers", "hampers"],
   categoryDisplayNames: {

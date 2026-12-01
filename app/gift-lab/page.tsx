@@ -1,10 +1,19 @@
 import Link from "next/link";
 import { ArrowLeft, ShoppingBag, Users, Sparkles, Shield, Clock, Heart } from "lucide-react";
 import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/seo-schema";
 
 export const metadata: Metadata = {
-  title: "Gift Lab | TouchGift",
-  description: "Build a custom hamper or pool a gift with friends. Two creative ways to give something truly special.",
+  title: "Gift Lab — Custom Gift Hampers & Group Gift Pools in Kenya",
+  description:
+    "Build a custom personalized gift box, woven hamper, or group gift pool in Nairobi and across Kenya. Mix fragrances, wine, fresh fruits & handwritten notes.",
+  alternates: { canonical: `${SITE_URL}/gift-lab` },
+  openGraph: {
+    title: "Gift Lab — Custom Hampers & Group Gifting | TouchGift Kenya",
+    description:
+      "Build a bespoke hamper or chip in together with friends using M-Pesa. Same-day Nairobi dispatch.",
+    url: `${SITE_URL}/gift-lab`,
+  },
 };
 
 export default function GiftLabPage() {
