@@ -14,6 +14,7 @@ import type { ReviewWithMedia } from "@/lib/types";
 import { formatKsh } from "@/lib/utils";
 import type { CorporateShot } from "@/app/page";
 import { useMood, MOODS } from "@/context/MoodContext";
+import { useSiteConfig } from "@/components/layout/useSiteConfig";
 
 /* ─── Scroll-triggered animation hook ─── */
 function useInView(threshold = 0.2) {
@@ -170,6 +171,8 @@ const MOOD_TYPEWRITER_MESSAGES: Record<string, string[]> = {
 export function HeroCinematic() {
   const [loaded, setLoaded] = useState(false);
   const { moodMeta, setMood, clearMood, mood } = useMood();
+  const siteConfig = useSiteConfig();
+  const hp = siteConfig.homepage;
   // Hovering the tab row pauses so you can read it; clicking a mood pins it
   // and it stays pinned after the pointer leaves, until you click it again.
   const [isHovered, setIsHovered] = useState(false);
@@ -255,7 +258,7 @@ export function HeroCinematic() {
           <div className={`flex items-center gap-3 mb-3 md:mb-4 transition-all duration-1000 delay-500 ${loaded ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"}`}>
             <div className="h-[1px] w-8 md:w-12 bg-gold"></div>
             <span className="text-[12px] md:text-[12px] uppercase tracking-[0.25em] text-gold font-bold">
-              {moodMeta.id === "default" ? "TouchGift Signature" : moodMeta.tagline || "TouchGift Signature"}
+              {moodMeta.id === "default" ? hp.heroEyebrow : moodMeta.tagline || hp.heroEyebrow}
             </span>
           </div>
 
@@ -267,11 +270,11 @@ export function HeroCinematic() {
               <span className="relative inline-block py-1 drop-shadow-xl">
                 {moodMeta.id === "default" ? (
                   <>
-                    Elevate the
+                    {hp.heroTitleLead}
                     <br />
                     <span className="relative inline-block mt-1">
                       <span className="text-gradient bg-gradient-to-r from-gold via-white to-gold bg-clip-text text-transparent tracking-tight">
-                        art of gifting
+                        {hp.heroTitleAccent}
                       </span>
                       <svg className="absolute -bottom-2 left-0 w-full" viewBox="0 0 200 12" fill="none">
                         <path d="M2 8 C50 2, 150 2, 198 8" stroke="url(#gold-gradient)" strokeWidth="3" strokeLinecap="round" className={loaded ? "animate-[draw-line_1s_ease-out_0.8s_forwards]" : ""} style={{ strokeDasharray: 200, strokeDashoffset: 200 }} />
@@ -301,7 +304,7 @@ export function HeroCinematic() {
           <p key={`sub-${moodMeta.id}`} className={`text-white/90 max-w-lg mb-6 md:mb-8 leading-relaxed transition-all duration-1000 delay-400 animate-fade-in drop-shadow-lg font-medium ${loaded ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"} text-base md:text-lg`}
           >
             {moodMeta.id === "default"
-              ? "Beautifully curated gifts for every occasion. Thoughtful, elegant and delivered with impeccable care."
+              ? hp.heroSubtitle
               : moodMeta.heroSub
             }
           </p>
@@ -349,14 +352,14 @@ export function HeroCinematic() {
               
               {moodMeta.id === "default" && (
                 <Link
-                  href="/gift-lab/build-hamper"
+                  href={hp.heroSecondaryCtaHref}
                   className="group relative px-8 py-3.5 font-bold rounded-full text-base md:text-lg overflow-hidden transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto text-center min-w-[180px] bg-white/10 backdrop-blur-md border border-white/30 text-white hover:bg-white/20"
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
                     </svg>
-                    Build a hamper
+                    {hp.heroSecondaryCtaLabel}
                   </span>
                 </Link>
               )}

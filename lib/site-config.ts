@@ -24,7 +24,15 @@ export async function getSiteConfig(): Promise<{ config: SiteConfig; updatedAt: 
       return { config: DEFAULT_SITE_CONFIG, updatedAt: null };
     }
 
-    const merged = { ...DEFAULT_SITE_CONFIG, ...(data.value as Record<string, unknown>) };
+    const rawVal = data.value as Record<string, unknown>;
+    const merged = {
+      ...DEFAULT_SITE_CONFIG,
+      ...rawVal,
+      homepage: {
+        ...DEFAULT_SITE_CONFIG.homepage,
+        ...((rawVal.homepage as Record<string, unknown> | undefined) ?? {}),
+      },
+    };
     const parsed = SiteConfigSchema.safeParse(merged);
     if (!parsed.success) {
       return { config: DEFAULT_SITE_CONFIG, updatedAt: data.updated_at ?? null };

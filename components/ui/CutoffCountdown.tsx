@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-const CUTOFF_MINUTES = 18 * 60;
+import { useSiteConfig } from "@/components/layout/useSiteConfig";
 
 /* Nairobi is UTC+3 all year, but formatting through Intl keeps this correct
    without hardcoding an offset or depending on the visitor's own timezone. */
@@ -27,6 +26,10 @@ export default function CutoffCountdown({
   variant?: "default" | "onBrand";
   className?: string;
 }) {
+  const siteConfig = useSiteConfig();
+  const cutoffHour = siteConfig.sameDayCutoffHour || 18;
+  const cutoffMinutes = cutoffHour * 60;
+  const cutoffLabel = cutoffHour > 12 ? `${cutoffHour - 12} PM` : cutoffHour === 12 ? "12 PM" : `${cutoffHour} AM`;
   /* null on the server and on first render: the markup must be identical on
      both sides, and a clock reads as "closed" far worse than a static promise. */
   const [minutes, setMinutes] = useState<number | null>(null);
@@ -38,14 +41,14 @@ export default function CutoffCountdown({
     return () => window.clearInterval(id);
   }, []);
 
-  const beforeCutoff = minutes !== null && minutes < CUTOFF_MINUTES;
-  const left = minutes === null ? null : CUTOFF_MINUTES - minutes;
+  const beforeCutoff = minutes !== null && minutes < cutoffMinutes;
+  const left = minutes === null ? null : cutoffMinutes - minutes;
   const hours = left === null ? 0 : Math.floor(left / 60);
   const mins = left === null ? 0 : left % 60;
 
   const label =
     minutes === null
-      ? "Order by 6 PM for same-day Nairobi"
+      ? `Order by ${cutoffLabel} for same-day Nairobi`
       : beforeCutoff
         ? `Same-day closes in ${hours > 0 ? `${hours}h ` : ""}${mins}m`
         : "Same-day closed — order now for tomorrow";

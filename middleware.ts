@@ -15,8 +15,11 @@ function getClientIp(request: NextRequest): string {
 }
 
 function isIpAllowed(ip: string): boolean {
+  const normalized = ip.replace(/^::ffff:/, "");
   // Always allow localhost / loopback in local environment
-  if (!ip || ip === "127.0.0.1" || ip === "::1" || ip === "localhost") return true;
+  if (!normalized || normalized === "127.0.0.1" || normalized === "::1" || normalized === "localhost") {
+    return true;
+  }
 
   const allowedIps = process.env.ADMIN_ALLOWED_IPS;
   if (!allowedIps) return true;
@@ -24,7 +27,7 @@ function isIpAllowed(ip: string): boolean {
   const list = allowedIps.split(",").map((s) => s.trim()).filter(Boolean);
   if (list.length === 0) return true;
 
-  return list.includes(ip);
+  return list.includes(normalized);
 }
 
 export async function middleware(request: NextRequest) {
@@ -72,7 +75,8 @@ export async function middleware(request: NextRequest) {
   }
 
   const pathname = request.nextUrl.pathname;
-  const ADMIN_LOGIN = "/admin-access-2026";
+  const ADMIN_LOGIN = "/admin/login";
+  const LEGACY_ADMIN_LOGIN = "/admin-access-2026";
   // The login endpoint itself must be reachable without a session — it is how
   // one is obtained. It sat behind the session check below, so the login page's
   // POST was bounced straight back to the login page and the admin panel could
@@ -88,7 +92,11 @@ export async function middleware(request: NextRequest) {
       );
     }
 
-    if (pathname !== ADMIN_LOGIN && pathname !== ADMIN_AUTH_API) {
+    if (
+      pathname !== ADMIN_LOGIN &&
+      pathname !== LEGACY_ADMIN_LOGIN &&
+      pathname !== ADMIN_AUTH_API
+    ) {
       const adminSession = request.cookies.get("tg_admin_session")?.value;
       if (!adminSession) {
         const loginUrl = new URL(ADMIN_LOGIN, request.url);
@@ -123,6 +131,6 @@ export const config = {
   matcher: [
     // Skip static files and public assets — middleware was running on every
     // /hero/*.webp, /products/* and /logo/* request.
-    "/((?!_next/static|_next/image|favicon.ico|manifest.json|manifest-admin.json|icons|.*\\.(?:svg|png|jpg|jpeg|webp|avif|gif|ico|css|js|woff2?|txt|xml)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.json|manifest-admin.json|sw.js|sw-admin.js|icons|.*\\.(?:svg|png|jpg|jpeg|webp|avif|gif|ico|css|js|woff2?|txt|xml)$).*)",
   ],
 };

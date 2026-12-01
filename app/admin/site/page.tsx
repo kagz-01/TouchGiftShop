@@ -24,9 +24,10 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Home,
 } from "lucide-react";
 
-type StudioTab = "menus" | "banners" | "search" | "overrides";
+type StudioTab = "menus" | "homepage" | "banners" | "search" | "overrides";
 
 export default function AdminSiteStudioPage() {
   const [config, setConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
@@ -257,6 +258,7 @@ export default function AdminSiteStudioPage() {
       <div className="flex flex-wrap gap-2 mb-5">
         {[
           { id: "menus" as StudioTab, label: "MegaMenu & Dropdown Links", icon: <LayoutGrid className="w-4 h-4" /> },
+          { id: "homepage" as StudioTab, label: "Homepage Hero & Cutoff Ops", icon: <Home className="w-4 h-4" /> },
           { id: "banners" as StudioTab, label: "Announcement Bar & CTAs", icon: <Megaphone className="w-4 h-4" /> },
           { id: "search" as StudioTab, label: "Search Placeholder & Tags", icon: <Search className="w-4 h-4" /> },
           { id: "overrides" as StudioTab, label: "Expanding Range & Nav Rules", icon: <Sparkles className="w-4 h-4" /> },
@@ -1173,6 +1175,283 @@ export default function AdminSiteStudioPage() {
                     >
                       Suppress
                     </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: HOMEPAGE HERO, SECTIONS & OPERATIONS CUTOFF */}
+          {activeStudioTab === "homepage" && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+                <div>
+                  <h2 className="font-display font-bold text-lg text-[#1A000A]">
+                    Homepage Hero Copy & Secondary CTA
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    Controls the default hero slide on the storefront home
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Eyebrow Tagline
+                  </label>
+                  <input
+                    type="text"
+                    value={config.homepage.heroEyebrow}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        homepage: { ...prev.homepage, heroEyebrow: e.target.value },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">
+                      Headline Line 1
+                    </label>
+                    <input
+                      type="text"
+                      value={config.homepage.heroTitleLead}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          homepage: { ...prev.homepage, heroTitleLead: e.target.value },
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">
+                      Headline Gold Accent
+                    </label>
+                    <input
+                      type="text"
+                      value={config.homepage.heroTitleAccent}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          homepage: { ...prev.homepage, heroTitleAccent: e.target.value },
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm font-semibold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Hero Subtitle
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={config.homepage.heroSubtitle}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        homepage: { ...prev.homepage, heroSubtitle: e.target.value },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm resize-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">
+                      Secondary Button Label
+                    </label>
+                    <input
+                      type="text"
+                      value={config.homepage.heroSecondaryCtaLabel}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          homepage: { ...prev.homepage, heroSecondaryCtaLabel: e.target.value },
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">
+                      Secondary Button URL
+                    </label>
+                    <input
+                      type="text"
+                      value={config.homepage.heroSecondaryCtaHref}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          homepage: { ...prev.homepage, heroSecondaryCtaHref: e.target.value },
+                        }))
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+                  <h2 className="font-display font-bold text-lg text-[#1A000A]">
+                    Homepage Sections & Featured Headings
+                  </h2>
+                  <div className="space-y-2.5 text-xs font-semibold text-gray-800">
+                    <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#FAF7F5] border border-stone-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={config.homepage.showPoolShowcase}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            homepage: { ...prev.homepage, showPoolShowcase: e.target.checked },
+                          }))
+                        }
+                        className="accent-[#9B1B5A]"
+                      />
+                      Show “Pool a Gift” Collaborative Showcase
+                    </label>
+                    <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#FAF7F5] border border-stone-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={config.homepage.showFruitsRow}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            homepage: { ...prev.homepage, showFruitsRow: e.target.checked },
+                          }))
+                        }
+                        className="accent-[#9B1B5A]"
+                      />
+                      Show “Fresh From The Orchard” Fruits Row
+                    </label>
+                    <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#FAF7F5] border border-stone-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={config.homepage.showCorporateBridge}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            homepage: { ...prev.homepage, showCorporateBridge: e.target.checked },
+                          }))
+                        }
+                        className="accent-[#9B1B5A]"
+                      />
+                      Show Corporate Gifting Bridge Section
+                    </label>
+                  </div>
+
+                  <div className="space-y-3 pt-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Hampers Row Title & Subtitle
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={config.homepage.hampersRowTitle}
+                          onChange={(e) =>
+                            setConfig((prev) => ({
+                              ...prev,
+                              homepage: { ...prev.homepage, hampersRowTitle: e.target.value },
+                            }))
+                          }
+                          className="px-3 py-2 rounded-xl border border-stone-200 text-xs font-semibold"
+                        />
+                        <input
+                          type="text"
+                          value={config.homepage.hampersRowSubtitle}
+                          onChange={(e) =>
+                            setConfig((prev) => ({
+                              ...prev,
+                              homepage: { ...prev.homepage, hampersRowSubtitle: e.target.value },
+                            }))
+                          }
+                          className="px-3 py-2 rounded-xl border border-stone-200 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-600 mb-1">
+                          Fruits Row Title
+                        </label>
+                        <input
+                          type="text"
+                          value={config.homepage.fruitsRowTitle}
+                          onChange={(e) =>
+                            setConfig((prev) => ({
+                              ...prev,
+                              homepage: { ...prev.homepage, fruitsRowTitle: e.target.value },
+                            }))
+                          }
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-600 mb-1">
+                          Perfumes Row Title
+                        </label>
+                        <input
+                          type="text"
+                          value={config.homepage.perfumesRowTitle}
+                          onChange={(e) =>
+                            setConfig((prev) => ({
+                              ...prev,
+                              homepage: { ...prev.homepage, perfumesRowTitle: e.target.value },
+                            }))
+                          }
+                          className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-semibold"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3">
+                  <h2 className="font-display font-bold text-lg text-[#1A000A]">
+                    Delivery Cutoff & Support Operations
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Nairobi Same-Day Cutoff Hour (24h, e.g. 18 = 6 PM)
+                      </label>
+                      <input
+                        type="number"
+                        min={8}
+                        max={22}
+                        value={config.sameDayCutoffHour}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            sameDayCutoffHour: Math.min(22, Math.max(8, Number(e.target.value) || 18)),
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Support Email
+                      </label>
+                      <input
+                        type="email"
+                        value={config.supportEmail}
+                        onChange={(e) =>
+                          setConfig((prev) => ({ ...prev, supportEmail: e.target.value }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>

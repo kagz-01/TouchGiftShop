@@ -21,6 +21,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Product } from "@/lib/types";
 import { optimizeProductImagesList, optimizeImageUrl } from "@/lib/image-url";
 import { formatKsh } from "@/lib/utils";
+import { getSiteConfig } from "@/lib/site-config";
 import AuthErrorRedirect from "@/components/auth/AuthErrorRedirect";
 
 /**
@@ -379,8 +380,11 @@ async function getFeaturedProducts() {
 }
 
 export default async function HomePage() {
-  const { trending, lastMinute, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles } =
-    await getFeaturedProducts();
+  const [
+    { trending, lastMinute, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles },
+    { config: siteConfig },
+  ] = await Promise.all([getFeaturedProducts(), getSiteConfig()]);
+  const hp = siteConfig.homepage;
 
   return (
     <div className="overflow-x-hidden">
@@ -474,7 +478,7 @@ export default async function HomePage() {
           CHAPTER 5: Collaborative Gifting Spotlight
           Signature moat: Pool a Gift interactive budget calculator & wax seal preview
           ═══════════════════════════════════════════ */}
-      <PoolGiftShowcase />
+      {hp.showPoolShowcase && <PoolGiftShowcase />}
 
       {/* ═══════════════════════════════════════════
           CHAPTER 6: Shelf Breadth (Curated Categories)
@@ -491,17 +495,17 @@ export default async function HomePage() {
           ═══════════════════════════════════════════ */}
       <div className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 space-y-0">
         <FeaturedRow
-          title="Gift Sets & Hampers"
-          subtitle="Hand-packed hampers & curated sets"
+          title={hp.hampersRowTitle}
+          subtitle={hp.hampersRowSubtitle}
           products={giftSets}
           viewAllHref="/shop?category=gift-sets"
           viewAllLabel="See all"
           tint="cool"
           marqueeDirection="left"
         />
-        {fruits.length > 0 && (
+        {hp.showFruitsRow && fruits.length > 0 && (
           <FeaturedRow
-            title="Fresh From The Orchard 🍎"
+            title={hp.fruitsRowTitle}
             subtitle={`${fruits.length} sun-ripened varieties, hand-selected and packed today`}
             products={fruits}
             viewAllHref="/shop?category=fruits"
@@ -511,7 +515,7 @@ export default async function HomePage() {
           />
         )}
         <FeaturedRow
-          title="The one they'll wear on you."
+          title={hp.perfumesRowTitle}
           subtitle={
             perfumeStats.count > 0
               ? `${perfumeStats.count} authentic fragrances, from ${formatKsh(perfumeStats.from)}`
@@ -529,7 +533,7 @@ export default async function HomePage() {
           CHAPTER 8: Corporate Gifting Bridge (The B2B "Second Door")
           "Your brand, in their hands" — placed thoughtfully after establishing consumer trust
           ═══════════════════════════════════════════ */}
-      <SolutionSection shots={corporateShots} />
+      {hp.showCorporateBridge && <SolutionSection shots={corporateShots} />}
 
       {/* ═══════════════════════════════════════════
           CHAPTER 9: Guided Discovery & Catalog Scale

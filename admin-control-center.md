@@ -222,6 +222,8 @@ app/admin/
 - [x] **Security Audit:** `security_scan.py` zero findings in new/edited files; every `/api/admin/*` route rejects unauthenticated requests (`403`/`401`)
 - [x] **Production Build:** `npm run build` succeeds cleanly
 - [x] **Smoke Verification:** Confirmed `/api/site-config`, `/api/categories` (`200`), `/api/analytics/collect` (`204`), and admin endpoint guards (`403`)
+- [x] **TouchGift Desk PWA Isolation:** Dedicated `public/manifest-admin.json` (`id: "/admin/"`, `scope: "/admin"`), `public/sw-admin.js`, `/admin/login`, and bespoke Obsidian/Gold icons (`admin-icon-192.png`, `admin-icon-512.png`)
+- [x] **Full Dynamic Storefront & Operations Consoles:** Homepage Hero/Sections/Cutoff CMS (`/admin/site` + `app/page.tsx` + `StorytellingHome.tsx` + `CutoffCountdown.tsx`), Delivery Slots & Riders (`/admin/delivery`), Gift Cards / Pools / Corporate B2B (`/admin/programs`)
 
 ## ✅ PHASE X COMPLETE
 - Date: 2026-12-01

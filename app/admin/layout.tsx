@@ -2,13 +2,17 @@ import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
   title: {
-    default: "TouchGift Admin",
-    template: "%s | TouchGift Admin",
+    default: "TouchGift Desk",
+    template: "%s | TouchGift Desk",
   },
   manifest: "/manifest-admin.json",
+  icons: {
+    icon: "/logo/admin-icon-192.png",
+    apple: "/logo/admin-icon-192.png",
+  },
   appleWebApp: {
     capable: true,
-    title: "TG Admin",
+    title: "TouchGift Desk",
     statusBarStyle: "black-translucent",
   },
 };

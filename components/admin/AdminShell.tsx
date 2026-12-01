@@ -20,6 +20,8 @@ import {
   Search,
   ChevronRight,
   Smartphone,
+  Truck,
+  CreditCard,
 } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -47,12 +49,14 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "Command Hub", icon: <Activity className="w-4 h-4" />, group: "Operations" },
   { href: "/admin/orders", label: "Orders & Fulfillment", icon: <ShoppingCart className="w-4 h-4" />, badgeKey: "ordersNeedingAction", group: "Operations" },
+  { href: "/admin/delivery", label: "Delivery & Riders", icon: <Truck className="w-4 h-4" />, group: "Operations" },
   { href: "/admin/quotes", label: "Corporate Quotes", icon: <FileCheck2 className="w-4 h-4" />, badgeKey: "pendingQuotes", group: "Operations" },
+  { href: "/admin/programs", label: "Gift Cards, Pools & B2B", icon: <CreditCard className="w-4 h-4" />, group: "Operations" },
   { href: "/admin/reviews", label: "Reviews Queue", icon: <MessageSquare className="w-4 h-4" />, badgeKey: "pendingReviews", group: "Operations" },
   { href: "/admin/products", label: "Products Catalog", icon: <Package className="w-4 h-4" />, badgeKey: "outOfStock", group: "Catalog" },
   { href: "/admin/categories", label: "Categories", icon: <FolderTree className="w-4 h-4" />, group: "Catalog" },
   { href: "/admin/bundles", label: "Bundles", icon: <Gift className="w-4 h-4" />, group: "Catalog" },
-  { href: "/admin/site", label: "Header & Site CMS", icon: <Sliders className="w-4 h-4" />, group: "Experience" },
+  { href: "/admin/site", label: "Header, Home & Ops CMS", icon: <Sliders className="w-4 h-4" />, group: "Experience" },
   { href: "/admin/templates", label: "Corporate Templates", icon: <LayoutTemplate className="w-4 h-4" />, group: "Experience" },
 ];
 
@@ -80,7 +84,7 @@ export default function AdminShell({
   useEffect(() => {
     if (typeof window === "undefined") return;
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker.register("/sw-admin.js", { scope: "/admin" }).catch(() => {});
     }
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
@@ -134,7 +138,7 @@ export default function AdminShell({
 
   const handleLogout = useCallback(async () => {
     await fetch("/api/admin/auth", { method: "DELETE" });
-    window.location.href = "/admin-access-2026";
+    window.location.href = "/admin/login";
   }, []);
 
   const isActive = (href: string) => {
@@ -162,10 +166,10 @@ export default function AdminShell({
             </div>
             <div>
               <p className="font-display font-bold text-white text-base leading-tight">
-                TouchGift
+                TouchGift Desk
               </p>
               <p className="text-[11px] uppercase tracking-[0.18em] text-[#D4A853]/90 font-semibold">
-                Command Center
+                Admin Console
               </p>
             </div>
           </Link>
