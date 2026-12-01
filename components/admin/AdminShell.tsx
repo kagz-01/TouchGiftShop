@@ -19,7 +19,13 @@ import {
   ExternalLink,
   Search,
   ChevronRight,
+  Smartphone,
 } from "lucide-react";
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
 import { cn } from "@/lib/utils";
 
 interface ApprovalCounts {
@@ -67,6 +73,37 @@ export default function AdminShell({
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [counts, setCounts] = useState<ApprovalCounts | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isStandalone, setIsStandalone] = useState(true);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    setIsStandalone(standalone);
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (installPrompt) {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice.outcome === "accepted") setInstallPrompt(null);
+      return;
+    }
+    setShowInstallHelp(true);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -202,6 +239,16 @@ export default function AdminShell({
 
         {/* Footer Actions */}
         <div className="p-3 border-t border-white/10 space-y-1.5">
+          {!isStandalone && (
+            <button
+              type="button"
+              onClick={handleInstallApp}
+              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#D4A853]/15 text-[#D4A853] hover:bg-[#D4A853]/25 transition-colors min-h-[40px]"
+            >
+              <span>Install Admin App</span>
+              <Smartphone className="w-3.5 h-3.5" />
+            </button>
+          )}
           <Link
             href="/"
             target="_blank"
@@ -337,6 +384,48 @@ export default function AdminShell({
                 <p className="text-center py-6 text-sm text-gray-400">No matching admin workspace</p>
               )}
             </div>
+          </div>
+        </div>
+      )}
+      {/* Install Help Modal (iOS Safari / browsers without prompt) */}
+      {showInstallHelp && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+          onClick={() => setShowInstallHelp(false)}
+        >
+          <div
+            className="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-stone-200 p-5 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display font-bold text-lg text-[#1A000A]">
+                Install TG Admin on Phone
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowInstallHelp(false)}
+                className="p-1 rounded-lg hover:bg-stone-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="text-xs text-gray-600 space-y-2 leading-relaxed">
+              <p>
+                <strong>Android (Chrome):</strong> Tap the browser menu (<strong>⋮</strong>) →{" "}
+                <strong>Add to Home screen</strong> or <strong>Install app</strong>.
+              </p>
+              <p>
+                <strong>iPhone (Safari):</strong> Open <strong>/admin</strong> → tap{" "}
+                <strong>Share</strong> (box with arrow) → <strong>Add to Home Screen</strong>.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowInstallHelp(false)}
+              className="w-full py-2.5 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold"
+            >
+              Got it
+            </button>
           </div>
         </div>
       )}

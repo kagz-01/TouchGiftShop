@@ -123,6 +123,6 @@ export const config = {
   matcher: [
     // Skip static files and public assets — middleware was running on every
     // /hero/*.webp, /products/* and /logo/* request.
-    "/((?!_next/static|_next/image|favicon.ico|manifest.json|icons|.*\\.(?:svg|png|jpg|jpeg|webp|avif|gif|ico|css|js|woff2?|txt|xml)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.json|manifest-admin.json|icons|.*\\.(?:svg|png|jpg|jpeg|webp|avif|gif|ico|css|js|woff2?|txt|xml)$).*)",
   ],
 };
