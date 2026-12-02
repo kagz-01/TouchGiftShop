@@ -45,6 +45,15 @@ export const SiteHeroImagesSchema = z.object({
   hampers: z.string().min(1).max(500),
 });
 
+export const SiteHeroSlideSchema = z.object({
+  tagline: z.string().min(1).max(80),
+  heroTitle: z.string().min(1).max(100),
+  heroSub: z.string().min(1).max(280),
+  cta: z.string().min(1).max(60),
+  shopHref: z.string().max(160).optional(),
+  comingSoon: z.string().max(280).optional(),
+});
+
 export const SiteWrapOptionSchema = z.object({
   id: z.string().min(1).max(60),
   category: z.enum(["none", "paper_fabric", "woven_baskets", "luxury_boxes", "wooden_crates"]),
@@ -63,6 +72,7 @@ export const HomepageConfigSchema = z.object({
   heroSecondaryCtaLabel: z.string().min(1).max(40),
   heroSecondaryCtaHref: z.string().min(1).max(120),
   heroImages: SiteHeroImagesSchema.optional(),
+  heroSlides: z.record(z.string(), SiteHeroSlideSchema).optional(),
   showPoolShowcase: z.boolean(),
   showFruitsRow: z.boolean(),
   showCorporateBridge: z.boolean(),
@@ -111,6 +121,7 @@ export type SiteNavSection = z.infer<typeof SiteNavSectionSchema>;
 export type SiteMegaMenuTab = z.infer<typeof SiteMegaMenuTabSchema>;
 export type SiteVisionLine = z.infer<typeof SiteVisionLineSchema>;
 export type SiteHeroImages = z.infer<typeof SiteHeroImagesSchema>;
+export type SiteHeroSlide = z.infer<typeof SiteHeroSlideSchema>;
 export type SiteWrapOption = z.infer<typeof SiteWrapOptionSchema>;
 export type SiteConfig = z.infer<typeof SiteConfigSchema>;
 
@@ -147,6 +158,57 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       liquor: "/hero/hero-liqour.webp",
       perfumes: "/hero/hero-perfume.webp",
       hampers: "/hero/hero-fruits.webp",
+    },
+    heroSlides: {
+      default: {
+        tagline: "The Full TouchGift Experience",
+        heroTitle: "Elevate the art of gifting",
+        heroSub:
+          "Beautifully curated gifts for every occasion. Thoughtful, elegant and delivered with impeccable care.",
+        cta: "Explore the Collection",
+        shopHref: "/shop",
+      },
+      corporate: {
+        tagline: "For Corporate & Teams",
+        heroTitle: "Make business feel personal",
+        heroSub:
+          "Executive gifting and branded merchandise that leaves a lasting impression on clients and teams alike.",
+        cta: "Explore Corporate Gifting",
+        shopHref: "/corporate",
+      },
+      flowers: {
+        tagline: "When only flowers will do",
+        heroTitle: "Say more without saying more",
+        heroSub:
+          "Breathtaking floral arrangements designed to feel intimate, intentional and completely unforgettable.",
+        cta: "Send a Bouquet Today",
+        comingSoon:
+          "We're in the fields right now — cutting, conditioning and wrapping every stem by hand. Fresh blooms land here shortly.",
+      },
+      liquor: {
+        tagline: "Pop the champagne",
+        heroTitle: "Raise a glass to the milestone",
+        heroSub:
+          "Premium spirits, champagne, and curated boxes to mark the moments that truly matter.",
+        cta: "Find the Perfect Bottle",
+        shopHref: "/shop?category=drinks",
+      },
+      perfumes: {
+        tagline: "A scent they'll never forget",
+        heroTitle: "A memory in a bottle",
+        heroSub:
+          "Authentic designer fragrances and beauty curations for the ultimate, deeply personal sensory gift.",
+        cta: "Find Their Signature Scent",
+        shopHref: "/shop?category=perfumes",
+      },
+      hampers: {
+        tagline: "Picked at peak ripeness",
+        heroTitle: "Picked for them, not off a shelf",
+        heroSub:
+          "Sun-ripened fruit, hand-selected at its sweetest and packed the day it leaves us.",
+        cta: "Shop Fresh Fruits",
+        shopHref: "/shop?category=fruits",
+      },
     },
     showPoolShowcase: true,
     showFruitsRow: true,

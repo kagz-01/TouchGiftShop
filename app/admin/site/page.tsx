@@ -61,6 +61,14 @@ export default function AdminSiteStudioPage() {
   const [newDisplayLabel, setNewDisplayLabel] = useState("");
   const [newKeyword, setNewKeyword] = useState("");
   const [uploadingAsset, setUploadingAsset] = useState<string | null>(null);
+  const [imageDims, setImageDims] = useState<Record<string, string>>({});
+
+  const recordImgDims = (key: string, img: HTMLImageElement) => {
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+      const next = `${img.naturalWidth}×${img.naturalHeight} px`;
+      setImageDims((prev) => (prev[key] === next ? prev : { ...prev, [key]: next }));
+    }
+  };
 
   const uploadCmsAsset = async (
     file: File,
@@ -1500,75 +1508,220 @@ export default function AdminSiteStudioPage() {
                   </div>
                 </div>
 
-                {/* Hero Mood Backdrops (DB + Supabase Storage) */}
+                {/* Hero Mood Backdrops & Slide Copy (DB + Supabase Storage) */}
                 <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h2 className="font-display font-bold text-lg text-[#1A000A]">
-                        Hero Mood Backdrops (DB + CDN)
-                      </h2>
-                      <p className="text-xs text-gray-500">
-                        Stored in Supabase Storage &amp; synced on SSR with zero hydration flicker
-                      </p>
-                    </div>
+                  <div>
+                    <h2 className="font-display font-bold text-lg text-[#1A000A]">
+                      Hero Mood Slides &amp; Backdrops (DB + CDN)
+                    </h2>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Edit background images, URLs, and mood copy per showcase slide
+                    </p>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                  {/* Hero Dimension & Asset Specification Guide */}
+                  <div className="rounded-xl border border-[#D4A853]/40 bg-[#FAF7F5] px-3.5 py-2.5 text-[11px] text-gray-700 leading-relaxed">
+                    <strong className="text-[#1A000A]">Hero Image Spec:</strong>{" "}
+                    <span className="font-mono font-semibold text-[#9B1B5A]">1920 × 1080 px</span>{" "}
+                    (16:9 widescreen landscape) · WebP / JPEG · Keep under{" "}
+                    <strong>300 KB</strong> (uploads auto-optimize to max 1920px WebP). Frame focal items slightly right so left-aligned white text stays crisp.
+                  </div>
+
+                  <div className="space-y-3">
                     {HERO_MOOD_SLOTS.map((slot) => {
                       const currentUrl =
                         config.homepage.heroImages?.[slot.key] ??
                         DEFAULT_SITE_CONFIG.homepage.heroImages?.[slot.key] ??
                         "";
+                      const defaultSlide = DEFAULT_SITE_CONFIG.homepage.heroSlides?.[slot.key];
+                      const slide = config.homepage.heroSlides?.[slot.key] ?? defaultSlide ?? {
+                        tagline: "",
+                        heroTitle: "",
+                        heroSub: "",
+                        cta: "",
+                        shopHref: "/shop",
+                      };
                       const busy = uploadingAsset === `hero-${slot.key}`;
+                      const dimKey = `hero-${slot.key}`;
+
+                      const updateSlide = (patch: Partial<typeof slide>) => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          homepage: {
+                            ...prev.homepage,
+                            heroSlides: {
+                              ...(prev.homepage.heroSlides ?? {}),
+                              [slot.key]: { ...slide, ...patch },
+                            },
+                          },
+                        }));
+                      };
+
                       return (
                         <div
                           key={slot.key}
-                          className="rounded-xl border border-stone-200 bg-[#FAF7F5] p-3 flex items-center gap-3"
+                          className="rounded-xl border border-stone-200 bg-[#FAF7F5] p-3.5 space-y-3"
                         >
-                          <img
-                            src={currentUrl}
-                            alt={slot.label}
-                            className="w-16 h-12 rounded-lg object-cover border border-stone-200 shrink-0 bg-stone-200"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-[#1A000A] truncate">
-                              {slot.label}
-                            </p>
-                            <p className="text-[10px] text-gray-400 font-mono truncate mb-1.5">
-                              {currentUrl}
-                            </p>
-                            <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-[11px] font-semibold text-gray-700 hover:bg-stone-50 cursor-pointer">
-                              {busy ? (
-                                <Loader2 className="w-3 h-3 animate-spin" />
-                              ) : (
-                                <Upload className="w-3 h-3 text-[#9B1B5A]" />
-                              )}
-                              <span>{busy ? "Uploading..." : "Replace Image"}</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                disabled={busy}
-                                className="sr-only"
-                                onChange={(e) => {
-                                  const f = e.target.files?.[0];
-                                  if (!f) return;
-                                  uploadCmsAsset(f, "hero", `hero-${slot.key}`, (url) => {
-                                    setConfig((prev) => ({
-                                      ...prev,
-                                      homepage: {
-                                        ...prev.homepage,
-                                        heroImages: {
-                                          ...(prev.homepage.heroImages ??
-                                            DEFAULT_SITE_CONFIG.homepage.heroImages!),
-                                          [slot.key]: url,
-                                        },
-                                      },
-                                    }));
-                                  });
-                                  e.currentTarget.value = "";
-                                }}
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                            <div className="relative w-28 h-16 rounded-lg overflow-hidden border border-stone-200 shrink-0 bg-stone-900">
+                              <img
+                                src={currentUrl}
+                                alt={slot.label}
+                                onLoad={(e) => recordImgDims(dimKey, e.currentTarget)}
+                                className="w-full h-full object-cover"
                               />
-                            </label>
+                              {imageDims[dimKey] && (
+                                <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/75 text-white text-[9px] font-mono">
+                                  {imageDims[dimKey]}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs font-bold text-[#1A000A]">
+                                  {slot.label}{" "}
+                                  <span className="font-mono text-[10px] text-gray-400 font-normal">
+                                    ({slot.key})
+                                  </span>
+                                </p>
+                                <div className="flex items-center gap-1.5">
+                                  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-[11px] font-semibold text-gray-700 hover:bg-stone-50 cursor-pointer">
+                                    {busy ? (
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                    ) : (
+                                      <Upload className="w-3 h-3 text-[#9B1B5A]" />
+                                    )}
+                                    <span>{busy ? "Uploading..." : "Upload"}</span>
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      disabled={busy}
+                                      className="sr-only"
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0];
+                                        if (!f) return;
+                                        uploadCmsAsset(f, "hero", dimKey, (url) => {
+                                          setConfig((prev) => ({
+                                            ...prev,
+                                            homepage: {
+                                              ...prev.homepage,
+                                              heroImages: {
+                                                ...(prev.homepage.heroImages ??
+                                                  DEFAULT_SITE_CONFIG.homepage.heroImages!),
+                                                [slot.key]: url,
+                                              },
+                                            },
+                                          }));
+                                        });
+                                        e.currentTarget.value = "";
+                                      }}
+                                    />
+                                  </label>
+                                  <button
+                                    type="button"
+                                    title="Reset image to default"
+                                    onClick={() =>
+                                      setConfig((prev) => ({
+                                        ...prev,
+                                        homepage: {
+                                          ...prev.homepage,
+                                          heroImages: {
+                                            ...(prev.homepage.heroImages ??
+                                              DEFAULT_SITE_CONFIG.homepage.heroImages!),
+                                            [slot.key]:
+                                              DEFAULT_SITE_CONFIG.homepage.heroImages?.[slot.key] ??
+                                              "",
+                                          },
+                                        },
+                                      }))
+                                    }
+                                    className="px-2 py-1 rounded-lg bg-white border border-stone-200 text-[11px] text-gray-600 hover:bg-stone-50"
+                                  >
+                                    <RotateCcw className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <input
+                                type="text"
+                                value={currentUrl}
+                                placeholder="Paste image URL or click Upload"
+                                onChange={(e) =>
+                                  setConfig((prev) => ({
+                                    ...prev,
+                                    homepage: {
+                                      ...prev.homepage,
+                                      heroImages: {
+                                        ...(prev.homepage.heroImages ??
+                                          DEFAULT_SITE_CONFIG.homepage.heroImages!),
+                                        [slot.key]: e.target.value,
+                                      },
+                                    },
+                                  }))
+                                }
+                                className="w-full px-2.5 py-1 rounded-lg border border-stone-200 bg-white text-[11px] font-mono text-gray-700"
+                              />
+                            </div>
                           </div>
+
+                          {/* Editable Text Copy for Non-Default Showcase Moods + Default Primary CTA */}
+                          {slot.key === "default" ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-stone-200/70">
+                              <input
+                                type="text"
+                                value={slide.cta}
+                                placeholder="Primary CTA Label"
+                                onChange={(e) => updateSlide({ cta: e.target.value })}
+                                className="px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-semibold"
+                              />
+                              <input
+                                type="text"
+                                value={slide.shopHref ?? "/shop"}
+                                placeholder="Primary CTA URL (e.g. /shop)"
+                                onChange={(e) => updateSlide({ shopHref: e.target.value })}
+                                className="px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-mono"
+                              />
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-stone-200/70">
+                              <input
+                                type="text"
+                                value={slide.tagline}
+                                placeholder="Mood Eyebrow / Tagline"
+                                onChange={(e) => updateSlide({ tagline: e.target.value })}
+                                className="px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs"
+                              />
+                              <input
+                                type="text"
+                                value={slide.heroTitle}
+                                placeholder="Mood Headline"
+                                onChange={(e) => updateSlide({ heroTitle: e.target.value })}
+                                className="px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-semibold"
+                              />
+                              <input
+                                type="text"
+                                value={slide.heroSub}
+                                placeholder="Mood Subtitle"
+                                onChange={(e) => updateSlide({ heroSub: e.target.value })}
+                                className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs"
+                              />
+                              <input
+                                type="text"
+                                value={slide.cta}
+                                placeholder="Button Label"
+                                onChange={(e) => updateSlide({ cta: e.target.value })}
+                                className="px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-semibold"
+                              />
+                              <input
+                                type="text"
+                                value={slide.shopHref ?? ""}
+                                placeholder="Button URL (leave blank for Coming Soon)"
+                                onChange={(e) => updateSlide({ shopHref: e.target.value })}
+                                className="px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-mono"
+                              />
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -1587,22 +1740,59 @@ export default function AdminSiteStudioPage() {
                     Gift Wraps &amp; Presentation Catalog
                   </h2>
                   <p className="text-xs text-gray-500">
-                    Manage checkout wrap styles, pricing, visibility &amp; Supabase Storage thumbnails
+                    Add, price, toggle, or upload studio wrap thumbnails stored in Supabase DB &amp; CDN
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      wrappingOptions: DEFAULT_SITE_CONFIG.wrappingOptions,
-                    }))
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Restore Default Wraps
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newId = `custom-wrap-${Date.now().toString(36)}`;
+                      setConfig((prev) => ({
+                        ...prev,
+                        wrappingOptions: [
+                          ...(prev.wrappingOptions ?? DEFAULT_SITE_CONFIG.wrappingOptions ?? []),
+                          {
+                            id: newId,
+                            category: "paper_fabric",
+                            label: "New Gift Wrap Style",
+                            desc: "Describe who or what this wrap suits best",
+                            price: 350,
+                            image: "/wraps/festive-gold.webp",
+                            active: true,
+                          },
+                        ],
+                      }));
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold hover:bg-[#7A1345]"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add New Wrap
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        wrappingOptions: DEFAULT_SITE_CONFIG.wrappingOptions,
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Restore Defaults
+                  </button>
+                </div>
+              </div>
+
+              {/* Wrapper Image Specification Guide */}
+              <div className="rounded-xl border border-[#D4A853]/40 bg-[#FAF7F5] px-4 py-3 text-xs text-gray-700 leading-relaxed">
+                <strong className="text-[#1A000A]">Wrapper Image Specs:</strong>{" "}
+                Recommended{" "}
+                <span className="font-mono font-semibold text-[#9B1B5A]">1024 × 1024 px (1:1)</span>{" "}
+                or{" "}
+                <span className="font-mono font-semibold text-[#9B1B5A]">1536 × 1024 / 1024 × 1536 px</span>{" "}
+                studio shot on clean <span className="font-mono">#EFEFF1</span> light-grey background · WebP (under <strong>250 KB</strong>, uploads auto-optimize up to 1200px WebP) · Unbranded with no watermarks.
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1610,6 +1800,7 @@ export default function AdminSiteStudioPage() {
                   .filter((w) => w.id !== "none")
                   .map((wrap) => {
                     const busy = uploadingAsset === `wrap-${wrap.id}`;
+                    const dimKey = `wrap-${wrap.id}`;
                     const updateWrap = (patch: Partial<SiteWrapOption>) => {
                       setConfig((prev) => ({
                         ...prev,
@@ -1618,6 +1809,17 @@ export default function AdminSiteStudioPage() {
                           DEFAULT_SITE_CONFIG.wrappingOptions ??
                           []
                         ).map((item) => (item.id === wrap.id ? { ...item, ...patch } : item)),
+                      }));
+                    };
+
+                    const deleteWrap = () => {
+                      setConfig((prev) => ({
+                        ...prev,
+                        wrappingOptions: (
+                          prev.wrappingOptions ??
+                          DEFAULT_SITE_CONFIG.wrappingOptions ??
+                          []
+                        ).filter((item) => item.id !== wrap.id),
                       }));
                     };
 
@@ -1631,46 +1833,74 @@ export default function AdminSiteStudioPage() {
                         }`}
                       >
                         <div className="flex items-start gap-3">
-                          <div className="w-16 h-16 rounded-xl bg-[#EFEFF1] border border-stone-200 overflow-hidden shrink-0 flex items-center justify-center">
+                          <div className="relative w-20 h-20 rounded-xl bg-[#EFEFF1] border border-stone-200 overflow-hidden shrink-0 flex items-center justify-center">
                             {wrap.image ? (
                               <img
                                 src={wrap.image}
                                 alt={wrap.label}
+                                onLoad={(e) => recordImgDims(dimKey, e.currentTarget)}
                                 className="w-full h-full object-contain p-1"
                               />
                             ) : (
                               <Gift className="w-5 h-5 text-gray-400" />
                             )}
+                            {imageDims[dimKey] && (
+                              <span className="absolute bottom-1 left-1 right-1 text-center px-1 py-0.5 rounded bg-black/70 text-white text-[9px] font-mono truncate">
+                                {imageDims[dimKey]}
+                              </span>
+                            )}
                           </div>
+
                           <div className="min-w-0 flex-1 space-y-2">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-mono text-gray-400">
+                              <span className="text-[10px] font-mono text-gray-400 truncate">
                                 {wrap.id}
                               </span>
-                              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-700 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={wrap.active !== false}
-                                  onChange={(e) => updateWrap({ active: e.target.checked })}
-                                  className="accent-[#9B1B5A]"
-                                />
-                                Active
-                              </label>
+                              <div className="flex items-center gap-2">
+                                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-700 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={wrap.active !== false}
+                                    onChange={(e) => updateWrap({ active: e.target.checked })}
+                                    className="accent-[#9B1B5A]"
+                                  />
+                                  Active
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={deleteWrap}
+                                  title="Remove wrap option"
+                                  aria-label={`Remove ${wrap.label}`}
+                                  className="p-1 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </div>
                             <input
                               type="text"
                               value={wrap.label}
+                              placeholder="Wrap Display Name"
                               onChange={(e) => updateWrap({ label: e.target.value })}
                               className="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-bold text-[#1A000A]"
                             />
                             <input
                               type="text"
                               value={wrap.desc}
+                              placeholder="Short Customer Pitch"
                               onChange={(e) => updateWrap({ desc: e.target.value })}
                               className="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs text-gray-700"
                             />
                           </div>
                         </div>
+
+                        <input
+                          type="text"
+                          value={wrap.image ?? ""}
+                          placeholder="Wrap image URL (https://... or /wraps/...)"
+                          onChange={(e) => updateWrap({ image: e.target.value || null })}
+                          className="w-full px-2.5 py-1 rounded-lg border border-stone-200 bg-white text-[11px] font-mono text-gray-600"
+                        />
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                           <div className="flex items-center gap-2">
@@ -1723,7 +1953,7 @@ export default function AdminSiteStudioPage() {
                               onChange={(e) => {
                                 const f = e.target.files?.[0];
                                 if (!f) return;
-                                uploadCmsAsset(f, "wraps", `wrap-${wrap.id}`, (url) =>
+                                uploadCmsAsset(f, "wraps", dimKey, (url) =>
                                   updateWrap({ image: url })
                                 );
                                 e.currentTarget.value = "";

@@ -50,17 +50,29 @@ export async function POST(req: Request) {
     let outBuffer: Buffer = inputBuffer;
     let contentType = file.type;
     let ext = file.name.split(".").pop()?.toLowerCase() || "webp";
+    let width: number | undefined;
+    let height: number | undefined;
+
+    const maxDims =
+      folder === "hero"
+        ? { w: 1920, h: 1080 }
+        : folder === "wraps"
+        ? { w: 1200, h: 1200 }
+        : { w: 1400, h: 1400 };
 
     // Optimize static images to WebP cleanly (skip animated GIFs)
     if (file.type !== "image/gif") {
       try {
         outBuffer = await sharp(inputBuffer)
           .rotate()
-          .resize(1400, 1400, { fit: "inside", withoutEnlargement: true })
+          .resize(maxDims.w, maxDims.h, { fit: "inside", withoutEnlargement: true })
           .webp({ quality: 86 })
           .toBuffer();
         contentType = "image/webp";
         ext = "webp";
+        const meta = await sharp(outBuffer).metadata();
+        width = meta.width;
+        height = meta.height;
       } catch {
         // Fall back to original buffer if sharp fails on an unusual encoding
       }
@@ -94,10 +106,16 @@ export async function POST(req: Request) {
       action: "media.upload",
       entity_type: "storage",
       entity_id: objectPath,
-      summary: `Uploaded product image (${objectPath})`,
+      summary: `Uploaded media (${objectPath})`,
     });
 
-    return NextResponse.json({ url: urlData.publicUrl, path: objectPath });
+    return NextResponse.json({
+      url: urlData.publicUrl,
+      path: objectPath,
+      width: width ?? null,
+      height: height ?? null,
+      bytes: outBuffer.byteLength,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Upload failed";
     return NextResponse.json({ error: message }, { status: 500 });

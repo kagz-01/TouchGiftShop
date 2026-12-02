@@ -36,6 +36,10 @@ export async function getSiteConfig(): Promise<{ config: SiteConfig; updatedAt: 
           ...DEFAULT_SITE_CONFIG.homepage.heroImages,
           ...((rawHomepage.heroImages as Record<string, unknown> | undefined) ?? {}),
         },
+        heroSlides: {
+          ...DEFAULT_SITE_CONFIG.homepage.heroSlides,
+          ...((rawHomepage.heroSlides as Record<string, unknown> | undefined) ?? {}),
+        },
       },
       seo: {
         ...DEFAULT_SITE_CONFIG.seo,

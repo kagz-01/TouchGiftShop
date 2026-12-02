@@ -218,6 +218,22 @@ export function HeroCinematic({
 
   useEffect(() => { setLoaded(true); }, []);
 
+  const slideOverride = hp.heroSlides?.[moodMeta.id];
+  const activeTagline =
+    moodMeta.id === "default"
+      ? hp.heroEyebrow
+      : slideOverride?.tagline || moodMeta.tagline || hp.heroEyebrow;
+  const activeHeroTitle =
+    moodMeta.id === "default" ? hp.heroTitleLead : slideOverride?.heroTitle || moodMeta.heroTitle;
+  const activeHeroSub =
+    moodMeta.id === "default" ? hp.heroSubtitle : slideOverride?.heroSub || moodMeta.heroSub;
+  const activeCta = slideOverride?.cta || moodMeta.cta;
+  const activeShopHref = slideOverride?.shopHref ?? moodMeta.shopHref;
+  const activeComingSoon =
+    slideOverride?.comingSoon && slideOverride.comingSoon.trim()
+      ? slideOverride.comingSoon
+      : moodMeta.comingSoon;
+
   return (
     <section 
       className="relative min-h-[calc(100svh-var(--header-h,130px))] flex flex-col items-center justify-center overflow-hidden"
@@ -263,7 +279,7 @@ export function HeroCinematic({
           <div className={`flex items-center gap-3 mb-3 md:mb-4 transition-all duration-1000 delay-500 ${loaded ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"}`}>
             <div className="h-[1px] w-8 md:w-12 bg-gold"></div>
             <span className="text-[12px] md:text-[12px] uppercase tracking-[0.25em] text-gold font-bold">
-              {moodMeta.id === "default" ? hp.heroEyebrow : moodMeta.tagline || hp.heroEyebrow}
+              {activeTagline}
             </span>
           </div>
 
@@ -298,7 +314,7 @@ export function HeroCinematic({
                     className="bg-clip-text text-transparent animate-fade-in"
                     style={{ backgroundImage: "var(--mood-gradient-text, var(--mood-gradient, linear-gradient(to right, #D4A853, #FFFFFF)))" }}
                   >
-                    {moodMeta.heroTitle}
+                    {activeHeroTitle}
                   </span>
                 )}
               </span>
@@ -308,16 +324,13 @@ export function HeroCinematic({
           {/* Subheadline */}
           <p key={`sub-${moodMeta.id}`} className={`text-white/90 max-w-lg mb-6 md:mb-8 leading-relaxed transition-all duration-1000 delay-400 animate-fade-in drop-shadow-lg font-medium ${loaded ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"} text-base md:text-lg`}
           >
-            {moodMeta.id === "default"
-              ? hp.heroSubtitle
-              : moodMeta.heroSub
-            }
+            {activeHeroSub}
           </p>
 
           {/* CTA & Features */}
           <div className={`flex flex-col items-start transition-all duration-1000 delay-500 ${loaded ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}>
             <div className="flex flex-col sm:flex-row items-center gap-4 mb-4 md:mb-6 w-full sm:w-auto">
-              {moodMeta.comingSoon ? (
+              {activeComingSoon ? (
                 /* We don't stock this category yet. Render a teaser instead of a
                    dead link — sending visitors to an empty category page reads
                    as a broken site, not a launch. */
@@ -328,7 +341,7 @@ export function HeroCinematic({
                   >
                     <span className="relative z-10 flex flex-col items-center justify-center gap-1">
                       <span className="inline-flex items-center gap-2">
-                        <span key={moodMeta.cta} className="animate-fade-in">{moodMeta.cta}</span>
+                        <span key={activeCta} className="animate-fade-in">{activeCta}</span>
                         <span className="text-[12px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/15 text-white/80 whitespace-nowrap">
                           {moodMeta.soonBadge ?? "Soon"}
                         </span>
@@ -336,17 +349,17 @@ export function HeroCinematic({
                     </span>
                   </div>
                   <p key={`soon-${moodMeta.id}`} className="mt-3 text-xs md:text-sm text-white/70 max-w-sm leading-relaxed animate-fade-in">
-                    {moodMeta.comingSoon}
+                    {activeComingSoon}
                   </p>
                 </div>
               ) : (
                 <Link
-                  href={moodMeta.shopHref ?? "/shop"}
+                  href={activeShopHref ?? "/shop"}
                   className="group relative px-8 py-3.5 font-bold rounded-full text-base md:text-lg overflow-hidden transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto text-center min-w-[180px]"
                   style={{ background: "var(--mood-gradient, linear-gradient(to right, #D4A853, #E8C97A))", color: "var(--mood-on-gradient, #1A0A10)", boxShadow: "0 8px 30px rgba(0,0,0,0.5)", border: "1px solid rgba(255,255,255,0.4)" }}
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
-                    <span key={moodMeta.cta} className="animate-fade-in">{moodMeta.cta}</span>
+                    <span key={activeCta} className="animate-fade-in">{activeCta}</span>
                     <svg className="w-5 h-5 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                     </svg>
