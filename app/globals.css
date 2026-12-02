@@ -1688,3 +1688,64 @@ position: absolute; opacity: 0; color: var(--gcface-accent, #e2bd66); pointer-ev
   scroll-snap-align: start;
   flex-shrink: 0;
 }
+
+/* ── TouchGift Desk (Admin Console) Theme & Link Reset ─────────────────────── */
+.tg-admin-root a {
+  text-decoration: none;
+}
+
+.tg-admin-root.tg-admin-dark {
+  background-color: #110F10;
+  color: #F5EFEA;
+}
+
+.tg-admin-root.tg-admin-dark .tg-admin-topbar {
+  background-color: rgba(20, 17, 18, 0.94);
+  border-color: #2B2326;
+}
+
+.tg-admin-root.tg-admin-dark .bg-white {
+  background-color: #1B1719 !important;
+  border-color: #2E2529 !important;
+  color: #F5EFEA;
+}
+
+.tg-admin-root.tg-admin-dark .bg-\[\#FAF7F5\],
+.tg-admin-root.tg-admin-dark .bg-stone-50,
+.tg-admin-root.tg-admin-dark .bg-stone-100,
+.tg-admin-root.tg-admin-dark .bg-gray-50,
+.tg-admin-root.tg-admin-dark .bg-gray-100 {
+  background-color: #241E21 !important;
+  border-color: #342A2F !important;
+  color: #E7DCE1;
+}
+
+.tg-admin-root.tg-admin-dark .border-stone-200,
+.tg-admin-root.tg-admin-dark .border-stone-100,
+.tg-admin-root.tg-admin-dark .border-gray-200 {
+  border-color: #2E2529 !important;
+}
+
+.tg-admin-root.tg-admin-dark .text-\[\#1A000A\],
+.tg-admin-root.tg-admin-dark .text-gray-900,
+.tg-admin-root.tg-admin-dark .text-gray-800 {
+  color: #FAF5F2 !important;
+}
+
+.tg-admin-root.tg-admin-dark .text-gray-700,
+.tg-admin-root.tg-admin-dark .text-gray-600 {
+  color: #CFC2C7 !important;
+}
+
+.tg-admin-root.tg-admin-dark .text-gray-500,
+.tg-admin-root.tg-admin-dark .text-gray-400 {
+  color: #9A8B91 !important;
+}
+
+.tg-admin-root.tg-admin-dark input,
+.tg-admin-root.tg-admin-dark select,
+.tg-admin-root.tg-admin-dark textarea {
+  background-color: #141112 !important;
+  border-color: #362C30 !important;
+  color: #FAF5F2 !important;
+}

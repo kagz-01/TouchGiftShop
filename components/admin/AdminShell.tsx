@@ -14,7 +14,6 @@ import {
   Gift,
   LayoutTemplate,
   LogOut,
-  Menu,
   X,
   ExternalLink,
   Search,
@@ -26,6 +25,10 @@ import {
   Users,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelLeft,
+  Bell,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +67,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         href: "/admin/orders",
-        label: "Orders & Fulfillment",
+        label: "Orders & Payouts",
         icon: <ShoppingCart className="w-3.5 h-3.5" />,
         badgeKey: "ordersNeedingAction",
       },
@@ -155,11 +158,13 @@ export default function AdminShell({
   title,
   subtitle,
   actions,
+  hideQuickJump = false,
   children,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  hideQuickJump?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -169,6 +174,8 @@ export default function AdminShell({
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
   const [counts, setCounts] = useState<ApprovalCounts | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState(true);
@@ -182,13 +189,12 @@ export default function AdminShell({
     [pathname]
   );
 
-  // Auto-expand whichever category holds the active route
+  // Auto-expand the dropdown category containing the active route
   useEffect(() => {
     const activeGroup = NAV_GROUPS.find((g) => g.items.some((i) => isActive(i.href)));
     if (activeGroup) {
       setOpenGroups((prev) => ({ ...prev, [activeGroup.id]: true }));
     } else {
-      // On /admin Command Hub, expand Orders & Dispatch by default for quick glance
       setOpenGroups((prev) =>
         Object.keys(prev).length === 0 ? { orders_dispatch: true } : prev
       );
@@ -198,8 +204,12 @@ export default function AdminShell({
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      const savedCollapse = window.localStorage.getItem("tg_admin_sidebar_collapsed");
-      if (savedCollapse === "true") setSidebarCollapsed(true);
+      if (window.localStorage.getItem("tg_admin_sidebar_collapsed") === "true") {
+        setSidebarCollapsed(true);
+      }
+      if (window.localStorage.getItem("tg_admin_theme") === "dark") {
+        setDarkMode(true);
+      }
     } catch {}
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register("/sw-admin.js", { scope: "/admin" }).catch(() => {});
@@ -216,6 +226,16 @@ export default function AdminShell({
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
   }, []);
+
+  const toggleDarkMode = () => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("tg_admin_theme", next ? "dark" : "light");
+      } catch {}
+      return next;
+    });
+  };
 
   const toggleDesktopCollapse = () => {
     setSidebarCollapsed((prev) => {
@@ -256,12 +276,20 @@ export default function AdminShell({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const targetTag = (e.target as HTMLElement | null)?.tagName;
+      const inInput =
+        targetTag === "INPUT" || targetTag === "TEXTAREA" || targetTag === "SELECT";
+
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCommandOpen((o) => !o);
+      } else if (e.key === "/" && !inInput) {
+        e.preventDefault();
+        setCommandOpen(true);
       } else if (e.key === "Escape") {
         setCommandOpen(false);
         setMobileOpen(false);
+        setAlertsOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -280,6 +308,12 @@ export default function AdminShell({
       ),
     [commandQuery]
   );
+
+  const totalPendingAlerts =
+    (counts?.ordersNeedingAction ?? 0) +
+    (counts?.pendingQuotes ?? 0) +
+    (counts?.pendingReviews ?? 0) +
+    (counts?.outOfStock ?? 0);
 
   const getGroupBadgeTotal = (group: NavGroup): number => {
     if (!counts) return 0;
@@ -352,30 +386,10 @@ export default function AdminShell({
               </button>
             )}
           </div>
-
-          {!collapsed && (
-            <button
-              type="button"
-              onClick={() => {
-                onNavigate?.();
-                setCommandOpen(true);
-              }}
-              className="mt-3 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/75 transition-colors min-h-[38px]"
-            >
-              <span className="flex items-center gap-2 truncate">
-                <Search className="w-3.5 h-3.5 text-[#D4A853] shrink-0" />
-                <span className="truncate">Quick jump…</span>
-              </span>
-              <kbd className="px-1.5 py-0.5 text-[10px] rounded bg-white/10 text-white/60 font-mono">
-                ⌘K
-              </kbd>
-            </button>
-          )}
         </div>
 
         {/* Navigation: Featured Command Hub + Accordion Dropdown Categories */}
         <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-2">
-          {/* Featured Command Hub Card (TouchLine Dashboard style) */}
           <Link
             href="/admin"
             onClick={onNavigate}
@@ -396,14 +410,12 @@ export default function AdminShell({
 
           <div className="h-px bg-white/10 mx-1 my-1" />
 
-          {/* Accordion Groups */}
           {NAV_GROUPS.map((group) => {
             const isOpen = Boolean(openGroups[group.id]);
             const groupActive = group.items.some((item) => isActive(item.href));
             const groupBadge = getGroupBadgeTotal(group);
 
             if (collapsed) {
-              // Compact icon rail: render direct quick icons with tooltips & active highlight
               return (
                 <div key={group.id} className="space-y-1 pt-1">
                   {group.items.map((item) => {
@@ -557,8 +569,13 @@ export default function AdminShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF7F5] text-gray-900 flex">
-      {/* Desktop Persistent Sidebar (Collapsible between w-64 and w-[72px]) */}
+    <div
+      className={cn(
+        "tg-admin-root min-h-screen bg-[#FAF7F5] text-gray-900 flex",
+        darkMode && "tg-admin-dark"
+      )}
+    >
+      {/* Desktop Persistent Collapsible Sidebar */}
       <aside
         className={cn(
           "hidden lg:flex shrink-0 flex-col bg-[#1A000A] border-r border-[#9B1B5A]/25 sticky top-0 h-screen transition-all duration-200",
@@ -568,7 +585,7 @@ export default function AdminShell({
         {renderSidebarContent(sidebarCollapsed)}
       </aside>
 
-      {/* Mobile Drawer (Opened from Bottom Bar Menu button — no duplicate top-left toggle) */}
+      {/* Top-Left Triggered Dropdown / Slide Navigation Drawer (Mobile/Tablet) */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
@@ -583,66 +600,183 @@ export default function AdminShell({
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Compact Mobile Top Header (single row ~52px) + Full Desktop Header */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-stone-200 px-3.5 sm:px-6 lg:px-8 py-2.5 lg:py-4">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <Link
-                href="/admin"
-                className="lg:hidden w-8 h-8 rounded-xl bg-gradient-to-br from-[#9B1B5A] to-[#D4A853] flex items-center justify-center text-white font-display font-bold text-xs shrink-0 no-underline"
-                aria-label="TouchGift Desk Home"
-              >
-                TG
-              </Link>
-              <div className="min-w-0 flex-1">
-                <h1 className="font-display text-base sm:text-xl lg:text-2xl font-bold text-[#1A000A] truncate leading-tight">
-                  {title}
-                </h1>
-                {subtitle && (
-                  <p className="hidden lg:block text-xs sm:text-sm text-gray-500 truncate mt-0.5">
-                    {subtitle}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {actions && (
-                <div className="hidden lg:flex items-center gap-2">{actions}</div>
-              )}
+        {/* Clean TouchLine-style Top Chrome Bar: Menu/Brand Left | Bell, Theme, Avatar, LogOut Right */}
+        <header className="tg-admin-topbar sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200 px-3.5 sm:px-6 lg:px-8 h-14 flex items-center">
+          <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-3">
+            {/* Left: Menu Dropdown Toggle (mobile) + Clean Brand Title */}
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
-                onClick={() => setCommandOpen(true)}
-                aria-label="Quick jump"
-                className="lg:hidden w-9 h-9 rounded-xl border border-stone-200 bg-[#FAF7F5] flex items-center justify-center text-[#9B1B5A] hover:bg-stone-100"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open navigation menu"
+                className="lg:hidden w-9 h-9 rounded-xl border border-stone-200 bg-white flex items-center justify-center text-[#1A000A] hover:bg-stone-50 shrink-0"
               >
-                <Search className="w-4 h-4" />
+                <PanelLeft className="w-4 h-4" />
               </button>
+              <Link
+                href="/admin"
+                className="flex items-center gap-2 min-w-0 no-underline"
+              >
+                <span className="font-display font-bold text-sm sm:text-base text-[#1A000A] tracking-tight truncate">
+                  TouchGift Desk
+                </span>
+                <span className="hidden md:inline-block text-xs text-gray-400">
+                  / {title}
+                </span>
+              </Link>
+            </div>
+
+            {/* Right Utility Cluster: Bell Notifications + Theme Toggle + Avatar + Log Out */}
+            <div className="relative flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* Notification Bell */}
+              <button
+                type="button"
+                onClick={() => setAlertsOpen((o) => !o)}
+                aria-label="Operational notifications"
+                title="Pending operational approvals"
+                className="relative w-9 h-9 rounded-xl border border-stone-200 bg-white flex items-center justify-center text-gray-700 hover:bg-stone-50"
+              >
+                <Bell className="w-4 h-4" />
+                {totalPendingAlerts > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#9B1B5A] text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                    {totalPendingAlerts > 99 ? "99+" : totalPendingAlerts}
+                  </span>
+                )}
+              </button>
+
+              {/* Theme Toggle (Sun / Moon) */}
+              <button
+                type="button"
+                onClick={toggleDarkMode}
+                aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                title={darkMode ? "Light mode" : "Dark mode"}
+                className="w-9 h-9 rounded-xl border border-stone-200 bg-white flex items-center justify-center text-gray-700 hover:bg-stone-50"
+              >
+                {darkMode ? (
+                  <Sun className="w-4 h-4 text-[#D4A853]" />
+                ) : (
+                  <Moon className="w-4 h-4 text-[#1A000A]" />
+                )}
+              </button>
+
+              {/* Admin Avatar Chip */}
+              <div
+                className="w-8 h-8 rounded-full bg-gradient-to-br from-[#9B1B5A] to-[#D4A853] flex items-center justify-center text-white font-display font-bold text-xs shadow-sm shrink-0"
+                title="Signed in as Admin"
+              >
+                TG
+              </div>
+
+              {/* Log Out Button */}
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Sign out"
+                title="Sign out"
+                className="w-9 h-9 rounded-xl border border-stone-200 bg-white flex items-center justify-center text-gray-700 hover:text-red-600 hover:border-red-200 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+
+              {/* Alerts Dropdown Popover */}
+              {alertsOpen && (
+                <div
+                  className="absolute right-0 top-11 w-64 bg-white rounded-2xl border border-stone-200 shadow-2xl p-3 space-y-2 z-50"
+                  onClick={() => setAlertsOpen(false)}
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 px-1">
+                    Needs Action
+                  </p>
+                  <Link
+                    href="/admin/orders"
+                    className="flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-stone-50 text-xs font-semibold text-gray-800 no-underline"
+                  >
+                    <span>Orders to Fulfill</span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">
+                      {counts?.ordersNeedingAction ?? 0}
+                    </span>
+                  </Link>
+                  <Link
+                    href="/admin/quotes"
+                    className="flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-stone-50 text-xs font-semibold text-gray-800 no-underline"
+                  >
+                    <span>Corporate Quotes</span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#9B1B5A]/15 text-[#9B1B5A] font-bold">
+                      {counts?.pendingQuotes ?? 0}
+                    </span>
+                  </Link>
+                  <Link
+                    href="/admin/reviews"
+                    className="flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-stone-50 text-xs font-semibold text-gray-800 no-underline"
+                  >
+                    <span>Pending Reviews</span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                      {counts?.pendingReviews ?? 0}
+                    </span>
+                  </Link>
+                  <Link
+                    href="/admin/products"
+                    className="flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-stone-50 text-xs font-semibold text-gray-800 no-underline"
+                  >
+                    <span>Out-of-Stock Items</span>
+                    <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-bold">
+                      {counts?.outOfStock ?? 0}
+                    </span>
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </header>
 
-        <main className="flex-1 px-3 sm:px-6 lg:px-8 py-3 sm:py-5 lg:py-6 pb-24 lg:pb-8 overflow-x-hidden">
+        <main className="flex-1 px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 lg:pb-8 overflow-x-hidden">
           <div className="max-w-7xl mx-auto">
-            {/* In-flow Mobile Subtitle & Toolbar (never crowds sticky top header) */}
-            {(subtitle || actions) && (
-              <div className="lg:hidden mb-3.5 space-y-2">
-                {subtitle && (
-                  <p className="text-[11px] text-gray-500 leading-snug">{subtitle}</p>
-                )}
+            {/* In-Flow Workspace Hero Title + Primary Actions */}
+            <div className="mb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="min-w-0">
+                  <h1 className="font-display text-xl sm:text-2xl font-bold text-[#1A000A] tracking-tight leading-tight">
+                    {title}
+                  </h1>
+                  {subtitle && (
+                    <p className="text-xs text-gray-500 mt-0.5 leading-snug">
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
                 {actions && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {actions}
                   </div>
                 )}
               </div>
-            )}
+
+              {/* Clean Full-Width Quick Jump Search Bar (TouchLine `/` pattern) */}
+              {!hideQuickJump && (
+                <button
+                  type="button"
+                  onClick={() => setCommandOpen(true)}
+                  className="mt-3 w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-stone-200 text-xs text-gray-400 hover:border-[#9B1B5A]/40 transition-colors min-h-[40px] text-left"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <Search className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                    <span className="truncate">
+                      Jump to Orders, Customers, Products, CMS… (/)
+                    </span>
+                  </span>
+                  <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] rounded bg-stone-100 text-gray-500 font-mono shrink-0">
+                    ⌘K
+                  </kbd>
+                </button>
+              )}
+            </div>
+
             {children}
           </div>
         </main>
       </div>
 
-      {/* Mobile Sticky Bottom App Navigation (Clean single Menu toggle on right) */}
+      {/* Clean 5-Destination Bottom Tab Bar (Zero redundant Menu toggle here) */}
       <nav
         aria-label="Mobile admin navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#1A000A]/95 backdrop-blur-md border-t border-white/10 pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-6px_20px_rgba(26,0,10,0.28)]"
@@ -656,6 +790,7 @@ export default function AdminShell({
               icon: <ShoppingCart className="w-4 h-4" />,
               badge: counts?.ordersNeedingAction ?? 0,
             },
+            { href: "/admin/customers", label: "Customers", icon: <Users className="w-4 h-4" /> },
             { href: "/admin/delivery", label: "Riders", icon: <Truck className="w-4 h-4" /> },
             {
               href: "/admin/products",
@@ -686,23 +821,10 @@ export default function AdminShell({
               </Link>
             );
           })}
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            className={cn(
-              "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[48px] transition-colors",
-              mobileOpen
-                ? "bg-white/15 text-white"
-                : "text-white/75 hover:text-white active:bg-white/10"
-            )}
-          >
-            <Menu className="w-4 h-4 text-[#D4A853]" />
-            <span className="text-[10px] font-bold leading-none">Menu</span>
-          </button>
         </div>
       </nav>
 
-      {/* Command Palette Modal (Cmd/Ctrl + K) */}
+      {/* Command Palette Modal (Cmd/Ctrl + K or /) */}
       {commandOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-16 px-4"

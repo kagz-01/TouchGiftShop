@@ -291,64 +291,75 @@ export default function AdminCommandHubPage() {
 
   return (
     <AdminShell
-      title="Operations & Telemetry Command Hub"
-      subtitle="Live visits, visitor locations, abandoned carts & pending operational approvals"
+      title="Command Hub"
+      subtitle="Sales, live shoppers, visitor locations & store approvals"
       actions={
-        <div className="flex items-center gap-1.5 sm:gap-2 whitespace-nowrap">
-          <div className="inline-flex bg-stone-100 rounded-xl p-0.5 sm:p-1 border border-stone-200">
-            {(["24h", "7d", "30d", "90d"] as RangeKey[]).map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setRange(r)}
-                className={`px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-colors min-h-[32px] ${
-                  range === r
-                    ? "bg-[#9B1B5A] text-white shadow-sm"
-                    : "text-gray-600 hover:text-gray-900"
-                }`}
-              >
-                {r.toUpperCase()}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/site"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-800 hover:bg-stone-50 shadow-sm min-h-[38px] no-underline transition-colors"
+          >
+            <Sliders className="w-3.5 h-3.5 text-[#9B1B5A]" />
+            <span>Storefront CMS</span>
+          </Link>
+          <Link
+            href="/admin/products?new=1"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D4A853] text-[#1A000A] text-xs font-bold hover:bg-[#C39742] shadow-sm min-h-[38px] no-underline transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Product</span>
+          </Link>
+        </div>
+      }
+    >
+      {/* Dedicated Telemetry Filter & Utility Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-5">
+        <div
+          role="tablist"
+          aria-label="Analytics timeframe"
+          className="inline-flex items-center bg-white rounded-full p-1 border border-stone-200 shadow-xs"
+        >
+          {(["24h", "7d", "30d", "90d"] as RangeKey[]).map((r) => (
+            <button
+              key={r}
+              type="button"
+              role="tab"
+              aria-selected={range === r}
+              onClick={() => setRange(r)}
+              className={`px-3 sm:px-3.5 py-1 rounded-full text-[11px] sm:text-xs font-bold transition-colors min-h-[30px] ${
+                range === r
+                  ? "bg-[#9B1B5A] text-white shadow-xs"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              {r.toUpperCase()}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => loadAll(range, true)}
             aria-label="Refresh metrics"
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 min-h-[36px]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 min-h-[34px] transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#9B1B5A]" : ""}`} />
-            <span className="hidden sm:inline">Refresh</span>
+            <span>Refresh</span>
           </button>
           <button
             type="button"
             disabled={!analytics}
             onClick={handleExportCsv}
             aria-label="Export telemetry CSV"
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 disabled:opacity-50 min-h-[36px]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 disabled:opacity-50 min-h-[34px] transition-colors"
           >
             <Download className="w-3.5 h-3.5 text-[#B8872A]" />
-            <span className="hidden sm:inline">CSV</span>
+            <span>Export CSV</span>
           </button>
-          <Link
-            href="/admin/site"
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#D4A853]/60 bg-[#D4A853]/15 text-xs font-bold text-[#1A000A] hover:bg-[#D4A853]/25 min-h-[36px] no-underline"
-          >
-            <Sliders className="w-3.5 h-3.5 text-[#9B1B5A]" />
-            <span className="hidden sm:inline">Edit Header & Site</span>
-            <span className="sm:hidden">CMS</span>
-          </Link>
-          <Link
-            href="/admin/products?new=1"
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold hover:bg-[#7A1345] min-h-[36px] no-underline"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Add Product</span>
-            <span className="sm:hidden">Product</span>
-          </Link>
         </div>
-      }
-    >
+      </div>
+
       {loading && !analytics ? (
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-2.5 sm:gap-4 mb-4 sm:mb-6">
           {Array.from({ length: 6 }).map((_, i) => (
