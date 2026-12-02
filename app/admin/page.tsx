@@ -294,14 +294,14 @@ export default function AdminCommandHubPage() {
       title="Operations & Telemetry Command Hub"
       subtitle="Live visits, visitor locations, abandoned carts & pending operational approvals"
       actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex bg-stone-100 rounded-xl p-1 border border-stone-200">
+        <div className="flex items-center gap-1.5 sm:gap-2 whitespace-nowrap">
+          <div className="inline-flex bg-stone-100 rounded-xl p-0.5 sm:p-1 border border-stone-200">
             {(["24h", "7d", "30d", "90d"] as RangeKey[]).map((r) => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setRange(r)}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-colors min-h-[34px] ${
+                className={`px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-colors min-h-[32px] ${
                   range === r
                     ? "bg-[#9B1B5A] text-white shadow-sm"
                     : "text-gray-600 hover:text-gray-900"
@@ -314,7 +314,8 @@ export default function AdminCommandHubPage() {
           <button
             type="button"
             onClick={() => loadAll(range, true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 min-h-[40px]"
+            aria-label="Refresh metrics"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 min-h-[36px]"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#9B1B5A]" : ""}`} />
             <span className="hidden sm:inline">Refresh</span>
@@ -323,14 +324,15 @@ export default function AdminCommandHubPage() {
             type="button"
             disabled={!analytics}
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 disabled:opacity-50 min-h-[40px]"
+            aria-label="Export telemetry CSV"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-gray-700 hover:bg-stone-50 disabled:opacity-50 min-h-[36px]"
           >
             <Download className="w-3.5 h-3.5 text-[#B8872A]" />
             <span className="hidden sm:inline">CSV</span>
           </button>
           <Link
             href="/admin/site"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D4A853]/60 bg-[#D4A853]/15 text-xs font-bold text-[#1A000A] hover:bg-[#D4A853]/25 min-h-[40px]"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#D4A853]/60 bg-[#D4A853]/15 text-xs font-bold text-[#1A000A] hover:bg-[#D4A853]/25 min-h-[36px] no-underline"
           >
             <Sliders className="w-3.5 h-3.5 text-[#9B1B5A]" />
             <span className="hidden sm:inline">Edit Header & Site</span>
@@ -338,7 +340,7 @@ export default function AdminCommandHubPage() {
           </Link>
           <Link
             href="/admin/products?new=1"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold hover:bg-[#7A1345] min-h-[40px]"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold hover:bg-[#7A1345] min-h-[36px] no-underline"
           >
             <Plus className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Add Product</span>
@@ -348,15 +350,15 @@ export default function AdminCommandHubPage() {
       }
     >
       {loading && !analytics ? (
-        <div className="grid grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-2.5 sm:gap-4 mb-4 sm:mb-6">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="bg-white rounded-2xl p-4 h-28 animate-pulse border border-stone-200" />
+            <div key={i} className="bg-white rounded-2xl p-3 sm:p-4 h-22 sm:h-28 animate-pulse border border-stone-200" />
           ))}
         </div>
       ) : (
         <>
           {/* 0. Live Active Shoppers Pulse Bar */}
-          <div className="mb-5 bg-[#1A000A] text-white rounded-2xl border border-[#9B1B5A]/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
+          <div className="mb-4 sm:mb-5 bg-[#1A000A] text-white rounded-2xl border border-[#9B1B5A]/40 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm">
             <div className="flex items-center gap-2.5">
               <span className="relative flex h-2.5 w-2.5 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
@@ -392,7 +394,7 @@ export default function AdminCommandHubPage() {
           </div>
 
           {/* 1. Primary Telemetry + Business KPI Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5 mb-4 sm:mb-6">
             <KpiCard
               icon={<Eye className="w-4 h-4 text-[#9B1B5A]" />}
               label={`Visits (${range})`}
@@ -924,15 +926,15 @@ function KpiCard({
   hint: string;
 }) {
   return (
-    <div className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-medium text-gray-500">{label}</span>
-        <span className="w-7 h-7 rounded-lg bg-[#FAF7F5] border border-stone-200 flex items-center justify-center">
+    <div className="bg-white rounded-2xl border border-stone-200 p-3 sm:p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-1.5 mb-1.5 sm:mb-2">
+        <span className="text-[11px] sm:text-xs font-medium text-gray-500 truncate">{label}</span>
+        <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-[#FAF7F5] border border-stone-200 flex items-center justify-center shrink-0">
           {icon}
         </span>
       </div>
-      <p className="text-xl sm:text-2xl font-bold text-[#1A000A] tracking-tight">{value}</p>
-      <p className="text-[11px] text-gray-400 mt-1 truncate">{hint}</p>
+      <p className="text-lg sm:text-2xl font-bold text-[#1A000A] tracking-tight leading-tight">{value}</p>
+      <p className="text-[10px] sm:text-[11px] text-gray-400 mt-1 truncate">{hint}</p>
     </div>
   );
 }
@@ -964,7 +966,7 @@ function ApprovalRow({
   return (
     <Link
       href={href}
-      className="flex items-center justify-between gap-3 p-3 rounded-xl border border-stone-100 bg-[#FAF7F5] hover:border-[#9B1B5A]/30 hover:bg-white transition-all group"
+      className="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-xl border border-stone-100 bg-[#FAF7F5] hover:border-[#9B1B5A]/30 hover:bg-white transition-all group no-underline"
     >
       <div className="flex items-center gap-3 min-w-0">
         <span className="w-9 h-9 rounded-xl bg-white border border-stone-200 flex items-center justify-center shrink-0">

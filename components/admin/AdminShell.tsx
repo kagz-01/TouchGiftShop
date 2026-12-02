@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -19,17 +19,20 @@ import {
   ExternalLink,
   Search,
   ChevronRight,
+  ChevronDown,
   Smartphone,
   Truck,
   CreditCard,
   Users,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
-import { cn } from "@/lib/utils";
 
 interface ApprovalCounts {
   ordersNeedingAction: number;
@@ -39,27 +42,113 @@ interface ApprovalCounts {
   outOfStock: number;
 }
 
-interface NavItem {
+interface NavChild {
   href: string;
   label: string;
   icon: React.ReactNode;
   badgeKey?: keyof ApprovalCounts;
-  group: "Operations" | "Catalog" | "Experience";
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { href: "/admin", label: "Command Hub", icon: <Activity className="w-4 h-4" />, group: "Operations" },
-  { href: "/admin/orders", label: "Orders & Fulfillment", icon: <ShoppingCart className="w-4 h-4" />, badgeKey: "ordersNeedingAction", group: "Operations" },
-  { href: "/admin/customers", label: "Customers & Recipients", icon: <Users className="w-4 h-4" />, group: "Operations" },
-  { href: "/admin/delivery", label: "Delivery & Riders", icon: <Truck className="w-4 h-4" />, group: "Operations" },
-  { href: "/admin/quotes", label: "Corporate Quotes", icon: <FileCheck2 className="w-4 h-4" />, badgeKey: "pendingQuotes", group: "Operations" },
-  { href: "/admin/programs", label: "Gift Cards, Pools & B2B", icon: <CreditCard className="w-4 h-4" />, group: "Operations" },
-  { href: "/admin/reviews", label: "Reviews Queue", icon: <MessageSquare className="w-4 h-4" />, badgeKey: "pendingReviews", group: "Operations" },
-  { href: "/admin/products", label: "Products Catalog", icon: <Package className="w-4 h-4" />, badgeKey: "outOfStock", group: "Catalog" },
-  { href: "/admin/categories", label: "Categories", icon: <FolderTree className="w-4 h-4" />, group: "Catalog" },
-  { href: "/admin/bundles", label: "Bundles", icon: <Gift className="w-4 h-4" />, group: "Catalog" },
-  { href: "/admin/site", label: "Header, Home & Ops CMS", icon: <Sliders className="w-4 h-4" />, group: "Experience" },
-  { href: "/admin/templates", label: "Corporate Templates", icon: <LayoutTemplate className="w-4 h-4" />, group: "Experience" },
+interface NavGroup {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  items: NavChild[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: "orders_dispatch",
+    label: "Orders & Dispatch",
+    icon: <ShoppingCart className="w-4 h-4" />,
+    items: [
+      {
+        href: "/admin/orders",
+        label: "Orders & Fulfillment",
+        icon: <ShoppingCart className="w-3.5 h-3.5" />,
+        badgeKey: "ordersNeedingAction",
+      },
+      {
+        href: "/admin/delivery",
+        label: "Delivery & Riders",
+        icon: <Truck className="w-3.5 h-3.5" />,
+      },
+    ],
+  },
+  {
+    id: "customers_b2b",
+    label: "Customers & B2B",
+    icon: <Users className="w-4 h-4" />,
+    items: [
+      {
+        href: "/admin/customers",
+        label: "Customers & Recipients",
+        icon: <Users className="w-3.5 h-3.5" />,
+      },
+      {
+        href: "/admin/quotes",
+        label: "Corporate Quotes",
+        icon: <FileCheck2 className="w-3.5 h-3.5" />,
+        badgeKey: "pendingQuotes",
+      },
+      {
+        href: "/admin/programs",
+        label: "Gift Cards, Pools & B2B",
+        icon: <CreditCard className="w-3.5 h-3.5" />,
+      },
+      {
+        href: "/admin/reviews",
+        label: "Reviews Queue",
+        icon: <MessageSquare className="w-3.5 h-3.5" />,
+        badgeKey: "pendingReviews",
+      },
+    ],
+  },
+  {
+    id: "catalog",
+    label: "Catalog & Bundles",
+    icon: <Package className="w-4 h-4" />,
+    items: [
+      {
+        href: "/admin/products",
+        label: "Products Catalog",
+        icon: <Package className="w-3.5 h-3.5" />,
+        badgeKey: "outOfStock",
+      },
+      {
+        href: "/admin/categories",
+        label: "Categories",
+        icon: <FolderTree className="w-3.5 h-3.5" />,
+      },
+      {
+        href: "/admin/bundles",
+        label: "Bundles",
+        icon: <Gift className="w-3.5 h-3.5" />,
+      },
+    ],
+  },
+  {
+    id: "studio",
+    label: "Storefront & CMS",
+    icon: <Sliders className="w-4 h-4" />,
+    items: [
+      {
+        href: "/admin/site",
+        label: "Header, Home & Ops CMS",
+        icon: <Sliders className="w-3.5 h-3.5" />,
+      },
+      {
+        href: "/admin/templates",
+        label: "Corporate Templates",
+        icon: <LayoutTemplate className="w-3.5 h-3.5" />,
+      },
+    ],
+  },
+];
+
+const FLAT_NAV_ITEMS: Array<{ href: string; label: string; icon: React.ReactNode }> = [
+  { href: "/admin", label: "Command Hub", icon: <Activity className="w-4 h-4" /> },
+  ...NAV_GROUPS.flatMap((g) => g.items),
 ];
 
 export default function AdminShell({
@@ -76,6 +165,8 @@ export default function AdminShell({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [counts, setCounts] = useState<ApprovalCounts | null>(null);
@@ -83,8 +174,33 @@ export default function AdminShell({
   const [isStandalone, setIsStandalone] = useState(true);
   const [showInstallHelp, setShowInstallHelp] = useState(false);
 
+  const isActive = useCallback(
+    (href: string) => {
+      if (href === "/admin") return pathname === "/admin";
+      return pathname === href || pathname.startsWith(`${href}/`);
+    },
+    [pathname]
+  );
+
+  // Auto-expand whichever category holds the active route
+  useEffect(() => {
+    const activeGroup = NAV_GROUPS.find((g) => g.items.some((i) => isActive(i.href)));
+    if (activeGroup) {
+      setOpenGroups((prev) => ({ ...prev, [activeGroup.id]: true }));
+    } else {
+      // On /admin Command Hub, expand Orders & Dispatch by default for quick glance
+      setOpenGroups((prev) =>
+        Object.keys(prev).length === 0 ? { orders_dispatch: true } : prev
+      );
+    }
+  }, [pathname, isActive]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
+    try {
+      const savedCollapse = window.localStorage.getItem("tg_admin_sidebar_collapsed");
+      if (savedCollapse === "true") setSidebarCollapsed(true);
+    } catch {}
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register("/sw-admin.js", { scope: "/admin" }).catch(() => {});
     }
@@ -100,6 +216,20 @@ export default function AdminShell({
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
   }, []);
+
+  const toggleDesktopCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("tg_admin_sidebar_collapsed", String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const toggleGroup = (id: string) => {
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const handleInstallApp = async () => {
     if (installPrompt) {
@@ -143,113 +273,254 @@ export default function AdminShell({
     window.location.href = "/admin/login";
   }, []);
 
-  const isActive = (href: string) => {
-    if (href === "/admin") return pathname === "/admin";
-    return pathname === href || pathname.startsWith(`${href}/`);
-  };
-
-  const filteredCommandItems = NAV_ITEMS.filter((i) =>
-    i.label.toLowerCase().includes(commandQuery.toLowerCase())
+  const filteredCommandItems = useMemo(
+    () =>
+      FLAT_NAV_ITEMS.filter((i) =>
+        i.label.toLowerCase().includes(commandQuery.toLowerCase())
+      ),
+    [commandQuery]
   );
 
-  const renderNavContent = (onNavigate?: () => void) => {
-    const groups: Array<NavItem["group"]> = ["Operations", "Catalog", "Experience"];
+  const getGroupBadgeTotal = (group: NavGroup): number => {
+    if (!counts) return 0;
+    return group.items.reduce(
+      (sum, item) => sum + (item.badgeKey ? counts[item.badgeKey] ?? 0 : 0),
+      0
+    );
+  };
+
+  const renderSidebarContent = (collapsed: boolean, onNavigate?: () => void) => {
+    const hubActive = isActive("/admin");
+
     return (
       <div className="flex flex-col h-full">
-        {/* Brand Rail Header */}
-        <div className="px-5 py-5 border-b border-white/10">
+        {/* Top Brand + Collapse Control */}
+        <div
+          className={cn(
+            "border-b border-white/10 shrink-0",
+            collapsed ? "px-2 py-3.5" : "px-4 py-4"
+          )}
+        >
+          <div
+            className={cn(
+              "flex items-center gap-2.5",
+              collapsed ? "justify-center flex-col" : "justify-between"
+            )}
+          >
+            <Link
+              href="/admin"
+              onClick={onNavigate}
+              className="flex items-center gap-2.5 min-w-0 no-underline"
+            >
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#9B1B5A] to-[#D4A853] flex items-center justify-center text-white font-display font-bold text-sm shadow-sm shrink-0">
+                TG
+              </div>
+              {!collapsed && (
+                <div className="min-w-0">
+                  <p className="font-display font-bold text-white text-sm leading-tight truncate">
+                    TouchGift Desk
+                  </p>
+                  <p className="text-[10px] uppercase tracking-[0.16em] text-[#D4A853]/90 font-semibold truncate">
+                    Admin Console
+                  </p>
+                </div>
+              )}
+            </Link>
+
+            {onNavigate ? (
+              <button
+                type="button"
+                onClick={onNavigate}
+                aria-label="Close navigation"
+                className="w-9 h-9 rounded-xl bg-white/10 text-white hover:bg-white/15 flex items-center justify-center shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={toggleDesktopCollapse}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                className="w-8 h-8 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-white/80 flex items-center justify-center shrink-0 transition-colors"
+              >
+                {collapsed ? (
+                  <PanelLeftOpen className="w-4 h-4" />
+                ) : (
+                  <PanelLeftClose className="w-4 h-4" />
+                )}
+              </button>
+            )}
+          </div>
+
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => {
+                onNavigate?.();
+                setCommandOpen(true);
+              }}
+              className="mt-3 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/75 transition-colors min-h-[38px]"
+            >
+              <span className="flex items-center gap-2 truncate">
+                <Search className="w-3.5 h-3.5 text-[#D4A853] shrink-0" />
+                <span className="truncate">Quick jump…</span>
+              </span>
+              <kbd className="px-1.5 py-0.5 text-[10px] rounded bg-white/10 text-white/60 font-mono">
+                ⌘K
+              </kbd>
+            </button>
+          )}
+        </div>
+
+        {/* Navigation: Featured Command Hub + Accordion Dropdown Categories */}
+        <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-2">
+          {/* Featured Command Hub Card (TouchLine Dashboard style) */}
           <Link
             href="/admin"
             onClick={onNavigate}
-            className="flex items-center gap-3 group"
+            title="Command Hub"
+            className={cn(
+              "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold transition-all min-h-[42px] no-underline",
+              collapsed ? "justify-center px-0" : "",
+              hubActive
+                ? "bg-[#FAF7F5] text-[#1A000A] shadow-sm"
+                : "text-white/85 hover:text-white hover:bg-white/10"
+            )}
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#9B1B5A] to-[#D4A853] flex items-center justify-center text-white font-display font-bold text-base shadow-md">
-              TG
-            </div>
-            <div>
-              <p className="font-display font-bold text-white text-base leading-tight">
-                TouchGift Desk
-              </p>
-              <p className="text-[11px] uppercase tracking-[0.18em] text-[#D4A853]/90 font-semibold">
-                Admin Console
-              </p>
-            </div>
+            <Activity
+              className={cn("w-4 h-4 shrink-0", hubActive ? "text-[#9B1B5A]" : "text-[#D4A853]")}
+            />
+            {!collapsed && <span className="truncate">Command Hub</span>}
           </Link>
 
-          <button
-            type="button"
-            onClick={() => setCommandOpen(true)}
-            className="mt-4 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/70 transition-colors min-h-[40px]"
-          >
-            <span className="flex items-center gap-2">
-              <Search className="w-3.5 h-3.5 text-[#D4A853]" />
-              Quick jump…
-            </span>
-            <kbd className="px-1.5 py-0.5 text-[10px] rounded bg-white/10 text-white/60 font-mono">
-              ⌘K
-            </kbd>
-          </button>
-        </div>
+          <div className="h-px bg-white/10 mx-1 my-1" />
 
-        {/* Navigation Groups */}
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-          {groups.map((group) => (
-            <div key={group}>
-              <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">
-                {group}
-              </p>
-              <div className="space-y-1">
-                {NAV_ITEMS.filter((item) => item.group === group).map((item) => {
-                  const active = isActive(item.href);
-                  const badgeCount =
-                    item.badgeKey && counts ? counts[item.badgeKey] : 0;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={onNavigate}
-                      className={cn(
-                        "flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-all min-h-[42px]",
-                        active
-                          ? "bg-[#9B1B5A] text-white shadow-[0_6px_18px_rgba(155,27,90,0.45)]"
-                          : "text-white/75 hover:text-white hover:bg-white/8"
-                      )}
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <span className={active ? "text-[#D4A853]" : "text-white/55"}>
-                          {item.icon}
-                        </span>
-                        <span className="truncate">{item.label}</span>
+          {/* Accordion Groups */}
+          {NAV_GROUPS.map((group) => {
+            const isOpen = Boolean(openGroups[group.id]);
+            const groupActive = group.items.some((item) => isActive(item.href));
+            const groupBadge = getGroupBadgeTotal(group);
+
+            if (collapsed) {
+              // Compact icon rail: render direct quick icons with tooltips & active highlight
+              return (
+                <div key={group.id} className="space-y-1 pt-1">
+                  {group.items.map((item) => {
+                    const active = isActive(item.href);
+                    const badge = item.badgeKey && counts ? counts[item.badgeKey] : 0;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        title={item.label}
+                        className={cn(
+                          "relative flex items-center justify-center rounded-xl h-10 transition-colors no-underline",
+                          active
+                            ? "bg-[#9B1B5A] text-white"
+                            : "text-white/70 hover:text-white hover:bg-white/10"
+                        )}
+                      >
+                        {item.icon}
+                        {badge > 0 && (
+                          <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#D4A853]" />
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              );
+            }
+
+            return (
+              <div key={group.id} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  className={cn(
+                    "w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors min-h-[40px]",
+                    groupActive && !isOpen
+                      ? "bg-white/10 text-white"
+                      : isOpen
+                      ? "text-white"
+                      : "text-white/75 hover:text-white hover:bg-white/8"
+                  )}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className={groupActive || isOpen ? "text-[#D4A853]" : "text-white/60"}>
+                      {group.icon}
+                    </span>
+                    <span className="truncate">{group.label}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {groupBadge > 0 && !isOpen && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-[#9B1B5A] text-white text-[10px] font-bold leading-none">
+                        {groupBadge > 99 ? "99+" : groupBadge}
                       </span>
-                      {badgeCount > 0 && (
-                        <span
+                    )}
+                    {isOpen ? (
+                      <ChevronDown className="w-3.5 h-3.5 text-white/60" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-white/50" />
+                    )}
+                  </span>
+                </button>
+
+                {isOpen && (
+                  <div className="ml-4 pl-2.5 border-l border-white/15 space-y-1 pb-1">
+                    {group.items.map((item) => {
+                      const active = isActive(item.href);
+                      const badgeCount =
+                        item.badgeKey && counts ? counts[item.badgeKey] : 0;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={onNavigate}
                           className={cn(
-                            "px-1.5 py-0.5 rounded-full text-[11px] font-bold leading-none",
+                            "flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors min-h-[38px] no-underline",
                             active
-                              ? "bg-[#D4A853] text-[#1A000A]"
-                              : item.badgeKey === "outOfStock"
-                              ? "bg-amber-500/20 text-amber-300"
-                              : "bg-[#9B1B5A]/40 text-rose-200 border border-rose-400/30"
+                              ? "bg-[#9B1B5A] text-white font-semibold"
+                              : "text-white/75 hover:text-white hover:bg-white/8"
                           )}
                         >
-                          {badgeCount > 99 ? "99+" : badgeCount}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className={active ? "text-[#D4A853]" : "text-white/55"}>
+                              {item.icon}
+                            </span>
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {badgeCount > 0 && (
+                            <span
+                              className={cn(
+                                "px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none shrink-0",
+                                active
+                                  ? "bg-[#D4A853] text-[#1A000A]"
+                                  : item.badgeKey === "outOfStock"
+                                  ? "bg-amber-500/20 text-amber-300"
+                                  : "bg-[#9B1B5A]/45 text-rose-100"
+                              )}
+                            >
+                              {badgeCount > 99 ? "99+" : badgeCount}
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Footer Actions */}
-        <div className="p-3 border-t border-white/10 space-y-1.5">
-          {!isStandalone && (
+        <div className="p-2.5 border-t border-white/10 space-y-1 shrink-0">
+          {!isStandalone && !collapsed && (
             <button
               type="button"
               onClick={handleInstallApp}
-              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#D4A853]/15 text-[#D4A853] hover:bg-[#D4A853]/25 transition-colors min-h-[40px]"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-[#D4A853]/15 text-[#D4A853] hover:bg-[#D4A853]/25 transition-colors min-h-[38px]"
             >
               <span>Install Admin App</span>
               <Smartphone className="w-3.5 h-3.5" />
@@ -259,18 +530,26 @@ export default function AdminShell({
             href="/"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium text-white/75 hover:text-white hover:bg-white/8 transition-colors min-h-[40px]"
+            title="Open Live Storefront"
+            className={cn(
+              "flex items-center rounded-xl text-xs font-medium text-white/75 hover:text-white hover:bg-white/8 transition-colors min-h-[38px] no-underline",
+              collapsed ? "justify-center px-0" : "justify-between px-3"
+            )}
           >
-            <span>Open Live Storefront</span>
+            {!collapsed && <span>Open Live Storefront</span>}
             <ExternalLink className="w-3.5 h-3.5 text-[#D4A853]" />
           </Link>
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-rose-200/80 hover:text-white hover:bg-red-500/20 transition-colors min-h-[40px]"
+            title="Sign Out"
+            className={cn(
+              "w-full flex items-center rounded-xl text-xs font-medium text-rose-200/80 hover:text-white hover:bg-red-500/20 transition-colors min-h-[38px]",
+              collapsed ? "justify-center px-0" : "gap-2.5 px-3"
+            )}
           >
             <LogOut className="w-3.5 h-3.5" />
-            Sign Out
+            {!collapsed && <span>Sign Out</span>}
           </button>
         </div>
       </div>
@@ -279,97 +558,109 @@ export default function AdminShell({
 
   return (
     <div className="min-h-screen bg-[#FAF7F5] text-gray-900 flex">
-      {/* Desktop Persistent Sidebar */}
-      <aside className="hidden lg:flex w-64 shrink-0 flex-col bg-[#1A000A] border-r border-[#9B1B5A]/25 sticky top-0 h-screen">
-        {renderNavContent()}
+      {/* Desktop Persistent Sidebar (Collapsible between w-64 and w-[72px]) */}
+      <aside
+        className={cn(
+          "hidden lg:flex shrink-0 flex-col bg-[#1A000A] border-r border-[#9B1B5A]/25 sticky top-0 h-screen transition-all duration-200",
+          sidebarCollapsed ? "w-[72px]" : "w-64"
+        )}
+      >
+        {renderSidebarContent(sidebarCollapsed)}
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Drawer (Opened from Bottom Bar Menu button — no duplicate top-left toggle) */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/60"
+            className="fixed inset-0 bg-black/60 backdrop-blur-[1px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative w-72 max-w-[85vw] bg-[#1A000A] h-full z-10 shadow-2xl">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              aria-label="Close navigation"
-              className="absolute top-4 right-4 w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            {renderNavContent(() => setMobileOpen(false))}
+          <aside className="relative w-72 max-w-[84vw] bg-[#1A000A] h-full z-10 shadow-2xl">
+            {renderSidebarContent(false, () => setMobileOpen(false))}
           </aside>
         </div>
       )}
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Command Header */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-stone-200 px-3.5 sm:px-6 lg:px-8 py-3 sm:py-4">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-              <button
-                type="button"
-                onClick={() => setMobileOpen(true)}
-                aria-label="Open menu"
-                className="lg:hidden w-11 h-11 shrink-0 rounded-xl border border-stone-200 bg-white flex items-center justify-center text-gray-700 hover:bg-stone-50"
+        {/* Compact Mobile Top Header (single row ~52px) + Full Desktop Header */}
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-stone-200 px-3.5 sm:px-6 lg:px-8 py-2.5 lg:py-4">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <Link
+                href="/admin"
+                className="lg:hidden w-8 h-8 rounded-xl bg-gradient-to-br from-[#9B1B5A] to-[#D4A853] flex items-center justify-center text-white font-display font-bold text-xs shrink-0 no-underline"
+                aria-label="TouchGift Desk Home"
               >
-                <Menu className="w-5 h-5" />
-              </button>
+                TG
+              </Link>
               <div className="min-w-0 flex-1">
-                <h1 className="font-display text-lg sm:text-2xl font-bold text-[#1A000A] truncate">
+                <h1 className="font-display text-base sm:text-xl lg:text-2xl font-bold text-[#1A000A] truncate leading-tight">
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="text-[11px] sm:text-sm text-gray-500 truncate mt-0.5">
+                  <p className="hidden lg:block text-xs sm:text-sm text-gray-500 truncate mt-0.5">
                     {subtitle}
                   </p>
                 )}
               </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {actions && (
+                <div className="hidden lg:flex items-center gap-2">{actions}</div>
+              )}
               <button
                 type="button"
                 onClick={() => setCommandOpen(true)}
                 aria-label="Quick jump"
-                className="lg:hidden w-11 h-11 shrink-0 rounded-xl border border-stone-200 bg-[#FAF7F5] flex items-center justify-center text-[#9B1B5A] hover:bg-stone-100"
+                className="lg:hidden w-9 h-9 rounded-xl border border-stone-200 bg-[#FAF7F5] flex items-center justify-center text-[#9B1B5A] hover:bg-stone-100"
               >
                 <Search className="w-4 h-4" />
               </button>
             </div>
-            {actions && (
-              <div className="w-full sm:w-auto flex flex-wrap items-center gap-2">
-                {actions}
-              </div>
-            )}
           </div>
         </header>
 
-        <main className="flex-1 px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-24 lg:pb-8 overflow-x-hidden">
-          <div className="max-w-7xl mx-auto">{children}</div>
+        <main className="flex-1 px-3 sm:px-6 lg:px-8 py-3 sm:py-5 lg:py-6 pb-24 lg:pb-8 overflow-x-hidden">
+          <div className="max-w-7xl mx-auto">
+            {/* In-flow Mobile Subtitle & Toolbar (never crowds sticky top header) */}
+            {(subtitle || actions) && (
+              <div className="lg:hidden mb-3.5 space-y-2">
+                {subtitle && (
+                  <p className="text-[11px] text-gray-500 leading-snug">{subtitle}</p>
+                )}
+                {actions && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {actions}
+                  </div>
+                )}
+              </div>
+            )}
+            {children}
+          </div>
         </main>
       </div>
 
-      {/* Mobile Sticky Bottom App Navigation (TouchGift Desk PWA) */}
+      {/* Mobile Sticky Bottom App Navigation (Clean single Menu toggle on right) */}
       <nav
         aria-label="Mobile admin navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#1A000A]/95 backdrop-blur-md border-t border-white/10 pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-8px_24px_rgba(26,0,10,0.28)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#1A000A]/95 backdrop-blur-md border-t border-white/10 pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-6px_20px_rgba(26,0,10,0.28)]"
       >
-        <div className="grid grid-cols-5 gap-1 px-1.5 py-1.5">
+        <div className="grid grid-cols-5 gap-1 px-1.5 py-1">
           {[
-            { href: "/admin", label: "Hub", icon: <Activity className="w-5 h-5" /> },
+            { href: "/admin", label: "Hub", icon: <Activity className="w-4 h-4" /> },
             {
               href: "/admin/orders",
               label: "Orders",
-              icon: <ShoppingCart className="w-5 h-5" />,
+              icon: <ShoppingCart className="w-4 h-4" />,
               badge: counts?.ordersNeedingAction ?? 0,
             },
-            { href: "/admin/delivery", label: "Riders", icon: <Truck className="w-5 h-5" /> },
+            { href: "/admin/delivery", label: "Riders", icon: <Truck className="w-4 h-4" /> },
             {
               href: "/admin/products",
               label: "Catalog",
-              icon: <Package className="w-5 h-5" />,
+              icon: <Package className="w-4 h-4" />,
               badge: counts?.outOfStock ?? 0,
             },
           ].map((tab) => {
@@ -379,7 +670,7 @@ export default function AdminShell({
                 key={tab.href}
                 href={tab.href}
                 className={cn(
-                  "relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[52px] transition-colors",
+                  "relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[48px] transition-colors no-underline",
                   active
                     ? "bg-[#9B1B5A] text-white"
                     : "text-white/70 hover:text-white active:bg-white/10"
@@ -388,7 +679,7 @@ export default function AdminShell({
                 <span className={active ? "text-[#D4A853]" : "text-white/75"}>{tab.icon}</span>
                 <span className="text-[10px] font-bold leading-none">{tab.label}</span>
                 {tab.badge && tab.badge > 0 ? (
-                  <span className="absolute top-1 right-2.5 px-1 min-w-[16px] h-4 rounded-full bg-[#D4A853] text-[#1A000A] text-[9px] font-extrabold flex items-center justify-center leading-none">
+                  <span className="absolute top-1 right-2.5 px-1 min-w-[15px] h-[15px] rounded-full bg-[#D4A853] text-[#1A000A] text-[9px] font-extrabold flex items-center justify-center leading-none">
                     {tab.badge > 99 ? "99+" : tab.badge}
                   </span>
                 ) : null}
@@ -398,10 +689,15 @@ export default function AdminShell({
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[52px] text-white/70 hover:text-white active:bg-white/10 transition-colors"
+            className={cn(
+              "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 min-h-[48px] transition-colors",
+              mobileOpen
+                ? "bg-white/15 text-white"
+                : "text-white/75 hover:text-white active:bg-white/10"
+            )}
           >
-            <Menu className="w-5 h-5 text-[#D4A853]" />
-            <span className="text-[10px] font-bold leading-none">All</span>
+            <Menu className="w-4 h-4 text-[#D4A853]" />
+            <span className="text-[10px] font-bold leading-none">Menu</span>
           </button>
         </div>
       </nav>
@@ -409,7 +705,7 @@ export default function AdminShell({
       {/* Command Palette Modal (Cmd/Ctrl + K) */}
       {commandOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-20 px-4"
+          className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center pt-16 px-4"
           onClick={() => setCommandOpen(false)}
         >
           <div
@@ -423,7 +719,7 @@ export default function AdminShell({
                 type="text"
                 value={commandQuery}
                 onChange={(e) => setCommandQuery(e.target.value)}
-                placeholder="Jump to Orders, Products, Site CMS, Quotes…"
+                placeholder="Jump to Orders, Customers, Products, CMS…"
                 className="flex-1 text-sm bg-transparent focus:outline-none text-gray-900"
               />
               <button
@@ -454,13 +750,16 @@ export default function AdminShell({
                 </button>
               ))}
               {filteredCommandItems.length === 0 && (
-                <p className="text-center py-6 text-sm text-gray-400">No matching admin workspace</p>
+                <p className="text-center py-6 text-sm text-gray-400">
+                  No matching admin workspace
+                </p>
               )}
             </div>
           </div>
         </div>
       )}
-      {/* Install Help Modal (iOS Safari / browsers without prompt) */}
+
+      {/* Install Help Modal */}
       {showInstallHelp && (
         <div
           className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"

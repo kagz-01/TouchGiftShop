@@ -97,7 +97,7 @@ export function TrafficTrendChart({ data }: { data: TimeSeriesPoint[] }) {
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-56 overflow-visible select-none"
+        className="w-full h-44 sm:h-56 overflow-visible select-none"
         onMouseLeave={() => setHoverIdx(null)}
       >
         <defs>
