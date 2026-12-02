@@ -114,7 +114,15 @@ export async function POST(req: Request) {
     );
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://touchgiftshop.co.ke";
+  const isPreview = process.env.VERCEL_ENV === "preview";
+  const reqOrigin = req.headers.get("origin");
+  const previewBase =
+    reqOrigin ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
+  const siteUrl =
+    (isPreview && previewBase) ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    "https://touchgiftshop.co.ke";
   const finalCallbackUrl = callbackUrl || `${siteUrl}/payment-success?ref=${merchantReference}`;
 
   try {
