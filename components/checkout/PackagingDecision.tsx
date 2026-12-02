@@ -4,7 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import { ArrowRight, Package, Users, Check, Gift, Info, ChevronDown, ChevronUp } from "lucide-react";
 import type { CartItem } from "@/lib/cart";
-import GiftWrapSelector, { WrapType, WRAP_OPTIONS } from "@/components/shared/GiftWrapSelector";
+import GiftWrapSelector, { WrapType, WRAP_OPTIONS, getWrapOption } from "@/components/shared/GiftWrapSelector";
+import type { WrapOption } from "@/lib/gift-wrapping";
 
 export type PackagingMode = "hamper" | "individual" | "multi_recipient";
 
@@ -15,6 +16,7 @@ interface PerItemWrap {
 
 interface PackagingDecisionProps {
   cartItems: CartItem[];
+  wrappingOptions?: readonly WrapOption[];
   onConfirm: (decision: {
     mode: PackagingMode;
     hamperWrap: WrapType;
@@ -56,7 +58,8 @@ const OPTION_CARDS = [
   },
 ];
 
-export default function PackagingDecision({ cartItems, onConfirm }: PackagingDecisionProps) {
+export default function PackagingDecision({ cartItems, wrappingOptions, onConfirm }: PackagingDecisionProps) {
+  const activeWraps = wrappingOptions && wrappingOptions.length > 0 ? wrappingOptions : WRAP_OPTIONS;
   const [selected, setSelected] = useState<PackagingMode | null>(null);
   const [hamperWrap, setHamperWrap] = useState<WrapType>("none");
   const [perItemWraps, setPerItemWraps] = useState<PerItemWrap[]>(
@@ -68,9 +71,9 @@ export default function PackagingDecision({ cartItems, onConfirm }: PackagingDec
     setPerItemWraps((prev) => prev.map((p) => (p.productId === productId ? { ...p, wrap } : p)));
   }
 
-  const hamperWrapCost = WRAP_OPTIONS.find((o) => o.id === hamperWrap)?.price ?? 0;
+  const hamperWrapCost = getWrapOption(hamperWrap, activeWraps).price;
   const individualWrapCost = perItemWraps.reduce((sum, p) => {
-    const cost = WRAP_OPTIONS.find((o) => o.id === p.wrap)?.price ?? 0;
+    const cost = getWrapOption(p.wrap, activeWraps).price;
     return sum + cost;
   }, 0);
 
@@ -206,7 +209,7 @@ export default function PackagingDecision({ cartItems, onConfirm }: PackagingDec
                 </p>
               </div>
             </div>
-            <GiftWrapSelector value={hamperWrap} onChange={setHamperWrap} theme="b2c" />
+            <GiftWrapSelector value={hamperWrap} onChange={setHamperWrap} options={activeWraps} theme="b2c" />
             {hamperWrapCost > 0 && (
               <div className="flex items-center gap-2 text-xs text-brand-muted bg-brand/5 rounded-xl px-4 py-2.5">
                 <Info className="w-3.5 h-3.5 text-brand flex-shrink-0" />
@@ -245,7 +248,7 @@ export default function PackagingDecision({ cartItems, onConfirm }: PackagingDec
                       <p className="text-xs text-brand-muted">
                         {itemWrap?.wrap === "none" || !itemWrap?.wrap
                           ? "No wrapping selected"
-                          : `${WRAP_OPTIONS.find(o => o.id === itemWrap.wrap)?.label} · +KSh ${WRAP_OPTIONS.find(o => o.id === itemWrap.wrap)?.price?.toLocaleString("en-US")}`}
+                          : `${getWrapOption(itemWrap.wrap, activeWraps).label} · +KSh ${getWrapOption(itemWrap.wrap, activeWraps).price.toLocaleString("en-US")}`}
                       </p>
                     </div>
                     <div className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full transition-colors ${
@@ -263,7 +266,9 @@ export default function PackagingDecision({ cartItems, onConfirm }: PackagingDec
                       <GiftWrapSelector
                         value={itemWrap?.wrap ?? "none"}
                         onChange={(wrap) => setItemWrap(item.productId, wrap)}
+                        options={activeWraps}
                         theme="b2c"
+                        compact
                       />
                     </div>
                   )}

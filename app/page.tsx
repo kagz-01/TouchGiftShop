@@ -384,7 +384,7 @@ export default async function HomePage() {
           CHAPTER 1: The Emotional Hook
           Mood-based entry + Same-day dispatch & fee transparency
           ═══════════════════════════════════════════ */}
-      <HeroCinematic />
+      <HeroCinematic initialSiteConfig={siteConfig} />
 
       {/* Scroll sentinel — QuickGiftFAB watches this to know when hero has left viewport */}
       <div id="hero-sentinel" aria-hidden="true" />

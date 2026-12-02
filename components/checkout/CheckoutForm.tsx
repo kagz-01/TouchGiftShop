@@ -12,7 +12,14 @@ import type { PackagingMode } from "@/components/checkout/PackagingDecision";
 import type { CartItem } from "@/lib/cart";
 import { createClient } from "@/lib/supabase-browser";
 import { isGuest, setGuest } from "@/lib/guest";
-import GiftWrapSelector, { WrapType, WRAP_OPTIONS } from "@/components/shared/GiftWrapSelector";
+import GiftWrapSelector, {
+  WrapType,
+  WRAP_OPTIONS,
+  getWrapOption,
+} from "@/components/shared/GiftWrapSelector";
+import { normalizeWrapType } from "@/lib/gift-wrapping";
+import { useSiteConfig } from "@/components/layout/useSiteConfig";
+import type { SiteConfig } from "@/lib/site-config.shared";
 import { validatePhone } from "@/lib/phone";
 
 type Step = "form" | "redirecting" | "error";
@@ -55,6 +62,7 @@ export default function CheckoutForm({
   giftNote = "",
   customizationImageUrl = "",
   hamperRef = "",
+  initialSiteConfig,
 }: {
   productId: string;
   amount: number;
@@ -63,7 +71,10 @@ export default function CheckoutForm({
   giftNote?: string;
   customizationImageUrl?: string;
   hamperRef?: string;
+  initialSiteConfig?: SiteConfig;
 }) {
+  const siteConfig = useSiteConfig(initialSiteConfig);
+  const wrapOptions = siteConfig.wrappingOptions ?? WRAP_OPTIONS;
   const [step, setStep] = useState<Step>("form");
   const [errorMessage, setErrorMessage] = useState("");
   const [redirectUrl, setRedirectUrl] = useState<string | null>(null);
@@ -153,10 +164,10 @@ export default function CheckoutForm({
     if (packagingParam) setPackagingMode(packagingParam);
     if (wrapCostParam) setExtraWrapCost(Number(wrapCostParam));
 
-    if (wrappingParam && ["classic", "woven", "premium_box"].includes(wrappingParam)) {
-      setGiftWrapStyle(wrappingParam as WrapType);
+    if (wrappingParam) {
+      setGiftWrapStyle(normalizeWrapType(wrappingParam, wrapOptions));
     }
-  }, []);
+  }, [wrapOptions]);
 
   // Load hamper build from server
   useEffect(() => {
@@ -326,9 +337,10 @@ export default function CheckoutForm({
   const deliveryFee = usePinDrop ? 0 : (deliveryZone?.fee ?? 0);
   // wrappingCost: single-product checkout uses the in-form selector;
   // multi-item cart checkout uses the amount pre-decided in PackagingDecision (extraWrapCost)
+  const selectedWrapOption = getWrapOption(giftWrapStyle, wrapOptions);
   const wrappingCost = packagingMode != null
     ? extraWrapCost
-    : (WRAP_OPTIONS.find((o) => o.id === giftWrapStyle)?.price || 0);
+    : selectedWrapOption.price;
   const loyaltyDiscount = loyaltyInfo && loyaltyInfo.discountPercent > 0
     ? Math.round(itemsTotal * (loyaltyInfo.discountPercent / 100))
     : 0;
@@ -805,10 +817,11 @@ export default function CheckoutForm({
 
           {/* SECTION: Gift Wrapping — only shown for single-product checkout */}
           {!packagingMode && (
-            <div className="bg-white rounded-3xl border border-black/6 shadow-sm p-6">
+            <div className="bg-white rounded-3xl border border-black/6 shadow-sm p-5 sm:p-6">
               <GiftWrapSelector
                 value={giftWrapStyle}
                 onChange={setGiftWrapStyle}
+                options={wrapOptions}
                 theme="b2c"
               />
             </div>
@@ -879,10 +892,15 @@ export default function CheckoutForm({
               )}
 
               {/* Gift wrapping */}
-              {giftWrapStyle !== "none" && (
-                <div className="flex justify-between">
-                  <span className="text-brand-muted flex items-center gap-1.5"><Gift className="w-3.5 h-3.5" /> Gift wrapping</span>
-                  <span className="font-medium">{formatKsh(wrappingCost)}</span>
+              {wrappingCost > 0 && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-brand-muted flex items-center gap-1.5 min-w-0">
+                    <Gift className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span className="truncate">
+                      {packagingMode ? "Gift wrapping" : selectedWrapOption.label}
+                    </span>
+                  </span>
+                  <span className="font-medium whitespace-nowrap">{formatKsh(wrappingCost)}</span>
                 </div>
               )}
 

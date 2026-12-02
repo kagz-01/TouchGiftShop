@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WRAP_OPTIONS } from "@/lib/gift-wrapping";
 
 export const SiteNavLinkSchema = z.object({
   href: z.string().optional(),
@@ -35,6 +36,25 @@ export const SiteVisionLineSchema = z.object({
   icon: z.string().max(40).optional(),
 });
 
+export const SiteHeroImagesSchema = z.object({
+  default: z.string().min(1).max(500),
+  corporate: z.string().min(1).max(500),
+  flowers: z.string().min(1).max(500),
+  liquor: z.string().min(1).max(500),
+  perfumes: z.string().min(1).max(500),
+  hampers: z.string().min(1).max(500),
+});
+
+export const SiteWrapOptionSchema = z.object({
+  id: z.string().min(1).max(60),
+  category: z.enum(["none", "paper_fabric", "woven_baskets", "luxury_boxes", "wooden_crates"]),
+  label: z.string().min(1).max(100),
+  desc: z.string().min(1).max(200),
+  price: z.number().int().min(0).max(50000),
+  image: z.string().max(500).nullable(),
+  active: z.boolean().default(true),
+});
+
 export const HomepageConfigSchema = z.object({
   heroEyebrow: z.string().min(1).max(60),
   heroTitleLead: z.string().min(1).max(60),
@@ -42,6 +62,7 @@ export const HomepageConfigSchema = z.object({
   heroSubtitle: z.string().min(1).max(280),
   heroSecondaryCtaLabel: z.string().min(1).max(40),
   heroSecondaryCtaHref: z.string().min(1).max(120),
+  heroImages: SiteHeroImagesSchema.optional(),
   showPoolShowcase: z.boolean(),
   showFruitsRow: z.boolean(),
   showCorporateBridge: z.boolean(),
@@ -80,6 +101,7 @@ export const SiteConfigSchema = z.object({
   seo: SeoConfigSchema,
   megaMenuTabs: z.array(SiteMegaMenuTabSchema).max(10),
   visionLines: z.array(SiteVisionLineSchema).max(12),
+  wrappingOptions: z.array(SiteWrapOptionSchema).max(30).optional(),
   suppressedCategorySlugs: z.array(z.string().min(1).max(80)).max(50),
   categoryDisplayNames: z.record(z.string(), z.string().min(1).max(80)),
 });
@@ -88,6 +110,8 @@ export type SiteNavLink = z.infer<typeof SiteNavLinkSchema>;
 export type SiteNavSection = z.infer<typeof SiteNavSectionSchema>;
 export type SiteMegaMenuTab = z.infer<typeof SiteMegaMenuTabSchema>;
 export type SiteVisionLine = z.infer<typeof SiteVisionLineSchema>;
+export type SiteHeroImages = z.infer<typeof SiteHeroImagesSchema>;
+export type SiteWrapOption = z.infer<typeof SiteWrapOptionSchema>;
 export type SiteConfig = z.infer<typeof SiteConfigSchema>;
 
 export const SITE_CONFIG_KEY = "storefront_config";
@@ -116,6 +140,14 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       "Beautifully curated gifts for every occasion. Thoughtful, elegant and delivered with impeccable care.",
     heroSecondaryCtaLabel: "Build a hamper",
     heroSecondaryCtaHref: "/gift-lab/build-hamper",
+    heroImages: {
+      default: "/hero/hero-all-vibe.webp",
+      corporate: "/hero/hero-corporate.webp",
+      flowers: "/hero/hero-flowers.webp",
+      liquor: "/hero/hero-liqour.webp",
+      perfumes: "/hero/hero-perfume.webp",
+      hampers: "/hero/hero-fruits.webp",
+    },
     showPoolShowcase: true,
     showFruitsRow: true,
     showCorporateBridge: true,
@@ -369,4 +401,13 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       },
     },
   ],
+  wrappingOptions: WRAP_OPTIONS.map((w) => ({
+    id: w.id,
+    category: w.category,
+    label: w.label,
+    desc: w.desc,
+    price: w.price,
+    image: w.image,
+    active: true,
+  })),
 };

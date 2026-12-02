@@ -78,6 +78,8 @@ export async function PUT(req: Request) {
   revalidatePath("/", "layout");
   revalidatePath("/");
   revalidatePath("/shop");
+  revalidatePath("/cart");
+  revalidatePath("/checkout");
 
   return NextResponse.json({ config: parsed.data, updatedAt: nowIso });
 }

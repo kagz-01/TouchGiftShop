@@ -2,6 +2,7 @@ import CheckoutForm from "@/components/checkout/CheckoutForm";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
+import { getSiteConfig } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Checkout | TouchGift",
@@ -23,7 +24,7 @@ export default async function CheckoutPage({
     hamperRef?: string;
   }>;
 }) {
-  const params = await searchParams;
+  const [params, { config: siteConfig }] = await Promise.all([searchParams, getSiteConfig()]);
   const isCart = params.cart === "true";
   const isHamper = !!params.hamperRef;
 
@@ -70,6 +71,7 @@ export default async function CheckoutPage({
           giftNote={params.note ?? ""}
           customizationImageUrl={params.customizationImage ?? ""}
           hamperRef={params.hamperRef ?? ""}
+          initialSiteConfig={siteConfig}
         />
       </div>
     </div>

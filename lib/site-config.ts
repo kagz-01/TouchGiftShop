@@ -25,12 +25,17 @@ export async function getSiteConfig(): Promise<{ config: SiteConfig; updatedAt: 
     }
 
     const rawVal = data.value as Record<string, unknown>;
+    const rawHomepage = (rawVal.homepage as Record<string, unknown> | undefined) ?? {};
     const merged = {
       ...DEFAULT_SITE_CONFIG,
       ...rawVal,
       homepage: {
         ...DEFAULT_SITE_CONFIG.homepage,
-        ...((rawVal.homepage as Record<string, unknown> | undefined) ?? {}),
+        ...rawHomepage,
+        heroImages: {
+          ...DEFAULT_SITE_CONFIG.homepage.heroImages,
+          ...((rawHomepage.heroImages as Record<string, unknown> | undefined) ?? {}),
+        },
       },
       seo: {
         ...DEFAULT_SITE_CONFIG.seo,

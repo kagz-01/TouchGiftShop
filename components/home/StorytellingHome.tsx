@@ -15,6 +15,7 @@ import { formatKsh } from "@/lib/utils";
 import type { CorporateShot } from "@/app/page";
 import { useMood, MOODS } from "@/context/MoodContext";
 import { useSiteConfig } from "@/components/layout/useSiteConfig";
+import type { SiteConfig } from "@/lib/site-config.shared";
 
 /* ─── Scroll-triggered animation hook ─── */
 function useInView(threshold = 0.2) {
@@ -168,10 +169,14 @@ const MOOD_TYPEWRITER_MESSAGES: Record<string, string[]> = {
 /* ══════════════════════════════════════════════════════════
    SECTION 1: THE HOOK — 3/4 cinematic hero with logo reveal
    ══════════════════════════════════════════════════════════ */
-export function HeroCinematic() {
+export function HeroCinematic({
+  initialSiteConfig,
+}: {
+  initialSiteConfig?: SiteConfig;
+} = {}) {
   const [loaded, setLoaded] = useState(false);
   const { moodMeta, setMood, clearMood, mood } = useMood();
-  const siteConfig = useSiteConfig();
+  const siteConfig = useSiteConfig(initialSiteConfig);
   const hp = siteConfig.homepage;
   // Hovering the tab row pauses so you can read it; clicking a mood pins it
   // and it stays pinned after the pointer leaves, until you click it again.
@@ -179,14 +184,14 @@ export function HeroCinematic() {
   const [isPinned, setIsPinned] = useState(false);
   const isPaused = isPinned || isHovered;
 
-  // Background mapping
+  // Hydrated identically from SSR siteConfig (Supabase CDN URLs or fallback local paths)
   const heroBackgrounds: Record<string, string> = {
-    default: "/hero/hero-all-vibe.webp",
-    corporate: "/hero/hero-corporate.webp",
-    flowers: "/hero/hero-flowers.webp",
-    liquor: "/hero/hero-liqour.webp",
-    perfumes: "/hero/hero-perfume.webp",
-    hampers: "/hero/hero-fruits.webp"
+    default: hp.heroImages?.default || "/hero/hero-all-vibe.webp",
+    corporate: hp.heroImages?.corporate || "/hero/hero-corporate.webp",
+    flowers: hp.heroImages?.flowers || "/hero/hero-flowers.webp",
+    liquor: hp.heroImages?.liquor || "/hero/hero-liqour.webp",
+    perfumes: hp.heroImages?.perfumes || "/hero/hero-perfume.webp",
+    hampers: hp.heroImages?.hampers || "/hero/hero-fruits.webp",
   };
 
   // Mount only the current mood's backdrop and the one it cross-fades into.

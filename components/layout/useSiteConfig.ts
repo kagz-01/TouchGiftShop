@@ -26,10 +26,15 @@ function loadSiteConfig(): Promise<SiteConfig> {
   return inflight;
 }
 
-export function useSiteConfig(): SiteConfig {
-  const [config, setConfig] = useState<SiteConfig>(cachedConfig ?? DEFAULT_SITE_CONFIG);
+export function useSiteConfig(initialConfig?: SiteConfig): SiteConfig {
+  const [config, setConfig] = useState<SiteConfig>(
+    cachedConfig ?? initialConfig ?? DEFAULT_SITE_CONFIG
+  );
 
   useEffect(() => {
+    if (initialConfig && !cachedConfig) {
+      cachedConfig = initialConfig;
+    }
     let alive = true;
     loadSiteConfig().then((cfg) => {
       if (alive) setConfig(cfg);
@@ -37,7 +42,7 @@ export function useSiteConfig(): SiteConfig {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [initialConfig]);
 
   return config;
 }

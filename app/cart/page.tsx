@@ -25,9 +25,11 @@ import {
 import PackagingDecision, { type PackagingMode } from "@/components/checkout/PackagingDecision";
 import LoyaltyCartUpsell from "@/components/cart/LoyaltyCartUpsell";
 import type { CartItem } from "@/lib/cart";
+import { useSiteConfig } from "@/components/layout/useSiteConfig";
 
 export default function CartPage() {
   const router = useRouter();
+  const siteConfig = useSiteConfig();
   const { items, removeItem, updateQuantity, subtotal, itemCount, clearCart } = useCart();
   const [showPackagingDecision, setShowPackagingDecision] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -45,6 +47,7 @@ export default function CartPage() {
     return (
       <PackagingDecision
         cartItems={items as CartItem[]}
+        wrappingOptions={siteConfig.wrappingOptions}
         onConfirm={({ mode, hamperWrap, perItemWraps, totalWrappingCost }) => {
           const params = new URLSearchParams({ cart: "true" });
           if (mode === "hamper") {
