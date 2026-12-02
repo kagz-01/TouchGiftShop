@@ -408,13 +408,15 @@ export default function CheckoutForm({
             : `TouchGift order #${orderIds[0].slice(0, 8)}`,
           phoneNumber: normalizedSender,
           preferredChannel: selectedPaymentMethod,
+          walletPhone: walletVerified ? walletPhone : undefined,
+          walletDiscount: walletVerified ? walletDiscount : 0,
         }),
       });
 
       const paymentData = await paymentRes.json();
       if (!paymentRes.ok) throw new Error(paymentData.error ?? "Failed to start payment.");
 
-      // Book delivery slot if selected
+      // Book delivery slot if selected (works for both signed-in and guest buyers)
       if (selectedSlotId && deliveryDate) {
         for (const oid of orderIds) {
           await fetch("/api/delivery-slots/book", {
@@ -425,22 +427,17 @@ export default function CheckoutForm({
         }
       }
 
-      // NOTE: Gift card redemption is handled server-side after payment confirmation (IPN)
-      // to prevent balance loss if user abandons checkout.
-
-      // Clear cart if cart checkout
-      if (isCartCheckout) {
-        localStorage.removeItem("touchgift_cart");
-      }
-
+      // Generate recipient pin-drop token quietly so /payment-success can share it once payment is confirmed
       if (usePinDrop) {
         try {
           for (const oid of orderIds) {
-            const pinRes = await fetch("/api/pin-drop/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId: oid }) });
-            const pinData = await pinRes.json();
-            if (pinData.whatsappUrl) window.open(pinData.whatsappUrl, "_blank");
+            await fetch("/api/pin-drop/send", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ orderId: oid }),
+            });
           }
-        } catch { /* admin can resend */ }
+        } catch { /* admin can resend from TouchGift Desk */ }
       }
 
       setRedirectUrl(paymentData.redirectUrl ?? null);
@@ -467,6 +464,7 @@ export default function CheckoutForm({
           const popup = new (window as any).PaystackPop();
           popup.resumeTransaction(paymentData.accessCode, {
             onSuccess: () => {
+              if (isCartCheckout) localStorage.removeItem("touchgift_cart");
               const ref = orderIds.length === 1 ? orderIds[0] : `multi-${orderIds.join(",")}`;
               window.location.href = `/payment-success?ref=${encodeURIComponent(ref)}`;
             },

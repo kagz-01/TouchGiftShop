@@ -17,7 +17,7 @@ async function getOrder(id: string) {
 
     const { data } = await supabaseAdmin
       .from("orders")
-      .select("id, status, total_amount, recipient_name, recipient_phone, recipient_pin_requested, mpesa_receipt_number, created_at")
+      .select("id, status, total_amount, recipient_name, recipient_phone, recipient_pin_requested, mpesa_receipt_number, pesapal_tracking_id, created_at")
       .eq("id", cleanId)
       .maybeSingle();
 

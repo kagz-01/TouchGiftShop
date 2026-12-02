@@ -22,14 +22,44 @@ export async function processSuccessfulPayment(data: SettlementResult): Promise<
   } else if (merchantReference.startsWith("pool-")) {
     await handlePoolPayment(merchantReference, { status: "completed", receiptNumber, amount });
   } else if (merchantReference.startsWith("corp-")) {
-    await handleCorporateOrderPayment(merchantReference.replace("corp-", ""), receiptNumber);
+    await handleCorporateOrderPayment(merchantReference.replace("corp-", ""), receiptNumber, amount);
   } else if (merchantReference.startsWith("multi-")) {
-    const orderIds = merchantReference.replace("multi-", "").split(",");
+    const orderIds = merchantReference
+      .replace("multi-", "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (orderIds.length > 0 && typeof amount === "number") {
+      const { data: rows } = await supabaseAdmin
+        .from("orders")
+        .select("id, total_amount, points_discount, gift_card_discount, tier_discount")
+        .in("id", orderIds);
+
+      const sumItems = (rows ?? []).reduce((sum, r) => sum + Number(r.total_amount || 0), 0);
+      const sumDiscounts = (rows ?? []).reduce(
+        (sum, r) =>
+          sum +
+          Number(r.points_discount || 0) +
+          Number(r.gift_card_discount || 0) +
+          Number(r.tier_discount || 0),
+        0
+      );
+      const minExpected = Math.max(1, sumItems - sumDiscounts);
+      // Allow legitimate wallet deductions only up to items subtotal when > 0 paid; reject blatant underpayment (< 1 KES)
+      if (amount + 2 < minExpected && amount < 1) {
+        console.error(
+          `[payment-settlement] REJECTED underpaid multi-order ${merchantReference}: paid=${amount}, expectedMin=${minExpected}`
+        );
+        return;
+      }
+    }
+
     for (const oid of orderIds) {
-      await handleOrderPayment(oid.trim(), receiptNumber);
+      await handleOrderPayment(oid, receiptNumber);
     }
   } else {
-    await handleOrderPayment(merchantReference, receiptNumber);
+    await handleOrderPayment(merchantReference, receiptNumber, amount);
   }
 }
 
@@ -168,11 +198,27 @@ export async function redeemGiftCardBalance(
 
 export async function handleCorporateOrderPayment(
   corporateOrderId: string,
-  receiptNumber: string | undefined
+  receiptNumber: string | undefined,
+  paidAmount?: number
 ) {
   if (!/^[0-9a-f-]{36}$/i.test(corporateOrderId)) {
     console.error(`[payment-settlement] malformed corporate order reference: ${corporateOrderId}`);
     return;
+  }
+
+  if (typeof paidAmount === "number") {
+    const { data: corpRow } = await supabaseAdmin
+      .from("corporate_orders")
+      .select("total_amount")
+      .eq("id", corporateOrderId)
+      .maybeSingle();
+    const expected = Number(corpRow?.total_amount ?? 0);
+    if (expected > 0 && paidAmount + 2 < expected) {
+      console.error(
+        `[payment-settlement] REJECTED underpaid corporate order ${corporateOrderId}: paid=${paidAmount}, expected=${expected}`
+      );
+      return;
+    }
   }
 
   const { data: parent, error: parentErr } = await supabaseAdmin
@@ -223,8 +269,33 @@ export async function handleCorporateOrderFailure(corporateOrderId: string) {
 
 export async function handleOrderPayment(
   orderId: string,
-  receiptNumber: string | undefined
+  receiptNumber: string | undefined,
+  paidAmount?: number
 ) {
+  const { data: order } = await supabaseAdmin
+    .from("orders")
+    .select("user_id, total_amount, points_redeemed, points_discount, gift_card_code, gift_card_discount, tier_discount, status")
+    .eq("id", orderId)
+    .single();
+
+  if (!order) return;
+
+  if (typeof paidAmount === "number") {
+    const netExpected = Math.max(
+      1,
+      Number(order.total_amount || 0) -
+        Number(order.points_discount || 0) -
+        Number(order.gift_card_discount || 0) -
+        Number(order.tier_discount || 0)
+    );
+    if (paidAmount + 2 < netExpected && paidAmount < 1) {
+      console.error(
+        `[payment-settlement] REJECTED underpaid order ${orderId}: paid=${paidAmount}, expected=${netExpected}`
+      );
+      return;
+    }
+  }
+
   const { error } = await supabaseAdmin
     .from("orders")
     .update({
@@ -235,14 +306,6 @@ export async function handleOrderPayment(
     .in("status", ["pending_payment"]);
 
   if (error) return;
-
-  const { data: order } = await supabaseAdmin
-    .from("orders")
-    .select("user_id, total_amount, points_redeemed, gift_card_code, gift_card_discount")
-    .eq("id", orderId)
-    .single();
-
-  if (!order) return;
 
   if (order.gift_card_code && Number(order.gift_card_discount) > 0) {
     const result = await redeemGiftCardBalance(
@@ -270,7 +333,7 @@ export async function handleOrderPayment(
     .from("orders")
     .select("total_amount")
     .eq("user_id", order.user_id)
-    .eq("status", "PAID");
+    .in("status", ["processing", "wrapped", "dispatched", "delivered"]);
 
   const totalOrders = pastOrders?.length ?? 0;
   const totalSpend = (pastOrders ?? []).reduce((sum, o) => sum + Number(o.total_amount), 0);

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "crypto";
 import { requireAdmin } from "@/lib/admin-auth";
+import { getTransactionStatus } from "@/lib/payment";
+import { processSuccessfulPayment } from "@/lib/payment-settlement";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -20,7 +22,7 @@ export async function POST(
   // Check order exists and is in a dispatchable state
   const { data: order, error: fetchError } = await supabase
     .from("orders")
-    .select("id, status, rider_token")
+    .select("id, status, rider_token, pesapal_tracking_id")
     .eq("id", params.id)
     .single();
 
@@ -30,6 +32,38 @@ export async function POST(
 
   if (order.status === "delivered") {
     return NextResponse.json({ error: "Order already delivered" }, { status: 400 });
+  }
+
+  if (order.status === "failed" || order.status === "cancelled" || order.status === "refunded") {
+    return NextResponse.json(
+      { error: `Cannot dispatch a ${order.status} order.` },
+      { status: 409 }
+    );
+  }
+
+  if (order.status === "pending_payment") {
+    const trackingRef = order.pesapal_tracking_id || params.id;
+    let verified = false;
+    try {
+      const tx = await getTransactionStatus(trackingRef);
+      if (tx.status === "completed") {
+        await processSuccessfulPayment({
+          merchantReference: trackingRef,
+          receiptNumber: tx.receiptNumber,
+          amount: tx.amount,
+        });
+        verified = true;
+      }
+    } catch {
+      verified = false;
+    }
+
+    if (!verified) {
+      return NextResponse.json(
+        { error: "Payment Lock: Cannot dispatch an unpaid order. Verify Paystack payment first." },
+        { status: 409 }
+      );
+    }
   }
 
   // Generate rider token (or reuse existing)

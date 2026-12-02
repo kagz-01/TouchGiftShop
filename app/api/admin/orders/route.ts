@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   let query = supabase
     .from("orders")
     .select(
-      "id, status, recipient_name, recipient_phone, total_amount, shipping_fee, created_at, recipient_pin_requested, delivery_lat, rider_token, products(name, image_url)",
+      "id, status, recipient_name, recipient_phone, sender_name, total_amount, shipping_fee, quantity, is_anonymous, dont_call_recipient, mpesa_receipt_number, pesapal_tracking_id, engraving, customization_image_url, pre_dispatch_photo_url, created_at, recipient_pin_requested, delivery_lat, rider_token, products(name, image_url)",
       { count: "exact" }
     )
     .order("created_at", { ascending: false })

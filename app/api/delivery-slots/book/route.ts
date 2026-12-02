@@ -2,16 +2,12 @@ import { NextResponse } from "next/server";
 import { createServerSupabase } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase";
 
-// POST /api/delivery-slots/book — book a delivery slot for an order
+// POST /api/delivery-slots/book — book a delivery slot for signed-in OR guest orders
 export async function POST(req: Request) {
   const supabase = createServerSupabase();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  }
 
   const { slotId, deliveryDate, orderId } = await req.json();
 
@@ -20,6 +16,17 @@ export async function POST(req: Request) {
       { error: "slotId, deliveryDate, and orderId are required" },
       { status: 400 }
     );
+  }
+
+  // Verify target order actually exists (allows both guest and signed-in orders)
+  const { data: orderRow } = await supabaseAdmin
+    .from("orders")
+    .select("id, user_id")
+    .eq("id", orderId)
+    .maybeSingle();
+
+  if (!orderRow) {
+    return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
 
   // Check slot exists and is active
@@ -55,13 +62,23 @@ export async function POST(req: Request) {
       slot_id: slotId,
       order_id: orderId,
       delivery_date: deliveryDate,
-      user_id: user.id,
+      user_id: user?.id ?? orderRow.user_id ?? null,
     })
     .select()
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    // Still save delivery_time_window directly on order even if bookings table omits null user_id
+    await supabaseAdmin
+      .from("orders")
+      .update({ delivery_time_window: `${slot.slot_name} (${deliveryDate})` })
+      .eq("id", orderId);
+
+    return NextResponse.json({
+      booking: null,
+      slotName: slot.slot_name,
+      warning: error.message,
+    });
   }
 
   // Update the order with the delivery time window

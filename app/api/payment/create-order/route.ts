@@ -5,9 +5,6 @@ import { supabaseAdmin } from "@/lib/supabase";
 /**
  * Stores the payment tracking/reference id against the order it pays for.
  * Recorded here rather than only in the webhook, which can be delayed.
- *
- * `multi-` references cover several orders against one payment, so the id is
- * written to all of them.
  */
 async function rememberTrackingId(merchantReference: string, trackingId: string) {
   try {
@@ -24,16 +21,91 @@ async function rememberTrackingId(merchantReference: string, trackingId: string)
       .update({ pesapal_tracking_id: trackingId })
       .in("id", ids);
   } catch (e) {
-    // Never fail the checkout over bookkeeping — the payment itself is fine.
     console.error("Failed to store payment tracking id:", e);
   }
 }
 
+/**
+ * Verifies authoritative floor total from database records for order checkouts
+ * so a tampered client payload cannot initialize an underpriced Paystack session.
+ */
+async function resolveAuthoritativeAmount(
+  merchantReference: string,
+  clientAmount: number,
+  walletPhone?: string,
+  walletDiscountRequested?: number
+): Promise<number> {
+  const isSpecialRef =
+    merchantReference.startsWith("giftcard-") ||
+    merchantReference.startsWith("pool-") ||
+    merchantReference.startsWith("corp-");
+
+  if (isSpecialRef) {
+    return Number(clientAmount);
+  }
+
+  const orderIds = merchantReference.startsWith("multi-")
+    ? merchantReference
+        .replace("multi-", "")
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean)
+    : [merchantReference];
+
+  const { data: rows } = await supabaseAdmin
+    .from("orders")
+    .select("id, total_amount, shipping_fee, points_discount, gift_card_discount, tier_discount")
+    .in("id", orderIds);
+
+  if (!rows || rows.length === 0) {
+    throw new Error("Order record not found for payment initialization.");
+  }
+
+  const itemsSum = rows.reduce((sum, r) => sum + Number(r.total_amount || 0), 0);
+  const discountsSum = rows.reduce(
+    (sum, r) =>
+      sum +
+      Number(r.points_discount || 0) +
+      Number(r.gift_card_discount || 0) +
+      Number(r.tier_discount || 0),
+    0
+  );
+  const shippingFee = rows.reduce(
+    (max, r) => Math.max(max, Number(r.shipping_fee || 0)),
+    0
+  );
+
+  let verifiedWallet = 0;
+  if (walletPhone && walletDiscountRequested && walletDiscountRequested > 0) {
+    const { data: w } = await supabaseAdmin
+      .from("user_wallets")
+      .select("balance")
+      .eq("phone", walletPhone)
+      .maybeSingle();
+    if (w) {
+      verifiedWallet = Math.min(Number(w.balance || 0), Number(walletDiscountRequested));
+    }
+  }
+
+  const dbFloorTotal = Math.max(1, itemsSum + shippingFee - discountsSum - verifiedWallet);
+  // Client total can legitimately include extras (gift wrap / timed slot surcharge), never undercut DB floor
+  return Math.max(Number(clientAmount), dbFloorTotal);
+}
+
 // POST /api/payment/create-order — creates a Paystack checkout session.
-// Called by the client after the order/contribution is saved to our DB.
 export async function POST(req: Request) {
-  const { amount, merchantReference, description, phoneNumber, email, callbackUrl, name, preferredChannel } =
-    await req.json();
+  const {
+    amount,
+    merchantReference,
+    description,
+    phoneNumber,
+    email,
+    callbackUrl,
+    name,
+    preferredChannel,
+    walletPhone,
+    walletDiscount,
+  } = await req.json();
 
   if (!amount || !merchantReference) {
     return NextResponse.json(
@@ -43,13 +115,18 @@ export async function POST(req: Request) {
   }
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://touchgiftshop.co.ke";
-
-  // Use custom callback URL if provided, otherwise default to /payment-success
   const finalCallbackUrl = callbackUrl || `${siteUrl}/payment-success?ref=${merchantReference}`;
 
   try {
+    const authoritativeAmount = await resolveAuthoritativeAmount(
+      merchantReference,
+      Number(amount),
+      typeof walletPhone === "string" ? walletPhone : undefined,
+      typeof walletDiscount === "number" ? walletDiscount : undefined
+    );
+
     const result = await createPaymentOrder({
-      amount,
+      amount: authoritativeAmount,
       merchantReference,
       description: description || "TouchGift payment",
       callbackUrl: finalCallbackUrl,
@@ -61,7 +138,10 @@ export async function POST(req: Request) {
 
     await rememberTrackingId(merchantReference, result.orderTrackingId);
 
-    return NextResponse.json(result);
+    return NextResponse.json({
+      ...result,
+      authoritativeAmount,
+    });
   } catch (err) {
     console.error("Paystack create-order error:", err);
     return NextResponse.json(

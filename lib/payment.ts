@@ -158,13 +158,22 @@ export async function createPaymentOrder(params: {
   };
 }
 
-export async function getTransactionStatus(
-  reference: string
-): Promise<{
+export interface PaystackTransactionDetails {
   status: "pending" | "completed" | "failed";
   receiptNumber?: string;
   amount?: number;
-}> {
+  fees?: number;
+  channel?: string;
+  paidAt?: string;
+  currency?: string;
+  gatewayResponse?: string;
+  customerEmail?: string;
+  reference?: string;
+}
+
+export async function getTransactionStatus(
+  reference: string
+): Promise<PaystackTransactionDetails> {
   const secretKey = getPaystackSecretKey();
   if (!secretKey) {
     throw new Error("Payment gateway configuration error: PAYSTACK_SECRET_KEY is not set.");
@@ -182,9 +191,8 @@ export async function getTransactionStatus(
   const data = await res.json();
 
   if (!res.ok || !data.status) {
-    // If not found or pending
     if (res.status === 404 || data.message?.toLowerCase().includes("not found")) {
-      return { status: "pending" };
+      return { status: "pending", reference };
     }
     throw new Error(`Paystack verification failed: ${data.message || res.status}`);
   }
@@ -200,8 +208,8 @@ export async function getTransactionStatus(
     status = "pending";
   }
 
-  // Paystack amount is in subunit minor units (cents / KES * 100)
   const amount = typeof txData.amount === "number" ? txData.amount / 100 : undefined;
+  const fees = typeof txData.fees === "number" ? txData.fees / 100 : undefined;
   const receiptNumber =
     txData.receipt_number ||
     txData.reference ||
@@ -211,7 +219,97 @@ export async function getTransactionStatus(
     status,
     receiptNumber,
     amount,
+    fees,
+    channel: typeof txData.channel === "string" ? txData.channel : undefined,
+    paidAt: typeof txData.paid_at === "string" ? txData.paid_at : undefined,
+    currency: typeof txData.currency === "string" ? txData.currency : "KES",
+    gatewayResponse:
+      typeof txData.gateway_response === "string" ? txData.gateway_response : undefined,
+    customerEmail:
+      typeof txData.customer?.email === "string" ? txData.customer.email : undefined,
+    reference: typeof txData.reference === "string" ? txData.reference : reference,
   };
+}
+
+export interface PaystackSettlementBatch {
+  id: number;
+  status: string;
+  currency: string;
+  totalAmount: number;
+  effectiveAmount: number;
+  totalFees: number;
+  settlementDate: string;
+  settledBy: string | null;
+}
+
+/**
+ * Queries live Paystack Merchant Balance & recent Bank Payout Settlements
+ * so TouchGift Desk shows both collected funds and bank-settled batches.
+ */
+export async function getPaystackBalanceAndSettlements(): Promise<{
+  configured: boolean;
+  isLiveKey: boolean;
+  balances: Array<{ currency: string; balance: number }>;
+  settlements: PaystackSettlementBatch[];
+  error?: string;
+}> {
+  const secretKey = getPaystackSecretKey();
+  if (!secretKey) {
+    return {
+      configured: false,
+      isLiveKey: false,
+      balances: [],
+      settlements: [],
+      error: "PAYSTACK_SECRET_KEY is not configured.",
+    };
+  }
+
+  const isLiveKey = secretKey.startsWith("sk_live");
+  const headers = {
+    Authorization: `Bearer ${secretKey}`,
+    Accept: "application/json",
+  };
+
+  try {
+    const [balRes, setRes] = await Promise.all([
+      fetch(`${PAYSTACK_BASE}/balance`, { headers, cache: "no-store" }),
+      fetch(`${PAYSTACK_BASE}/settlement?perPage=20`, { headers, cache: "no-store" }),
+    ]);
+
+    const balJson = await balRes.json().catch(() => ({}));
+    const setJson = await setRes.json().catch(() => ({}));
+
+    const balances: Array<{ currency: string; balance: number }> = Array.isArray(balJson?.data)
+      ? balJson.data.map((b: { currency?: string; balance?: number }) => ({
+          currency: b.currency || "KES",
+          balance: typeof b.balance === "number" ? b.balance / 100 : 0,
+        }))
+      : [];
+
+    const settlements: PaystackSettlementBatch[] = Array.isArray(setJson?.data)
+      ? setJson.data.map((s: Record<string, unknown>) => ({
+          id: Number(s.id) || 0,
+          status: String(s.status || "pending"),
+          currency: String(s.currency || "KES"),
+          totalAmount: typeof s.total_amount === "number" ? s.total_amount / 100 : 0,
+          effectiveAmount:
+            typeof s.effective_amount === "number" ? s.effective_amount / 100 : 0,
+          totalFees: typeof s.total_fees === "number" ? s.total_fees / 100 : 0,
+          settlementDate: String(s.settlement_date || s.createdAt || ""),
+          settledBy: typeof s.settled_by === "string" ? s.settled_by : null,
+        }))
+      : [];
+
+    return { configured: true, isLiveKey, balances, settlements };
+  } catch (err: unknown) {
+    return {
+      configured: true,
+      isLiveKey,
+      balances: [],
+      settlements: [],
+      error: err instanceof Error ? err.message : "Failed to query Paystack settlements",
+    };
+  }
 }
 
 /**

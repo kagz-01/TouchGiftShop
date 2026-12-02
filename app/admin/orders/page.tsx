@@ -5,24 +5,39 @@ import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
 import { formatKsh } from "@/lib/utils";
 import {
-  Search, Truck, CheckCircle2,
-  Package, MapPin, ExternalLink, Loader2,
+  Search,
+  Truck,
+  CheckCircle2,
+  Package,
+  MapPin,
+  ExternalLink,
+  Loader2,
+  Landmark,
+  ShieldCheck,
+  ShieldAlert,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+  EyeOff,
+  PhoneOff,
+  Sparkles,
 } from "lucide-react";
 
 const NEXT_STAGE: Record<string, { status: string; label: string }> = {
-  pending_payment: { status: "processing", label: "Approve → Processing" },
   processing: { status: "wrapped", label: "Mark Wrapped" },
   wrapped: { status: "dispatched", label: "Dispatch" },
   dispatched: { status: "delivered", label: "Mark Delivered" },
 };
 
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-  pending_payment: { label: "Pending", color: "bg-yellow-100 text-yellow-700" },
-  processing: { label: "Processing", color: "bg-blue-100 text-blue-700" },
+  pending_payment: { label: "Unpaid Lock", color: "bg-amber-100 text-amber-800" },
+  processing: { label: "Paid · Processing", color: "bg-blue-100 text-blue-700" },
   wrapped: { label: "Ready", color: "bg-rose-100 text-rose-700" },
   dispatched: { label: "Dispatched", color: "bg-orange-100 text-orange-700" },
   delivered: { label: "Delivered", color: "bg-green-100 text-green-700" },
   failed: { label: "Failed", color: "bg-red-100 text-red-700" },
+  cancelled: { label: "Cancelled", color: "bg-stone-200 text-gray-700" },
+  refunded: { label: "Refunded", color: "bg-amber-50 text-amber-800" },
 };
 
 const STATUS_FILTERS = [
@@ -42,13 +57,48 @@ interface Order {
   status: string;
   recipient_name: string;
   recipient_phone: string;
+  sender_name?: string;
   total_amount: number;
   shipping_fee: number;
+  quantity?: number;
+  is_anonymous?: boolean;
+  dont_call_recipient?: boolean;
+  mpesa_receipt_number?: string | null;
+  pesapal_tracking_id?: string | null;
+  engraving?: string | null;
+  customization_image_url?: string | null;
+  pre_dispatch_photo_url?: string | null;
   created_at: string;
   recipient_pin_requested: boolean;
   delivery_lat: number | null;
   rider_token: string | null;
   products: { name: string; image_url: string | null } | null;
+}
+
+interface SettlementsPayload {
+  paystack: {
+    configured: boolean;
+    isLiveKey: boolean;
+    balances: Array<{ currency: string; balance: number }>;
+    settlements: Array<{
+      id: number;
+      status: string;
+      currency: string;
+      totalAmount: number;
+      effectiveAmount: number;
+      totalFees: number;
+      settlementDate: string;
+      settledBy: string | null;
+    }>;
+    error?: string;
+  };
+  ordersSummary: {
+    pendingPaymentCount: number;
+    pendingPaymentAmount: number;
+    confirmedOrdersCount: number;
+    confirmedOrdersAmount: number;
+    missingReceiptCount: number;
+  };
 }
 
 export default function AdminOrdersPage() {
@@ -58,6 +108,75 @@ export default function AdminOrdersPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [advancingId, setAdvancingId] = useState<string | null>(null);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
+
+  const [showBankPanel, setShowBankPanel] = useState(false);
+  const [settlementsData, setSettlementsData] = useState<SettlementsPayload | null>(null);
+  const [loadingSettlements, setLoadingSettlements] = useState(false);
+
+  const showToast = (type: "ok" | "err", msg: string) => {
+    setNotice({ type, msg });
+    setTimeout(() => setNotice(null), 5000);
+  };
+
+  const fetchSettlements = useCallback(async () => {
+    setLoadingSettlements(true);
+    try {
+      const res = await fetch("/api/admin/settlements", { cache: "no-store" });
+      if (res.ok) {
+        setSettlementsData(await res.json());
+      }
+    } finally {
+      setLoadingSettlements(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (showBankPanel && !settlementsData) {
+      void fetchSettlements();
+    }
+  }, [showBankPanel, settlementsData, fetchSettlements]);
+
+  const handleVerifyPaystack = async (orderId: string) => {
+    setVerifyingId(orderId);
+    try {
+      const res = await fetch("/api/admin/settlements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("err", data.error || "Could not query Paystack");
+        return;
+      }
+      if (data.transaction?.status === "completed") {
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.id === orderId
+              ? {
+                  ...o,
+                  status: data.orderStatus || "processing",
+                  mpesa_receipt_number: data.receiptNumber ?? o.mpesa_receipt_number,
+                }
+              : o
+          )
+        );
+        showToast(
+          "ok",
+          `Paystack confirmed! Receipt ${data.receiptNumber || data.trackingReference} · Order unlocked for fulfillment.`
+        );
+      } else {
+        showToast(
+          "err",
+          `Paystack status is "${data.transaction?.status || "pending"}". Order stays locked.`
+        );
+      }
+    } finally {
+      setVerifyingId(null);
+    }
+  };
 
   const handleAdvanceStatus = async (orderId: string, nextStatus: string) => {
     setAdvancingId(orderId);
@@ -73,7 +192,7 @@ export default function AdminOrdersPage() {
         );
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || "Could not update order status");
+        showToast("err", data.error || "Could not update order status");
       }
     } finally {
       setAdvancingId(null);
@@ -105,10 +224,143 @@ export default function AdminOrdersPage() {
 
   return (
     <AdminShell
-      title="Orders & Fulfillment"
-      subtitle={`${total} total orders — approve pending payments, advance gift prep, or inspect rider tracking`}
+      title="Orders & Bank Reconciliation"
+      subtitle={`${total} orders — Paystack-locked fulfillment, live bank payouts & rider tracking`}
+      actions={
+        <button
+          type="button"
+          onClick={() => setShowBankPanel((v) => !v)}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#D4A853]/60 bg-[#D4A853]/15 text-xs font-bold text-[#1A000A] hover:bg-[#D4A853]/25 min-h-[40px]"
+        >
+          <Landmark className="w-4 h-4 text-[#9B1B5A]" />
+          Paystack & Bank Payouts
+          {showBankPanel ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+      }
     >
       <div>
+        {notice && (
+          <div
+            className={`mb-4 px-4 py-3 rounded-xl text-xs sm:text-sm font-medium border ${
+              notice.type === "ok"
+                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                : "bg-red-50 text-red-700 border-red-200"
+            }`}
+          >
+            {notice.msg}
+          </div>
+        )}
+
+        {/* Collapsible Live Paystack Balance & Bank Settlement Batches Panel */}
+        {showBankPanel && (
+          <div className="mb-6 bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Landmark className="w-5 h-5 text-[#9B1B5A]" />
+                <div>
+                  <h2 className="font-display font-bold text-base text-[#1A000A]">
+                    Paystack Merchant Balance & Bank Settlement Batches
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    Paystack collects M-Pesa/Card instantly and settles into Touch Line Ltd&apos;s bank account per payout batch.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={loadingSettlements}
+                onClick={fetchSettlements}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 text-xs font-bold min-h-[38px]"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingSettlements ? "animate-spin" : ""}`} />
+                Refresh Paystack
+              </button>
+            </div>
+
+            {loadingSettlements && !settlementsData ? (
+              <p className="text-xs text-gray-400 py-4">Querying Paystack API…</p>
+            ) : settlementsData ? (
+              <>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3">
+                    <p className="text-gray-500">Paystack Key Mode</p>
+                    <p className="font-bold text-sm mt-0.5 text-[#1A000A]">
+                      {settlementsData.paystack.isLiveKey ? (
+                        <span className="text-emerald-700">LIVE MODE</span>
+                      ) : (
+                        <span className="text-amber-700">TEST / SANDBOX</span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3">
+                    <p className="text-gray-500">Paystack Balance</p>
+                    <p className="font-bold text-sm mt-0.5 text-[#1A000A]">
+                      {settlementsData.paystack.balances.length
+                        ? settlementsData.paystack.balances
+                            .map((b) => `${b.currency} ${b.balance.toLocaleString()}`)
+                            .join(" · ")
+                        : "KES 0"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3">
+                    <p className="text-gray-500">Paid Orders (Recent 200)</p>
+                    <p className="font-bold text-sm mt-0.5 text-emerald-700">
+                      {settlementsData.ordersSummary.confirmedOrdersCount} ·{" "}
+                      {formatKsh(settlementsData.ordersSummary.confirmedOrdersAmount)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3">
+                    <p className="text-gray-500">Locked Unpaid Orders</p>
+                    <p className="font-bold text-sm mt-0.5 text-amber-700">
+                      {settlementsData.ordersSummary.pendingPaymentCount} ·{" "}
+                      {formatKsh(settlementsData.ordersSummary.pendingPaymentAmount)}
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">
+                    Recent Paystack → Bank Payout Batches
+                  </p>
+                  {settlementsData.paystack.settlements.length === 0 ? (
+                    <p className="text-xs text-gray-500 bg-stone-50 rounded-xl p-3">
+                      {settlementsData.paystack.error ||
+                        "No settled payout batches returned yet from Paystack."}
+                    </p>
+                  ) : (
+                    <div className="space-y-2 max-h-56 overflow-y-auto">
+                      {settlementsData.paystack.settlements.slice(0, 8).map((s) => (
+                        <div
+                          key={s.id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#FAF7F5] border border-stone-200/80 text-xs"
+                        >
+                          <div>
+                            <p className="font-bold text-[#1A000A]">
+                              Batch #{s.id} · {s.currency} {s.effectiveAmount.toLocaleString()} settled to bank
+                            </p>
+                            <p className="text-[11px] text-gray-500">
+                              Gross {s.currency} {s.totalAmount.toLocaleString()} (Fees {s.totalFees.toLocaleString()}) ·{" "}
+                              {s.settlementDate ? new Date(s.settlementDate).toLocaleDateString("en-KE") : "—"}
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                              s.status === "success" || s.status === "processed"
+                                ? "bg-emerald-100 text-emerald-700"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {s.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : null}
+          </div>
+        )}
 
         {/* Search */}
         <div className="mb-4">
@@ -118,8 +370,8 @@ export default function AdminOrdersPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, phone, or order ID..."
-              className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand"
+              placeholder="Search by recipient name, phone, or order ID..."
+              className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-brand min-h-[42px]"
             />
           </div>
         </div>
@@ -159,18 +411,21 @@ export default function AdminOrdersPage() {
             <div className="md:hidden space-y-3">
               {orders.map((order) => {
                 const config = STATUS_CONFIG[order.status];
+                const isLocked = order.status === "pending_payment";
                 return (
                   <div
                     key={order.id}
-                    className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm space-y-3"
+                    className={`bg-white rounded-2xl border p-4 shadow-sm space-y-3 ${
+                      isLocked ? "border-amber-300 bg-amber-50/20" : "border-stone-200"
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-bold text-sm text-[#1A000A] truncate">
-                          {order.recipient_name}
+                          To: {order.recipient_name}
                         </p>
-                        <p className="text-xs text-gray-500 font-mono">
-                          {order.recipient_phone} · #{order.id.slice(0, 8)}
+                        <p className="text-xs text-gray-500 truncate">
+                          From: {order.sender_name || "Guest"} · #{order.id.slice(0, 8)}
                         </p>
                       </div>
                       <span
@@ -184,6 +439,7 @@ export default function AdminOrdersPage() {
 
                     <div className="flex items-center justify-between gap-2 text-xs bg-[#FAF7F5] rounded-xl px-3 py-2 border border-stone-200/70">
                       <span className="text-gray-700 truncate font-medium">
+                        {order.quantity && order.quantity > 1 ? `${order.quantity}× ` : ""}
                         {order.products?.name || "Custom Gift Order"}
                       </span>
                       <span className="font-bold text-[#1A000A] shrink-0">
@@ -191,24 +447,49 @@ export default function AdminOrdersPage() {
                       </span>
                     </div>
 
-                    {(order.recipient_pin_requested && !order.delivery_lat) ||
-                    (order.rider_token && order.status === "dispatched") ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {order.recipient_pin_requested && !order.delivery_lat && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">
-                            <MapPin className="w-3 h-3" /> Pin pending
-                          </span>
-                        )}
-                        {order.rider_token && order.status === "dispatched" && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-100 text-orange-700">
-                            <Truck className="w-3 h-3" /> Rider active
-                          </span>
-                        )}
-                      </div>
-                    ) : null}
+                    <div className="flex flex-wrap gap-1.5">
+                      {order.mpesa_receipt_number ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
+                          <ShieldCheck className="w-3 h-3" /> Receipt: {order.mpesa_receipt_number}
+                        </span>
+                      ) : isLocked ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                          <ShieldAlert className="w-3 h-3" /> Paystack verification needed
+                        </span>
+                      ) : null}
+                      {order.is_anonymous && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-gray-800">
+                          <EyeOff className="w-3 h-3" /> Anonymous
+                        </span>
+                      )}
+                      {order.dont_call_recipient && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
+                          <PhoneOff className="w-3 h-3" /> Do Not Call
+                        </span>
+                      )}
+                      {(order.engraving || order.customization_image_url) && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#D4A853]/20 text-[#1A000A]">
+                          <Sparkles className="w-3 h-3" /> Custom
+                        </span>
+                      )}
+                    </div>
 
                     <div className="flex items-center gap-2 pt-1">
-                      {NEXT_STAGE[order.status] && (
+                      {isLocked ? (
+                        <button
+                          type="button"
+                          disabled={verifyingId === order.id}
+                          onClick={() => handleVerifyPaystack(order.id)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 transition-colors disabled:opacity-50 min-h-[44px]"
+                        >
+                          {verifyingId === order.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                          )}
+                          Verify on Paystack
+                        </button>
+                      ) : NEXT_STAGE[order.status] ? (
                         <button
                           type="button"
                           disabled={advancingId === order.id}
@@ -224,7 +505,7 @@ export default function AdminOrdersPage() {
                           )}
                           {NEXT_STAGE[order.status].label}
                         </button>
-                      )}
+                      ) : null}
                       <Link
                         href={`/admin/orders/${order.id}`}
                         className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-stone-100 text-[#1A000A] hover:bg-stone-200 transition-colors min-h-[44px]"
@@ -241,97 +522,135 @@ export default function AdminOrdersPage() {
             <div className="hidden md:block bg-white rounded-2xl border border-gray-200 overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                <thead className="bg-gray-50 border-b border-gray-200">
-                  <tr>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600">Order</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600">Recipient</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600">Product</th>
-                    <th className="text-right px-4 py-3 font-semibold text-gray-600">Amount</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600">Status</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600">Flags</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600">Date</th>
-                    <th className="text-right px-4 py-3 font-semibold text-gray-600"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {orders.map((order) => {
-                    const config = STATUS_CONFIG[order.status];
-                    return (
-                      <tr key={order.id} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-4 py-3">
-                          <span className="font-mono text-xs text-gray-500">
-                            {order.id.slice(0, 8)}...
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-gray-900">{order.recipient_name}</p>
-                          <p className="text-xs text-gray-500">{order.recipient_phone}</p>
-                        </td>
-                        <td className="px-4 py-3 text-gray-600">
-                          {order.products?.name || "—"}
-                        </td>
-                        <td className="px-4 py-3 text-right font-medium text-gray-900">
-                          {formatKsh(order.total_amount)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${config?.color || "bg-gray-100 text-gray-600"}`}>
-                            {config?.label || order.status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1">
-                            {order.recipient_pin_requested && !order.delivery_lat && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-rose-100 text-rose-600">
-                                <MapPin className="w-2.5 h-2.5" /> Pin pending
+                  <thead className="bg-gray-50 border-b border-gray-200">
+                    <tr>
+                      <th className="text-left px-4 py-3 font-semibold text-gray-600">Order / Sender</th>
+                      <th className="text-left px-4 py-3 font-semibold text-gray-600">Recipient</th>
+                      <th className="text-left px-4 py-3 font-semibold text-gray-600">Gift & Custom</th>
+                      <th className="text-right px-4 py-3 font-semibold text-gray-600">Amount</th>
+                      <th className="text-left px-4 py-3 font-semibold text-gray-600">Payment / Status</th>
+                      <th className="text-left px-4 py-3 font-semibold text-gray-600">Alerts</th>
+                      <th className="text-right px-4 py-3 font-semibold text-gray-600">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {orders.map((order) => {
+                      const config = STATUS_CONFIG[order.status];
+                      const isLocked = order.status === "pending_payment";
+                      return (
+                        <tr key={order.id} className="hover:bg-gray-50 transition-colors">
+                          <td className="px-4 py-3">
+                            <span className="font-mono text-xs text-gray-500 block">
+                              #{order.id.slice(0, 8)}
+                            </span>
+                            <span className="text-xs text-gray-700 font-medium">
+                              From: {order.sender_name || "Guest"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <p className="font-medium text-gray-900">{order.recipient_name}</p>
+                            <p className="text-xs text-gray-500">{order.recipient_phone}</p>
+                          </td>
+                          <td className="px-4 py-3 text-gray-600">
+                            <p className="font-medium text-gray-800">
+                              {order.quantity && order.quantity > 1 ? `${order.quantity}× ` : ""}
+                              {order.products?.name || "—"}
+                            </p>
+                            {(order.engraving || order.customization_image_url) && (
+                              <span className="text-[11px] text-[#9B1B5A] font-semibold">
+                                Custom art/text attached
                               </span>
                             )}
-                            {order.rider_token && order.status === "dispatched" && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-orange-100 text-orange-600">
-                                <Truck className="w-2.5 h-2.5" /> Rider active
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-xs text-gray-500">
-                          {new Date(order.created_at).toLocaleDateString("en-KE", {
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            {NEXT_STAGE[order.status] && (
-                              <button
-                                type="button"
-                                disabled={advancingId === order.id}
-                                onClick={() =>
-                                  handleAdvanceStatus(order.id, NEXT_STAGE[order.status].status)
-                                }
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#9B1B5A] text-white hover:bg-[#7A1345] transition-colors disabled:opacity-50"
-                              >
-                                {advancingId === order.id ? (
-                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                ) : (
-                                  <CheckCircle2 className="w-3 h-3" />
-                                )}
-                                {NEXT_STAGE[order.status].label}
-                              </button>
-                            )}
-                            <Link
-                              href={`/admin/orders/${order.id}`}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+                          </td>
+                          <td className="px-4 py-3 text-right font-medium text-gray-900">
+                            {formatKsh(order.total_amount)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                                config?.color || "bg-gray-100 text-gray-600"
+                              }`}
                             >
-                              View <ExternalLink className="w-3 h-3" />
-                            </Link>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                              {config?.label || order.status}
+                            </span>
+                            {order.mpesa_receipt_number && (
+                              <p className="text-[10px] font-mono text-emerald-700 mt-1">
+                                Rec: {order.mpesa_receipt_number}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap items-center gap-1">
+                              {order.is_anonymous && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-gray-700">
+                                  Anon
+                                </span>
+                              )}
+                              {order.dont_call_recipient && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
+                                  No-Call
+                                </span>
+                              )}
+                              {order.recipient_pin_requested && !order.delivery_lat && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-rose-100 text-rose-600">
+                                  <MapPin className="w-2.5 h-2.5" /> Pin pending
+                                </span>
+                              )}
+                              {order.rider_token && order.status === "dispatched" && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-orange-100 text-orange-600">
+                                  <Truck className="w-2.5 h-2.5" /> Rider active
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              {isLocked ? (
+                                <button
+                                  type="button"
+                                  disabled={verifyingId === order.id}
+                                  onClick={() => handleVerifyPaystack(order.id)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 transition-colors disabled:opacity-50"
+                                >
+                                  {verifyingId === order.id ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <ShieldCheck className="w-3 h-3" />
+                                  )}
+                                  Verify Paystack
+                                </button>
+                              ) : NEXT_STAGE[order.status] ? (
+                                <button
+                                  type="button"
+                                  disabled={advancingId === order.id}
+                                  onClick={() =>
+                                    handleAdvanceStatus(order.id, NEXT_STAGE[order.status].status)
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#9B1B5A] text-white hover:bg-[#7A1345] transition-colors disabled:opacity-50"
+                                >
+                                  {advancingId === order.id ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <CheckCircle2 className="w-3 h-3" />
+                                  )}
+                                  {NEXT_STAGE[order.status].label}
+                                </button>
+                              ) : null}
+                              <Link
+                                href={`/admin/orders/${order.id}`}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+                              >
+                                View <ExternalLink className="w-3 h-3" />
+                              </Link>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
           </>
         )}
       </div>

@@ -23,9 +23,11 @@ import {
 import { getWhatsAppPhone } from "@/lib/phone";
 
 interface RiderDeliveryDetails {
+  status?: string;
   recipientName: string;
   recipientPhone?: string | null;
   landmark?: string | null;
+  deliveryPin?: { lat: number; lng: number } | null;
   timeWindow?: string | null;
   isAnonymous?: boolean;
   dontCallRecipient?: boolean;
@@ -50,6 +52,7 @@ export default function RiderLocationClient() {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [orderDetails, setOrderDetails] = useState<RiderDeliveryDetails | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [markingDelivered, setMarkingDelivered] = useState(false);
   const [showCredentials, setShowCredentials] = useState(!urlOrderId || !urlToken);
 
   const watchIdRef = useRef<number | null>(null);
@@ -94,9 +97,14 @@ export default function RiderLocationClient() {
         .then((data) => {
           if (data?.recipientName) {
             setOrderDetails({
+              status: data.status,
               recipientName: data.recipientName,
               recipientPhone: data.recipientPhone,
               landmark: data.deliveryPin?.landmark || data.landmark || data.timeWindow || "Nairobi",
+              deliveryPin:
+                data.deliveryPin?.lat != null && data.deliveryPin?.lng != null
+                  ? { lat: Number(data.deliveryPin.lat), lng: Number(data.deliveryPin.lng) }
+                  : null,
               timeWindow: data.timeWindow,
               isAnonymous: data.isAnonymous,
               dontCallRecipient: data.dontCallRecipient,
@@ -262,14 +270,26 @@ export default function RiderLocationClient() {
               </h2>
             </div>
 
-            {/* Recipient Contact Buttons */}
-            {cleanPhone && (
+            {/* Recipient Contact / Surprise Guard */}
+            {orderDetails.dontCallRecipient ? (
+              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 flex items-start gap-2.5">
+                <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                <div className="text-xs text-rose-900 leading-relaxed">
+                  <p className="font-bold uppercase tracking-wide text-[11px]">
+                    Surprise Delivery — Do NOT Call Recipient
+                  </p>
+                  <p className="text-[11px] opacity-90 mt-0.5">
+                    Buyer requested not to spoil the surprise by calling ahead. Navigate directly to the drop-off pin or contact dispatch desk if stuck.
+                  </p>
+                </div>
+              </div>
+            ) : cleanPhone ? (
               <div className="space-y-1.5">
                 <p className="text-[11px] font-semibold text-brand-muted">Recipient Contact:</p>
                 <div className="grid grid-cols-2 gap-2">
                   <a
                     href={`tel:${cleanPhone}`}
-                    className="py-2.5 px-3 bg-brand text-white hover:bg-brand-dark rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                    className="py-2.5 px-3 bg-brand text-white hover:bg-brand-dark rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm min-h-[42px]"
                   >
                     <Phone className="w-3.5 h-3.5" /> Call ({cleanPhone})
                   </a>
@@ -280,34 +300,46 @@ export default function RiderLocationClient() {
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="py-2.5 px-3 bg-[#25D366] text-white hover:bg-[#1fb855] rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                      className="py-2.5 px-3 bg-[#25D366] text-white hover:bg-[#1fb855] rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm min-h-[42px]"
                     >
                       <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
                     </a>
                   )}
                 </div>
               </div>
-            )}
+            ) : null}
 
-            {/* Drop-off Landmark / Address */}
-            {orderDetails.landmark && (
+            {/* Drop-off Pin / Landmark */}
+            {(orderDetails.landmark || orderDetails.deliveryPin) && (
               <div className="bg-gray-50 border border-gray-100 rounded-2xl p-3.5 space-y-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-brand-deep">
                   <MapPin className="w-4 h-4 text-brand shrink-0" />
-                  <span>Drop-Off Landmark / Area:</span>
+                  <span>
+                    {orderDetails.deliveryPin ? "Exact Drop-Off GPS Pin:" : "Drop-Off Landmark / Area:"}
+                  </span>
                 </div>
-                <p className="text-xs text-gray-700 pl-5.5 font-medium leading-relaxed">
-                  {orderDetails.landmark}
-                </p>
+                {orderDetails.landmark && (
+                  <p className="text-xs text-gray-700 pl-5.5 font-medium leading-relaxed">
+                    {orderDetails.landmark}
+                  </p>
+                )}
                 <div className="pt-1 pl-5.5">
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(orderDetails.landmark)}`}
+                    href={
+                      orderDetails.deliveryPin
+                        ? `https://www.google.com/maps/search/?api=1&query=${orderDetails.deliveryPin.lat},${orderDetails.deliveryPin.lng}`
+                        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(orderDetails.landmark || "")}`
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-[11px] text-brand hover:underline font-bold"
                   >
                     <Navigation className="w-3 h-3" />
-                    <span>Open in Google Maps Navigation</span>
+                    <span>
+                      {orderDetails.deliveryPin
+                        ? "Navigate to Exact GPS Pin in Google Maps"
+                        : "Open in Google Maps Navigation"}
+                    </span>
                     <ExternalLink className="w-3 h-3 opacity-60" />
                   </a>
                 </div>
@@ -429,8 +461,49 @@ export default function RiderLocationClient() {
               </button>
             )}
 
+            {/* Confirm Gift Delivered */}
+            {orderDetails?.status === "delivered" ? (
+              <div className="w-full flex items-center justify-center gap-2 py-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl font-bold text-sm">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                Gift Handover Confirmed Delivered
+              </div>
+            ) : (orderId && token) ? (
+              <button
+                type="button"
+                disabled={markingDelivered}
+                onClick={async () => {
+                  if (!window.confirm("Confirm the gift parcel has been handed over to the recipient?")) return;
+                  setMarkingDelivered(true);
+                  setError("");
+                  try {
+                    const res = await fetch(`/api/tracking/${encodeURIComponent(orderId.trim())}/deliver`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ token: token.trim() }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                      setError(data.error || "Could not mark delivered");
+                    } else {
+                      stopSharing();
+                      setSuccess("Delivery confirmed! Thank you.");
+                      setOrderDetails((prev) => (prev ? { ...prev, status: "delivered" } : prev));
+                    }
+                  } catch {
+                    setError("Network error confirming delivery");
+                  } finally {
+                    setMarkingDelivered(false);
+                  }
+                }}
+                className="w-full flex items-center justify-center gap-2 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-sm shadow-sm transition-all disabled:opacity-50 min-h-[48px]"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                {markingDelivered ? "Confirming Delivery…" : "Confirm Gift Delivered"}
+              </button>
+            ) : null}
+
             {/* Test Simulation Button */}
-            {!sharing && (
+            {!sharing && orderDetails?.status !== "delivered" && (
               <button
                 type="button"
                 onClick={startSimulation}

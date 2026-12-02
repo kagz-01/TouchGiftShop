@@ -6,18 +6,41 @@ import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
 import { formatKsh } from "@/lib/utils";
 import {
-  ArrowLeft, Package, Truck, CheckCircle, Clock,
-  MapPin, Phone, User, Gift, Copy, CheckCircle2,
-  Share2, AlertCircle, Send, RotateCcw, XCircle, Undo2,
-  Navigation, ExternalLink
+  ArrowLeft,
+  Package,
+  Truck,
+  CheckCircle,
+  Clock,
+  MapPin,
+  Phone,
+  User,
+  Gift,
+  Copy,
+  CheckCircle2,
+  Share2,
+  AlertCircle,
+  RotateCcw,
+  XCircle,
+  Undo2,
+  Navigation,
+  ExternalLink,
+  ShieldCheck,
+  ShieldAlert,
+  EyeOff,
+  PhoneOff,
+  Sparkles,
+  Camera,
+  Loader2,
+  MessageCircle,
+  Lock,
 } from "lucide-react";
 
 const STATUSES = [
-  { value: "processing", label: "Processing", icon: <Package className="w-4 h-4" />, color: "bg-blue-500" },
-  { value: "wrapped", label: "Wrapped & Ready", icon: <Gift className="w-4 h-4" />, color: "bg-rose-500" },
-  { value: "dispatched", label: "Dispatched", icon: <Truck className="w-4 h-4" />, color: "bg-orange-500" },
-  { value: "delivered", label: "Delivered", icon: <CheckCircle className="w-4 h-4" />, color: "bg-green-500" },
-  { value: "failed", label: "Failed", icon: <AlertCircle className="w-4 h-4" />, color: "bg-red-500" },
+  { value: "processing", label: "Processing (Paid)", icon: <Package className="w-4 h-4" />, color: "bg-blue-600" },
+  { value: "wrapped", label: "Wrapped & Ready", icon: <Gift className="w-4 h-4" />, color: "bg-rose-600" },
+  { value: "dispatched", label: "Dispatched", icon: <Truck className="w-4 h-4" />, color: "bg-orange-600" },
+  { value: "delivered", label: "Delivered", icon: <CheckCircle className="w-4 h-4" />, color: "bg-green-600" },
+  { value: "failed", label: "Failed", icon: <AlertCircle className="w-4 h-4" />, color: "bg-red-600" },
 ];
 
 const STATUS_INDEX: Record<string, number> = {
@@ -29,8 +52,6 @@ const STATUS_INDEX: Record<string, number> = {
   failed: -1,
 };
 
-// Reversals are not a forward step in the timeline, so they live in their own
-// group below it. Each one credits back any gift card balance the order used.
 const REVERSAL_ACTIONS = [
   {
     value: "refunded",
@@ -50,11 +71,6 @@ const REVERSAL_ACTIONS = [
 
 const REVERSIBLE_STATUSES = ["processing", "wrapped", "dispatched", "delivered"];
 
-/**
- * Reversal does two independent things: credits any gift card balance back,
- * and asks Paystack to return the money. They can succeed separately, so spell
- * out both rather than implying the customer has been made whole.
- */
 function describeReversal(data: {
   giftCardRestored?: number;
   payment?: { state: string; message: string };
@@ -79,17 +95,39 @@ function describeReversal(data: {
   return parts.join(". ") || "Order reversed.";
 }
 
+function cleanWaPhone(phone?: string | null): string | null {
+  if (!phone) return null;
+  const d = phone.replace(/\D/g, "");
+  if (!d) return null;
+  if (d.startsWith("0")) return `254${d.slice(1)}`;
+  return d;
+}
+
 interface Order {
   id: string;
   status: string;
+  sender_name: string;
+  sender_phone: string;
   recipient_name: string;
   recipient_phone: string;
   total_amount: number;
   shipping_fee: number;
+  quantity?: number;
+  is_anonymous?: boolean;
+  dont_call_recipient?: boolean;
   created_at: string;
   gift_note: string | null;
+  engraving?: string | null;
+  customization_image_url?: string | null;
   gift_card_code?: string | null;
   gift_card_discount?: number | null;
+  points_redeemed?: number | null;
+  points_discount?: number | null;
+  tier_discount?: number | null;
+  pesapal_tracking_id?: string | null;
+  mpesa_receipt_number?: string | null;
+  refund_status?: string | null;
+  refund_message?: string | null;
   recipient_pin_requested: boolean;
   delivery_lat: number | null;
   delivery_lng: number | null;
@@ -101,6 +139,19 @@ interface Order {
   products: { name: string; image_url: string | null } | null;
 }
 
+interface LiveVerifyInfo {
+  status: string;
+  receiptNumber?: string;
+  amount?: number;
+  fees?: number;
+  channel?: string;
+  paidAt?: string;
+  currency?: string;
+  gatewayResponse?: string;
+  customerEmail?: string;
+  reference?: string;
+}
+
 export default function AdminOrderDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -109,8 +160,12 @@ export default function AdminOrderDetailPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [verifyingPaystack, setVerifyingPaystack] = useState(false);
+  const [liveTx, setLiveTx] = useState<LiveVerifyInfo | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [riderUrl, setRiderUrl] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [pinDropLink, setPinDropLink] = useState<{ url: string; wa: string } | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -130,6 +185,44 @@ export default function AdminOrderDetailPage() {
     fetchOrder();
   }, [fetchOrder]);
 
+  const verifyPaymentLive = async () => {
+    setVerifyingPaystack(true);
+    setError("");
+    try {
+      const res = await fetch("/api/admin/settlements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to query Paystack");
+        return;
+      }
+      if (data.transaction) {
+        setLiveTx(data.transaction);
+      }
+      if (data.transaction?.status === "completed") {
+        setNotice(
+          `Paystack confirmed! Receipt: ${data.receiptNumber || data.trackingReference}${
+            data.transaction.channel ? ` · Channel: ${data.transaction.channel}` : ""
+          }`
+        );
+        await fetchOrder();
+      } else {
+        setError(
+          `Paystack returned "${data.transaction?.status || "pending"}" (${
+            data.transaction?.gatewayResponse || "no confirmed payment yet"
+          }). Do not process or dispatch yet.`
+        );
+      }
+    } catch {
+      setError("Network error checking Paystack");
+    } finally {
+      setVerifyingPaystack(false);
+    }
+  };
+
   const updateStatus = async (newStatus: string) => {
     setUpdating(true);
     setError("");
@@ -139,18 +232,74 @@ export default function AdminOrderDetailPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json();
         setError(data.error || "Failed to update");
         return;
       }
-      const data = await res.json().catch(() => ({}));
       if (REVERSAL_ACTIONS.some((a) => a.value === newStatus)) {
         setNotice(describeReversal(data));
       }
       setOrder((prev) => (prev ? { ...prev, status: newStatus } : null));
     } catch {
       setError("Something went wrong");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const handleUploadPreDispatchPhoto = async (file: File) => {
+    setUploadingPhoto(true);
+    setError("");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("folder", "pre-dispatch");
+
+      const uploadRes = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const uploadJson = await uploadRes.json();
+      if (!uploadRes.ok || !uploadJson.url) {
+        setError(uploadJson.error || "Image upload failed");
+        return;
+      }
+
+      const patchRes = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pre_dispatch_photo_url: uploadJson.url }),
+      });
+      if (!patchRes.ok) {
+        setError("Uploaded photo but failed saving URL to order");
+        return;
+      }
+
+      setOrder((prev) =>
+        prev ? { ...prev, pre_dispatch_photo_url: uploadJson.url } : null
+      );
+      setNotice("Pre-dispatch wrapped gift photo saved — buyer can see it on their order tracker.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleGeneratePinDrop = async () => {
+    setUpdating(true);
+    setError("");
+    try {
+      const res = await fetch("/api/pin-drop/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not generate pin-drop link");
+        return;
+      }
+      setPinDropLink({ url: data.pinDropUrl, wa: data.whatsappUrl });
     } finally {
       setUpdating(false);
     }
@@ -171,7 +320,9 @@ export default function AdminOrderDetailPage() {
         return;
       }
       setRiderUrl(data.riderUrl);
-      setOrder((prev) => prev ? { ...prev, status: "dispatched", rider_token: data.riderToken } : null);
+      setOrder((prev) =>
+        prev ? { ...prev, status: "dispatched", rider_token: data.riderToken } : null
+      );
     } catch {
       setError("Something went wrong");
     } finally {
@@ -179,123 +330,349 @@ export default function AdminOrderDetailPage() {
     }
   };
 
-  const copyRiderLink = async () => {
+  const copyText = async (key: string, value: string) => {
     try {
-      await navigator.clipboard?.writeText(riderUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setError(`Copy: ${riderUrl}`);
-    }
+      await navigator.clipboard?.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2000);
+    } catch {}
   };
 
   const shareRiderLink = () => {
-    const msg = encodeURIComponent(`🛵 Delivery time!\n\nOpen to start sharing your GPS:\n\n${riderUrl}`);
+    const activeUrl =
+      riderUrl ||
+      (order?.rider_token
+        ? `${window.location.origin}/rider?orderId=${order.id}&token=${order.rider_token}`
+        : "");
+    if (!activeUrl) return;
+    const msg = encodeURIComponent(
+      `🛵 TouchGift Delivery Dispatch!\n\nTap to view drop-off pin & share live GPS:\n${activeUrl}`
+    );
     window.open(`https://wa.me/?text=${msg}`, "_blank");
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#FAF7F5] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[#9B1B5A] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   if (!order) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-[#FAF7F5] flex items-center justify-center">
         <p className="text-gray-500">Order not found</p>
       </div>
     );
   }
 
   const currentIdx = STATUS_INDEX[order.status] ?? 0;
+  const isUnpaid = order.status === "pending_payment";
+  const isClosed =
+    order.status === "failed" ||
+    order.status === "cancelled" ||
+    order.status === "refunded";
+  const senderWa = cleanWaPhone(order.sender_phone);
+  const recipientWa = cleanWaPhone(order.recipient_phone);
+  const fullRiderUrl =
+    riderUrl ||
+    (order.rider_token && typeof window !== "undefined"
+      ? `${window.location.origin}/rider?orderId=${order.id}&token=${order.rider_token}`
+      : "");
 
   return (
     <AdminShell
       title={`Order #${order.id.slice(0, 8)}`}
       subtitle={`${order.recipient_name} · ${formatKsh(order.total_amount)}`}
     >
-      <div>
-        {/* Back */}
+      <div className="space-y-5">
         <button
           onClick={() => router.back()}
-          className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-700 mb-6"
+          className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 font-medium min-h-[38px]"
         >
           <ArrowLeft className="w-4 h-4" /> Back to orders
         </button>
 
-        {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-2 mb-6">
-          <div className="min-w-0">
-            <h1 className="font-display text-xl font-bold text-gray-900">
-              Gift for {order.recipient_name}
-            </h1>
-            <p className="text-xs sm:text-sm text-gray-500 font-mono break-all">{order.id}</p>
+        {/* Payment & Settlement Verification Banner */}
+        <div
+          className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            isUnpaid
+              ? "bg-red-50 border-red-200 text-red-900"
+              : isClosed
+              ? "bg-stone-100 border-stone-300 text-gray-800"
+              : "bg-emerald-50 border-emerald-200 text-emerald-900"
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                isUnpaid
+                  ? "bg-red-600 text-white"
+                  : isClosed
+                  ? "bg-gray-600 text-white"
+                  : "bg-emerald-600 text-white"
+              }`}
+            >
+              {isUnpaid ? <Lock className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
+            </div>
+            <div className="space-y-1 text-xs sm:text-sm">
+              <p className="font-bold text-sm sm:text-base">
+                {isUnpaid
+                  ? "UNPAID — Fulfillment Locked Until Paystack Confirms"
+                  : isClosed
+                  ? `Order Closed (${order.status.toUpperCase()})`
+                  : "PAYMENT CONFIRMED BY PAYSTACK — Safe to Process & Dispatch"}
+              </p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs opacity-90">
+                <span>
+                  Paystack Ref:{" "}
+                  <code className="font-mono font-bold">
+                    {order.pesapal_tracking_id || order.id}
+                  </code>
+                </span>
+                <span>
+                  Receipt #:{" "}
+                  <code className="font-mono font-bold">
+                    {order.mpesa_receipt_number || liveTx?.receiptNumber || "Pending"}
+                  </code>
+                </span>
+                {liveTx?.channel && <span>Channel: {liveTx.channel}</span>}
+                {typeof liveTx?.amount === "number" && (
+                  <span>
+                    Paid: {liveTx.currency || "KES"} {liveTx.amount.toLocaleString()}
+                    {typeof liveTx.fees === "number" ? ` (Fee: ${liveTx.fees})` : ""}
+                  </span>
+                )}
+                {liveTx?.paidAt && (
+                  <span>Paid at: {new Date(liveTx.paidAt).toLocaleString("en-KE")}</span>
+                )}
+              </div>
+              {order.refund_status && (
+                <p className="text-xs font-semibold">
+                  Refund: {order.refund_status} — {order.refund_message}
+                </p>
+              )}
+            </div>
           </div>
-          <span className={`px-3 py-1 rounded-full text-sm font-medium ${
-            order.status === "delivered" ? "bg-green-100 text-green-700" :
-            order.status === "dispatched" ? "bg-orange-100 text-orange-700" :
-            order.status === "failed" ? "bg-red-100 text-red-700" :
-            order.status === "refunded" ? "bg-amber-100 text-amber-700" :
-            order.status === "cancelled" ? "bg-gray-200 text-gray-700" :
-            "bg-blue-100 text-blue-700"
-          }`}>
-            {order.status.replace("_", " ")}
-          </span>
+
+          <button
+            type="button"
+            disabled={verifyingPaystack}
+            onClick={verifyPaymentLive}
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 shrink-0 min-h-[44px] ${
+              isUnpaid
+                ? "bg-red-700 hover:bg-red-800 text-white"
+                : "bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-100"
+            }`}
+          >
+            {verifyingPaystack ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <ShieldCheck className="w-4 h-4" />
+            )}
+            Verify Live with Paystack
+          </button>
         </div>
 
+        {/* Gift Privacy Safeguard Alerts */}
+        {(order.is_anonymous || order.dont_call_recipient) && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {order.is_anonymous && (
+              <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 flex items-start gap-3 text-amber-950">
+                <EyeOff className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                <div className="text-xs leading-relaxed">
+                  <p className="font-bold uppercase tracking-wide">
+                    SHH! Anonymous Gift Requested
+                  </p>
+                  <p className="mt-0.5">
+                    Do <strong>NOT</strong> write the sender&apos;s name/phone on the parcel, card, or mention it to the recipient.
+                  </p>
+                </div>
+              </div>
+            )}
+            {order.dont_call_recipient && (
+              <div className="rounded-2xl bg-rose-50 border border-rose-300 p-4 flex items-start gap-3 text-rose-950">
+                <PhoneOff className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
+                <div className="text-xs leading-relaxed">
+                  <p className="font-bold uppercase tracking-wide">
+                    Surprise Delivery — Do NOT Call Recipient
+                  </p>
+                  <p className="mt-0.5">
+                    Buyer requested not to spoil the surprise by calling the recipient. Coordinate via pin-drop or call sender instead.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
+          <div className="p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs sm:text-sm text-red-700 font-medium">
             {error}
           </div>
         )}
         {notice && (
-          <div
-            className={`mb-4 p-3 rounded-xl text-sm flex items-start gap-2 border ${
-              /FAILED|not refunded/i.test(notice)
-                ? "bg-amber-50 border-amber-200 text-amber-800"
-                : "bg-green-50 border-green-200 text-green-700"
-            }`}
-          >
+          <div className="p-3.5 rounded-xl text-xs sm:text-sm flex items-start gap-2 border bg-emerald-50 border-emerald-200 text-emerald-800 font-medium">
             <Undo2 className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{notice}</span>
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main content */}
+          {/* Left 2 Columns: Fulfillment & Customizations */}
           <div className="lg:col-span-2 space-y-6">
+            {/* Gift Customization, Engraving, Artwork & Notes */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-[#1A000A] uppercase tracking-wider flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#9B1B5A]" />
+                  Gift Preparation & Buyer Instructions
+                </h2>
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-stone-100 text-[#1A000A]">
+                  Qty: {order.quantity ?? 1}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3.5">
+                  <p className="text-[11px] font-bold uppercase text-gray-400 mb-1">Gift Note (Card)</p>
+                  <p className="text-sm text-gray-800 italic">
+                    {order.gift_note ? `“${order.gift_note}”` : "No gift note left."}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3.5">
+                  <p className="text-[11px] font-bold uppercase text-gray-400 mb-1">
+                    Custom Engraving / Text
+                  </p>
+                  <p className="text-sm font-semibold text-[#1A000A]">
+                    {order.engraving || "No engraving / custom text"}
+                  </p>
+                </div>
+              </div>
+
+              {order.customization_image_url && (
+                <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={order.customization_image_url}
+                      alt="Buyer custom artwork"
+                      className="w-16 h-16 rounded-xl object-cover border border-stone-200 bg-white"
+                    />
+                    <div>
+                      <p className="text-xs font-bold text-[#1A000A]">
+                        Customer Uploaded Artwork / Print Photo
+                      </p>
+                      <p className="text-[11px] text-gray-500">
+                        Use this file for mug/frame/brand printing
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href={order.customization_image_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1A000A] text-white text-xs font-bold min-h-[40px]"
+                  >
+                    Open Full Artwork <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              )}
+
+              {/* Pre-Dispatch Photo Upload (seen by buyer on /orders/[id] & live tracker) */}
+              <div className="border-t border-stone-100 pt-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-[#1A000A] flex items-center gap-1.5">
+                      <Camera className="w-4 h-4 text-[#9B1B5A]" />
+                      Pre-Dispatch Photo Proof (Shown to Buyer)
+                    </p>
+                    <p className="text-[11px] text-gray-500">
+                      Snap the wrapped hamper before handing off to the rider so the buyer sees it live.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold cursor-pointer hover:bg-[#7A1345] min-h-[40px]">
+                    {uploadingPhoto ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Camera className="w-3.5 h-3.5" />
+                    )}
+                    {uploadingPhoto ? "Uploading…" : order.pre_dispatch_photo_url ? "Replace Photo" : "Upload Photo"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={uploadingPhoto}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void handleUploadPreDispatchPhoto(f);
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {order.pre_dispatch_photo_url && (
+                  <div className="flex items-center gap-3 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                    <img
+                      src={order.pre_dispatch_photo_url}
+                      alt="Wrapped gift pre-dispatch proof"
+                      className="w-16 h-16 rounded-lg object-cover border border-emerald-300"
+                    />
+                    <div className="text-xs text-emerald-900">
+                      <p className="font-bold">Photo uploaded & visible to sender</p>
+                      <a
+                        href={order.pre_dispatch_photo_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline text-emerald-700 font-semibold"
+                      >
+                        View full image →
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* Status Timeline */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-6">
-              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">
-                Order Status
-              </h2>
-              <div className="space-y-3">
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">
+                  Fulfillment Timeline
+                </h2>
+                {isUnpaid && (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700 bg-red-50 px-2.5 py-1 rounded-full">
+                    <Lock className="w-3 h-3" /> Locked (Unpaid)
+                  </span>
+                )}
+              </div>
+              <div className="space-y-2.5">
                 {STATUSES.map((s, i) => {
                   const isPast = currentIdx > i + 1;
                   const isCurrent = order.status === s.value;
-                  const isNext = !isPast && !isCurrent && currentIdx <= i;
+                  const blockedByPayment = isUnpaid && s.value !== "failed";
 
                   return (
                     <button
                       key={s.value}
+                      type="button"
                       onClick={() => !updating && updateStatus(s.value)}
-                      disabled={updating}
-                      className={`w-full flex items-center gap-4 p-3 rounded-xl transition-all text-left ${
+                      disabled={updating || blockedByPayment}
+                      className={`w-full flex items-center gap-4 p-3 rounded-xl transition-all text-left min-h-[48px] ${
                         isCurrent
                           ? `${s.color} text-white shadow-md`
                           : isPast
                           ? "bg-green-50 text-green-700"
-                          : isNext
-                          ? "bg-gray-50 hover:bg-gray-100 text-gray-600 cursor-pointer"
-                          : "bg-gray-50 text-gray-400 cursor-pointer"
+                          : blockedByPayment
+                          ? "bg-stone-100 text-gray-400 cursor-not-allowed opacity-70"
+                          : "bg-gray-50 hover:bg-gray-100 text-gray-700"
                       }`}
                     >
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                        isCurrent ? "bg-white/20" : isPast ? "bg-green-100" : "bg-gray-200"
-                      }`}>
+                      <div
+                        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                          isCurrent ? "bg-white/20" : isPast ? "bg-green-100" : "bg-gray-200"
+                        }`}
+                      >
                         {isPast ? <CheckCircle className="w-4 h-4" /> : s.icon}
                       </div>
                       <span className="text-sm font-semibold">{s.label}</span>
@@ -306,8 +683,6 @@ export default function AdminOrderDetailPage() {
                 })}
               </div>
 
-              {/* Reversals — separate from the forward timeline because a
-                  refund is not a step forward, and it credits gift card value back. */}
               {REVERSIBLE_STATUSES.includes(order.status) && (
                 <div className="mt-6 pt-6 border-t border-gray-200">
                   <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
@@ -317,7 +692,7 @@ export default function AdminOrderDetailPage() {
                     Reversing credits back any gift card balance this order used
                     {order.gift_card_code
                       ? ` (${order.gift_card_code}, KSh ${Number(order.gift_card_discount ?? 0).toLocaleString()}).`
-                      : ". This order did not use a gift card."}
+                      : "."}
                   </p>
                   <div className="space-y-2">
                     {REVERSAL_ACTIONS.map((a) => (
@@ -334,7 +709,7 @@ export default function AdminOrderDetailPage() {
                           if (window.confirm(warn)) updateStatus(a.value);
                         }}
                         disabled={updating}
-                        className={`w-full flex items-center gap-3 p-3 rounded-xl ${a.color} text-white hover:opacity-90 disabled:opacity-50 transition-opacity text-left`}
+                        className={`w-full flex items-center gap-3 p-3 rounded-xl ${a.color} text-white hover:opacity-90 disabled:opacity-50 transition-opacity text-left min-h-[48px]`}
                       >
                         {a.icon}
                         <span className="flex flex-col">
@@ -349,15 +724,15 @@ export default function AdminOrderDetailPage() {
             </div>
 
             {/* Rider Dispatch */}
-            {order.status !== "delivered" && order.status !== "failed" && (
-              <div className="bg-white rounded-2xl border border-gray-200 p-6">
+            {order.status !== "delivered" && !isClosed && (
+              <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6">
                 <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">
-                  Rider Dispatch
+                  Rider Dispatch & Live Tracking
                 </h2>
 
-                {riderUrl || order.rider_token ? (
+                {order.rider_token || riderUrl ? (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 text-sm text-green-700 bg-green-50 p-3 rounded-xl">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-green-700 bg-green-50 p-3 rounded-xl">
                       <div className="flex items-center gap-2">
                         <CheckCircle className="w-4 h-4" />
                         <span className="font-medium">Rider assigned</span>
@@ -366,51 +741,58 @@ export default function AdminOrderDetailPage() {
                         href={`/track/${order.id}/live?token=${order.rider_token || order.track_token}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-all shadow-sm"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-all shadow-sm"
                       >
                         <Navigation className="w-3.5 h-3.5" />
                         <span>Live Map</span>
                         <ExternalLink className="w-3 h-3 opacity-70" />
                       </a>
                     </div>
-                    {riderUrl && (
-                      <div className="flex gap-2">
-                        <button
-                          onClick={shareRiderLink}
-                          className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-[#25D366] text-white rounded-xl text-sm font-bold hover:bg-[#1fb855] transition-colors"
-                        >
-                          <Share2 className="w-3.5 h-3.5" /> Send via WhatsApp
-                        </button>
-                        <button
-                          onClick={copyRiderLink}
-                          className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-gray-100 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-200 transition-colors"
-                        >
-                          {copied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                          {copied ? "Copied" : "Copy"}
-                        </button>
-                      </div>
-                    )}
-                    {riderUrl && (
-                      <p className="text-xs text-gray-500 break-all bg-gray-50 p-2 rounded-lg">
-                        {riderUrl}
-                      </p>
+                    {fullRiderUrl && (
+                      <>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            onClick={shareRiderLink}
+                            className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 bg-[#25D366] text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-[#1fb855] transition-colors min-h-[44px]"
+                          >
+                            <Share2 className="w-3.5 h-3.5" /> Send Rider Link via WhatsApp
+                          </button>
+                          <button
+                            onClick={() => copyText("rider", fullRiderUrl)}
+                            className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-gray-100 rounded-xl text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-200 transition-colors min-h-[44px]"
+                          >
+                            {copiedKey === "rider" ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                            {copiedKey === "rider" ? "Copied" : "Copy"}
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-gray-500 break-all bg-gray-50 p-2 rounded-lg font-mono">
+                          {fullRiderUrl}
+                        </p>
+                      </>
                     )}
                   </div>
                 ) : (
                   <button
                     onClick={dispatchRider}
-                    disabled={updating}
-                    className="w-full flex items-center justify-center gap-2 py-3 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700 transition-colors disabled:opacity-50"
+                    disabled={updating || isUnpaid}
+                    className="w-full flex items-center justify-center gap-2 py-3 bg-[#9B1B5A] text-white rounded-xl font-semibold text-sm hover:bg-[#7A1345] transition-colors disabled:opacity-50 min-h-[46px]"
                   >
                     {updating ? (
                       <span className="flex items-center gap-2">
                         <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                         Dispatching...
                       </span>
+                    ) : isUnpaid ? (
+                      <>
+                        <Lock className="w-4 h-4" /> Locked Until Paystack Confirms Payment
+                      </>
                     ) : (
                       <>
-                        <Truck className="w-4 h-4" />
-                        Assign Rider & Dispatch
+                        <Truck className="w-4 h-4" /> Assign Rider & Generate Live Link
                       </>
                     )}
                   </button>
@@ -419,29 +801,78 @@ export default function AdminOrderDetailPage() {
             )}
           </div>
 
-          {/* Sidebar */}
+          {/* Right Sidebar: Parties, Pricing Breakdown, Delivery Pin & Share Links */}
           <div className="space-y-4">
-            {/* Order Info */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
-              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">Details</h3>
+            {/* Parties */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
+              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                Sender & Recipient
+              </h3>
+
               <div className="space-y-3 text-sm">
-                <div className="flex items-center gap-3">
-                  <User className="w-4 h-4 text-gray-400" />
-                  <div>
-                    <p className="font-medium text-gray-900">{order.recipient_name}</p>
-                    <p className="text-gray-500">{order.recipient_phone}</p>
+                <div className="p-3 rounded-xl bg-[#FAF7F5] border border-stone-200/80 space-y-1">
+                  <p className="text-[10px] font-bold uppercase text-gray-400">Sender (Buyer)</p>
+                  <p className="font-bold text-[#1A000A]">{order.sender_name || "Customer"}</p>
+                  <p className="text-xs text-gray-600 font-mono">{order.sender_phone}</p>
+                  <div className="flex gap-2 pt-1">
+                    <a
+                      href={`tel:${order.sender_phone}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-[11px] font-semibold"
+                    >
+                      <Phone className="w-3 h-3" /> Call
+                    </a>
+                    {senderWa && (
+                      <a
+                        href={`https://wa.me/${senderWa}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold"
+                      >
+                        <MessageCircle className="w-3 h-3" /> WhatsApp
+                      </a>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Gift className="w-4 h-4 text-gray-400" />
-                  <div>
-                    <p className="font-medium text-gray-900">{order.products?.name || "Product"}</p>
-                    <p className="text-gray-500">{formatKsh(order.total_amount)}</p>
+
+                <div className="p-3 rounded-xl bg-[#FAF7F5] border border-stone-200/80 space-y-1">
+                  <p className="text-[10px] font-bold uppercase text-gray-400">Recipient</p>
+                  <p className="font-bold text-[#1A000A]">{order.recipient_name}</p>
+                  <p className="text-xs text-gray-600 font-mono">{order.recipient_phone}</p>
+                  <div className="flex gap-2 pt-1">
+                    <a
+                      href={`tel:${order.recipient_phone}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-[11px] font-semibold"
+                    >
+                      <Phone className="w-3 h-3" /> Call
+                    </a>
+                    {recipientWa && (
+                      <a
+                        href={`https://wa.me/${recipientWa}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold"
+                      >
+                        <MessageCircle className="w-3 h-3" /> WhatsApp
+                      </a>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Clock className="w-4 h-4 text-gray-400" />
-                  <p className="text-gray-600">
+              </div>
+            </div>
+
+            {/* Pricing & Discounts */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-2.5 text-xs">
+              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+                Order Summary
+              </h3>
+              <div className="flex items-start gap-2.5 pb-2 border-b border-stone-100">
+                <Gift className="w-4 h-4 text-[#9B1B5A] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-sm text-[#1A000A]">
+                    {order.quantity && order.quantity > 1 ? `${order.quantity}× ` : ""}
+                    {order.products?.name || "TouchGift Item"}
+                  </p>
+                  <p className="text-gray-400">
                     {new Date(order.created_at).toLocaleString("en-KE", {
                       month: "short",
                       day: "numeric",
@@ -451,53 +882,125 @@ export default function AdminOrderDetailPage() {
                   </p>
                 </div>
               </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Items Total</span>
+                <span className="font-semibold">{formatKsh(order.total_amount)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Shipping Fee</span>
+                <span className="font-semibold">
+                  {order.shipping_fee > 0 ? formatKsh(order.shipping_fee) : "Pin-Drop / Free"}
+                </span>
+              </div>
+              {Number(order.gift_card_discount || 0) > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>Gift Card ({order.gift_card_code})</span>
+                  <span>−{formatKsh(Number(order.gift_card_discount))}</span>
+                </div>
+              )}
+              {Number(order.points_discount || 0) > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>Loyalty Points ({order.points_redeemed} pts)</span>
+                  <span>−{formatKsh(Number(order.points_discount))}</span>
+                </div>
+              )}
+              {Number(order.tier_discount || 0) > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>VIP Tier Discount</span>
+                  <span>−{formatKsh(Number(order.tier_discount))}</span>
+                </div>
+              )}
             </div>
 
-            {/* Delivery Info */}
-            {order.delivery_lat && (
-              <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
-                <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">Delivery Pin</h3>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <MapPin className="w-4 h-4 text-red-500" />
-                  <span>{order.delivery_landmark || "Pin on map"}</span>
+            {/* Delivery Pin & Pin-Drop Request */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-3 text-xs">
+              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                Delivery Location & Time Slot
+              </h3>
+              {order.delivery_time_window && (
+                <p className="px-3 py-2 rounded-xl bg-[#FAF7F5] border border-stone-200 font-semibold text-[#1A000A]">
+                  Window: {order.delivery_time_window}
+                </p>
+              )}
+              {order.delivery_lat && order.delivery_lng ? (
+                <>
+                  <div className="flex items-center gap-2 text-gray-700">
+                    <MapPin className="w-4 h-4 text-red-500 shrink-0" />
+                    <span>{order.delivery_landmark || "Exact GPS Pin Dropped"}</span>
+                  </div>
+                  <a
+                    href={`https://www.google.com/maps?q=${order.delivery_lat},${order.delivery_lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-bold text-[#9B1B5A] hover:underline"
+                  >
+                    Open Pin in Google Maps <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-gray-600">
+                    {order.delivery_landmark
+                      ? `Landmark: ${order.delivery_landmark}`
+                      : "Waiting for recipient GPS pin-drop"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleGeneratePinDrop}
+                    className="w-full py-2.5 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 font-bold text-[#1A000A] min-h-[40px]"
+                  >
+                    Generate / Resend Pin-Drop Link
+                  </button>
+                  {pinDropLink && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => copyText("pindrop", pinDropLink.url)}
+                        className="flex-1 py-2 rounded-lg bg-[#1A000A] text-white font-bold"
+                      >
+                        {copiedKey === "pindrop" ? "Copied!" : "Copy Pin Link"}
+                      </button>
+                      <a
+                        href={pinDropLink.wa}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 py-2 rounded-lg bg-[#25D366] text-white font-bold text-center"
+                      >
+                        WhatsApp Pin
+                      </a>
+                    </div>
+                  )}
                 </div>
-                {order.delivery_time_window && (
-                  <p className="text-xs text-gray-500">Time window: {order.delivery_time_window}</p>
-                )}
-                <a
-                  href={`https://www.google.com/maps?q=${order.delivery_lat},${order.delivery_lng}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-brand hover:underline"
-                >
-                  View on Google Maps →
-                </a>
-              </div>
-            )}
+              )}
+            </div>
 
-            {/* Gift Note */}
-            {order.gift_note && (
-              <div className="bg-white rounded-2xl border border-gray-200 p-5">
-                <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2">Gift Note</h3>
-                <p className="text-sm text-gray-600 italic">&ldquo;{order.gift_note}&rdquo;</p>
-              </div>
-            )}
-
-            {/* Quick Actions */}
-            <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-2">
-              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Quick Actions</h3>
+            {/* Customer Tracking Shortcuts */}
+            <div className="bg-white rounded-2xl border border-stone-200 p-5 space-y-2 text-xs">
+              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+                Share & Customer View
+              </h3>
               <Link
                 href={`/orders/${order.id}`}
-                className="flex items-center gap-2 w-full p-2.5 rounded-xl text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                target="_blank"
+                className="flex items-center justify-between w-full p-2.5 rounded-xl text-gray-700 bg-stone-50 hover:bg-stone-100 font-semibold min-h-[40px]"
               >
-                <Package className="w-4 h-4" /> View customer order page
+                <span className="flex items-center gap-2">
+                  <Package className="w-4 h-4 text-[#9B1B5A]" /> Open Customer Order Page
+                </span>
+                <ExternalLink className="w-3.5 h-3.5" />
               </Link>
-              <a
-                href={`tel:${order.recipient_phone}`}
-                className="flex items-center gap-2 w-full p-2.5 rounded-xl text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+              <button
+                type="button"
+                onClick={() =>
+                  copyText("cust", `${window.location.origin}/orders/${order.id}`)
+                }
+                className="flex items-center justify-between w-full p-2.5 rounded-xl text-gray-700 bg-stone-50 hover:bg-stone-100 font-semibold min-h-[40px]"
               >
-                <Phone className="w-4 h-4" /> Call recipient
-              </a>
+                <span className="flex items-center gap-2">
+                  <Copy className="w-4 h-4 text-[#B8872A]" />
+                  {copiedKey === "cust" ? "Tracking Link Copied!" : "Copy Customer Tracking Link"}
+                </span>
+              </button>
             </div>
           </div>
         </div>

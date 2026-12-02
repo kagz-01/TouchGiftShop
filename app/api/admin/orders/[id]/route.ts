@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "@/lib/admin-auth";
 import { reverseGiftCardRedemption } from "@/lib/gift-cards";
-import { refundPayment } from "@/lib/payment";
+import { getTransactionStatus, refundPayment } from "@/lib/payment";
+import { processSuccessfulPayment } from "@/lib/payment-settlement";
 
 type PaymentOutcome =
   | { state: "completed"; message: string }
@@ -123,7 +124,7 @@ export async function GET(
   return NextResponse.json({ order });
 }
 
-// PATCH /api/admin/orders/[id] — update order status
+// PATCH /api/admin/orders/[id] — update order status or pre-dispatch photo
 export async function PATCH(
   req: Request,
   { params }: { params: { id: string } }
@@ -132,7 +133,14 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { status } = await req.json();
+  const body = await req.json();
+  const status = typeof body.status === "string" ? body.status : undefined;
+  const preDispatchPhotoUrl =
+    typeof body.pre_dispatch_photo_url === "string"
+      ? body.pre_dispatch_photo_url.trim()
+      : body.pre_dispatch_photo_url === null
+      ? null
+      : undefined;
 
   const validStatuses = [
     "pending_payment",
@@ -145,13 +153,16 @@ export async function PATCH(
     "refunded",
   ];
 
-  if (!validStatuses.includes(status)) {
+  if (status && !validStatuses.includes(status)) {
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+  }
+  if (!status && preDispatchPhotoUrl === undefined) {
+    return NextResponse.json({ error: "No updates supplied" }, { status: 400 });
   }
 
   const { data: previous, error: previousError } = await supabase
     .from("orders")
-    .select("status, gift_card_code, corporate_order_id")
+    .select("status, gift_card_code, corporate_order_id, pesapal_tracking_id")
     .eq("id", params.id)
     .maybeSingle();
 
@@ -162,9 +173,46 @@ export async function PATCH(
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
 
+  // Strict Fulfillment Lock: never process/wrap/dispatch an order while status is pending_payment
+  // unless Paystack confirms `charge.success` live right now.
+  const fulfillmentStatuses = new Set(["processing", "wrapped", "dispatched", "delivered"]);
+  if (status && fulfillmentStatuses.has(status) && previous.status === "pending_payment") {
+    const trackingRef = previous.pesapal_tracking_id || params.id;
+    let verified = false;
+    try {
+      const tx = await getTransactionStatus(trackingRef);
+      if (tx.status === "completed") {
+        await processSuccessfulPayment({
+          merchantReference: trackingRef,
+          receiptNumber: tx.receiptNumber,
+          amount: tx.amount,
+        });
+        verified = true;
+      }
+    } catch {
+      verified = false;
+    }
+
+    if (!verified) {
+      return NextResponse.json(
+        {
+          error:
+            "Payment Lock: Paystack has not confirmed payment for this order yet. Click 'Verify Live with Paystack' first before processing.",
+        },
+        { status: 409 }
+      );
+    }
+  }
+
+  const updateFields: Record<string, unknown> = {};
+  if (status) updateFields.status = status;
+  if (preDispatchPhotoUrl !== undefined) {
+    updateFields.pre_dispatch_photo_url = preDispatchPhotoUrl || null;
+  }
+
   const { error } = await supabase
     .from("orders")
-    .update({ status })
+    .update(updateFields)
     .eq("id", params.id);
 
   if (error) {
@@ -175,7 +223,7 @@ export async function PATCH(
      is where the invoice is raised. Ops sometimes dispatch from the normal
      admin screen rather than the corporate one, and without this the parent
      sits at "wrapped" while every hamper is on a van. */
-  if (previous?.corporate_order_id) {
+  if (status && previous?.corporate_order_id) {
     const { syncParentFromChildren } = await import("@/lib/invoice-automation");
     void syncParentFromChildren(previous.corporate_order_id).catch((e) =>
       console.error("[admin] corporate parent sync failed:", e)
@@ -184,11 +232,12 @@ export async function PATCH(
 
   // An order that reverses must give back any gift card value it consumed,
   // otherwise the customer loses the balance for goods they never received.
-  const isReversal = status === "refunded" || status === "cancelled" || status === "failed";
+  const isReversal =
+    status === "refunded" || status === "cancelled" || status === "failed";
   let restored = 0;
   let payment: PaymentOutcome | undefined;
 
-  if (isReversal) {
+  if (isReversal && status) {
     const result = await reverseGiftCardRedemption(params.id, `order ${status}`);
     restored = result.restored;
 

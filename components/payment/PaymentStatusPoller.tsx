@@ -33,8 +33,8 @@ export default function PaymentStatusPoller({
         const res = await fetch(`/api/orders/${encodeURIComponent(trackingId)}`, { cache: "no-store" });
         if (!res.ok) return trackingId; // fallback to original value
         const data = await res.json();
-        // Prefer stored payment_tracking_id if available
-        return data.order?.payment_tracking_id || trackingId;
+        // Prefer stored pesapal_tracking_id (Paystack ref) if available
+        return data.order?.pesapal_tracking_id || data.order?.payment_tracking_id || trackingId;
       } catch (e) {
         return trackingId;
       }

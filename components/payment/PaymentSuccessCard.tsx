@@ -1,8 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Copy, Check, Package, Sparkles, ArrowRight, ShieldCheck, Clock, MapPin, Gift, PartyPopper } from "lucide-react";
+import {
+  CheckCircle2,
+  Copy,
+  Check,
+  Sparkles,
+  ArrowRight,
+  ShieldCheck,
+  Clock,
+  Gift,
+  PartyPopper,
+  AlertTriangle,
+  RefreshCw,
+} from "lucide-react";
 import { formatKsh } from "@/lib/utils";
 
 interface PaymentSuccessCardProps {
@@ -10,15 +22,28 @@ interface PaymentSuccessCardProps {
   isGiftCard?: boolean;
   isPool?: boolean;
   initialOrder?: {
+    id?: string;
     total_amount?: number;
     status?: string;
     recipient_name?: string;
     recipient_phone?: string;
     recipient_pin_requested?: boolean;
     mpesa_receipt_number?: string;
+    pesapal_tracking_id?: string;
     created_at?: string;
   } | null;
 }
+
+type ConfirmState = "verifying" | "confirmed" | "failed";
+
+const PAID_ORDER_STATUSES = new Set([
+  "processing",
+  "wrapped",
+  "dispatched",
+  "delivered",
+  "completed",
+  "paid",
+]);
 
 export default function PaymentSuccessCard({
   orderId,
@@ -27,156 +52,288 @@ export default function PaymentSuccessCard({
   initialOrder,
 }: PaymentSuccessCardProps) {
   const [copied, setCopied] = useState(false);
-  const [order, setOrder] = useState(initialOrder);
+  const [receiptNumber, setReceiptNumber] = useState<string | null>(
+    initialOrder?.mpesa_receipt_number ?? null
+  );
+  const [channel, setChannel] = useState<string | null>(null);
+  const [paidAmount, setPaidAmount] = useState<number | null>(
+    initialOrder?.total_amount ? Number(initialOrder.total_amount) : null
+  );
+  const confettiFiredRef = useRef(false);
 
-  // Trigger celebration confetti on mount
-  useEffect(() => {
+  const initialState: ConfirmState = (() => {
+    const s = initialOrder?.status;
+    if (s && PAID_ORDER_STATUSES.has(s)) return "confirmed";
+    if (s === "failed" || s === "cancelled") return "failed";
+    return orderId ? "verifying" : "failed";
+  })();
+
+  const [confirmState, setConfirmState] = useState<ConfirmState>(initialState);
+  const [checkingNow, setCheckingNow] = useState(false);
+
+  const cleanOrderId = orderId?.startsWith("multi-")
+    ? orderId.replace("multi-", "").split(",")[0]?.trim()
+    : orderId;
+  const trackingRef = initialOrder?.pesapal_tracking_id || orderId;
+
+  const fireCelebration = () => {
+    if (confettiFiredRef.current) return;
+    confettiFiredRef.current = true;
+    try {
+      window.localStorage.removeItem("touchgift_cart");
+    } catch {}
     import("canvas-confetti")
       .then((mod) => {
         const confetti = mod.default;
-        // First burst from center
         confetti({
-          particleCount: 80,
+          particleCount: 70,
           spread: 70,
           origin: { y: 0.6 },
           colors: ["#9B1B5A", "#D4A853", "#10B981", "#F59E0B", "#FFFFFF"],
         });
-        // Follow-up burst from edges
-        setTimeout(() => {
-          confetti({
-            particleCount: 50,
-            angle: 60,
-            spread: 55,
-            origin: { x: 0 },
-            colors: ["#D4A853", "#9B1B5A", "#34D399"],
-          });
-          confetti({
-            particleCount: 50,
-            angle: 120,
-            spread: 55,
-            origin: { x: 1 },
-            colors: ["#D4A853", "#9B1B5A", "#34D399"],
-          });
-        }, 300);
       })
       .catch(() => {});
-  }, []);
+  };
+
+  useEffect(() => {
+    if (confirmState === "confirmed") {
+      fireCelebration();
+    }
+  }, [confirmState]);
+
+  const checkLivePaystack = async () => {
+    if (!trackingRef) return;
+    setCheckingNow(true);
+    try {
+      const res = await fetch(
+        `/api/payment/status?trackingId=${encodeURIComponent(trackingRef)}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.receiptNumber) setReceiptNumber(data.receiptNumber);
+        if (data.channel) setChannel(data.channel);
+        if (typeof data.amount === "number" && data.amount > 0) {
+          setPaidAmount(data.amount);
+        }
+        if (data.status === "completed") {
+          setConfirmState("confirmed");
+        } else if (data.status === "failed") {
+          setConfirmState("failed");
+        }
+      }
+    } finally {
+      setCheckingNow(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!trackingRef || confirmState === "confirmed" || confirmState === "failed") {
+      return;
+    }
+
+    let cancelled = false;
+    const start = Date.now();
+    const run = async () => {
+      if (cancelled) return;
+      await checkLivePaystack();
+    };
+    void run();
+
+    const timer = setInterval(() => {
+      if (cancelled || Date.now() - start > 36000) {
+        clearInterval(timer);
+        return;
+      }
+      void run();
+    }, 2500);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trackingRef, confirmState]);
 
   const handleCopy = () => {
-    if (!orderId) return;
-    navigator.clipboard?.writeText(orderId);
+    const val = receiptNumber || orderId;
+    if (!val) return;
+    navigator.clipboard?.writeText(val);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const amount = order?.total_amount ? Number(order.total_amount) : null;
-  const isPaid = order?.status === "processing" || order?.status === "completed" || order?.status === "paid";
-
   return (
     <div className="w-full max-w-xl mx-auto px-4 py-8">
-      {/* Luxury Celebration Card */}
       <div className="bg-white/95 dark:bg-[#1a0f1d]/95 backdrop-blur-2xl border border-black/8 dark:border-gold/30 rounded-3xl p-6 sm:p-10 shadow-[0_20px_60px_rgba(0,0,0,0.25)] text-center relative overflow-hidden">
-        {/* Glow ambient highlight */}
-        <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-64 h-64 bg-emerald-500/15 dark:bg-emerald-500/25 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Animated Checkmark Badge */}
+        {/* Status Icon */}
         <div className="relative w-24 h-24 mx-auto mb-6 flex items-center justify-center">
-          <div className="absolute inset-0 rounded-full bg-emerald-500/20 dark:bg-emerald-500/35 blur-xl animate-pulse" />
-          <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-emerald-600 to-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/30 relative z-10 border border-emerald-300/40">
-            {isGiftCard ? (
-              <Gift className="w-8 h-8" aria-hidden="true" />
-            ) : isPool ? (
-              <PartyPopper className="w-8 h-8" aria-hidden="true" />
-            ) : (
-              <CheckCircle2 className="w-10 h-10 text-white" strokeWidth={2.5} />
-            )}
-          </div>
+          {confirmState === "confirmed" ? (
+            <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-emerald-600 to-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/30 relative z-10 border border-emerald-300/40 text-white">
+              {isGiftCard ? (
+                <Gift className="w-8 h-8" aria-hidden="true" />
+              ) : isPool ? (
+                <PartyPopper className="w-8 h-8" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="w-10 h-10" strokeWidth={2.5} />
+              )}
+            </div>
+          ) : confirmState === "verifying" ? (
+            <div className="w-20 h-20 rounded-3xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-600 relative z-10">
+              <Clock className="w-9 h-9 animate-pulse" />
+            </div>
+          ) : (
+            <div className="w-20 h-20 rounded-3xl bg-red-500/15 border border-red-400/40 flex items-center justify-center text-red-600 relative z-10">
+              <AlertTriangle className="w-9 h-9" />
+            </div>
+          )}
         </div>
 
-        {/* Heading */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider mb-3">
+        {/* Badge */}
+        <div
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3 border ${
+            confirmState === "confirmed"
+              ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400"
+              : confirmState === "verifying"
+              ? "bg-amber-500/10 border-amber-500/25 text-amber-700 dark:text-amber-300"
+              : "bg-red-500/10 border-red-500/25 text-red-700 dark:text-red-400"
+          }`}
+        >
           <Sparkles className="w-3.5 h-3.5" />
-          {isGiftCard ? "Gift Card Activated" : isPool ? "Contribution Confirmed" : "Payment Successful"}
+          {confirmState === "verifying"
+            ? "Verifying with Paystack…"
+            : confirmState === "failed"
+            ? "Payment Not Completed"
+            : isGiftCard
+            ? "Gift Card Activated"
+            : isPool
+            ? "Contribution Confirmed"
+            : "Payment Verified & Confirmed"}
         </div>
 
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-brand-deep dark:text-white tracking-tight">
-          {isGiftCard
+          {confirmState === "verifying"
+            ? "Confirming Your Payment…"
+            : confirmState === "failed"
+            ? "Payment Was Not Completed"
+            : isGiftCard
             ? "Your Gift Card Is Ready!"
             : isPool
             ? "Thank You for Contributing!"
-            : "Payment Received!"}
+            : "Order Paid & Confirmed!"}
         </h1>
 
         <p className="text-sm sm:text-base text-gray-600 dark:text-white/80 mt-2 max-w-md mx-auto leading-relaxed">
-          {isGiftCard
-            ? "Your gift card has been created. The recipient will receive their code shortly."
+          {confirmState === "verifying"
+            ? "Waiting for Paystack to confirm your M-Pesa or card settlement. This usually takes a few seconds."
+            : confirmState === "failed"
+            ? "No confirmed charge was received. Your gift will not be packed or dispatched unless payment succeeds."
+            : isGiftCard
+            ? "Your gift card is active and ready to be shared with the recipient."
             : isPool
-            ? "Your contribution has been verified and added to the gift pool balance."
-            : "Thank you for choosing TouchGift. We have received your payment and our team is already preparing your gift with care."}
+            ? "Your contribution has been verified by Paystack and added to the gift pool balance."
+            : "Payment confirmed by Paystack. Our Nairobi fulfillment desk has locked your order in queue and will upload a photo before dispatch."}
         </p>
 
-        {/* Order Receipt Details Block */}
-        {(orderId || amount) && (
-          <div className="mt-8 bg-gray-50/80 dark:bg-white/[0.04] border border-black/6 dark:border-white/10 rounded-2xl p-5 text-left space-y-4">
+        {/* Receipt Block */}
+        {(orderId || paidAmount) && (
+          <div className="mt-7 bg-gray-50/80 dark:bg-white/[0.04] border border-black/6 dark:border-white/10 rounded-2xl p-5 text-left space-y-3">
             <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/8">
               <span className="text-xs font-semibold text-brand-muted uppercase tracking-wider">
-                Total Paid
+                {confirmState === "confirmed" ? "Total Paid" : "Order Amount"}
               </span>
               <span className="font-display text-xl sm:text-2xl font-bold text-brand-deep dark:text-gold-light">
-                {amount ? formatKsh(amount) : "Verified"}
+                {paidAmount ? formatKsh(paidAmount) : "Pending"}
               </span>
             </div>
 
-            {orderId && (
+            {(receiptNumber || orderId) && (
               <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="text-brand-muted">Reference</span>
+                <span className="text-brand-muted">
+                  {receiptNumber ? "Paystack Receipt" : "Reference"}
+                </span>
                 <div className="flex items-center gap-2">
                   <code className="font-mono text-brand-deep dark:text-white bg-black/5 dark:bg-white/10 px-2.5 py-1 rounded-lg select-all max-w-[200px] sm:max-w-none truncate">
-                    {orderId}
+                    {receiptNumber || orderId}
                   </code>
                   <button
                     type="button"
                     onClick={handleCopy}
-                    aria-label="Copy reference code"
+                    aria-label="Copy receipt or reference"
                     className="p-1.5 rounded-lg bg-white dark:bg-white/10 border border-black/5 dark:border-white/10 text-brand-muted hover:text-brand-deep transition-colors"
                   >
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
                   </button>
                 </div>
               </div>
             )}
 
             <div className="flex items-center justify-between text-xs pt-1">
-              <span className="text-brand-muted">Payment Partner</span>
-              <span className="font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+              <span className="text-brand-muted">Settlement Status</span>
+              <span
+                className={`font-semibold flex items-center gap-1.5 ${
+                  confirmState === "confirmed"
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : confirmState === "verifying"
+                    ? "text-amber-600"
+                    : "text-red-600"
+                }`}
+              >
                 <ShieldCheck className="w-4 h-4" />
-                Verified by Paystack
+                {confirmState === "confirmed"
+                  ? `Confirmed via Paystack${channel ? ` (${channel})` : ""}`
+                  : confirmState === "verifying"
+                  ? "Checking Paystack live…"
+                  : "Unpaid / Incomplete"}
               </span>
             </div>
 
-            {order?.recipient_name && (
+            {initialOrder?.recipient_name && (
               <div className="flex items-center justify-between text-xs pt-1">
                 <span className="text-brand-muted">Delivering To</span>
                 <span className="font-semibold text-brand-deep dark:text-white">
-                  {order.recipient_name}
+                  {initialOrder.recipient_name}
                 </span>
               </div>
             )}
           </div>
         )}
 
-        {/* Live Delivery Progress Stepper */}
-        {!isGiftCard && !isPool && (
+        {/* Fulfillment Journey Stepper */}
+        {!isGiftCard && !isPool && confirmState !== "failed" && (
           <div className="mt-6 text-left border-t border-black/5 dark:border-white/8 pt-5">
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-muted mb-4 text-center sm:text-left">
+            <p className="text-xs font-bold uppercase tracking-wider text-brand-muted mb-4">
               Fulfillment Journey
             </p>
             <div className="space-y-3">
               {[
-                { title: "Payment Verified", desc: "Received and confirmed via Paystack", status: "done" },
-                { title: "Curation & Wrapping", desc: "Handcrafted and inspected by our team", status: "current" },
-                { title: "Quality Photo Proof", desc: "You receive a photo before dispatch", status: "upcoming" },
-                { title: "Out for Delivery", desc: "Fast express courier to recipient", status: "upcoming" },
+                {
+                  title: "Payment Verified",
+                  desc:
+                    confirmState === "confirmed"
+                      ? "Confirmed via Paystack — cleared for gift prep"
+                      : "Waiting for Paystack transaction verification",
+                  status: confirmState === "confirmed" ? "done" : "current",
+                },
+                {
+                  title: "Curation & Wrapping",
+                  desc: "Handcrafted and inspected by our team",
+                  status: confirmState === "confirmed" ? "current" : "upcoming",
+                },
+                {
+                  title: "Quality Photo Proof",
+                  desc: "You receive a photo before dispatch",
+                  status: "upcoming",
+                },
+                {
+                  title: "Out for Delivery",
+                  desc: "Express Nairobi courier to recipient",
+                  status: "upcoming",
+                },
               ].map((step, idx) => (
                 <div key={idx} className="flex items-start gap-3 text-xs">
                   <div className="mt-0.5">
@@ -193,7 +350,15 @@ export default function PaymentSuccessCard({
                     )}
                   </div>
                   <div>
-                    <p className={`font-semibold ${step.status === "current" ? "text-gold-dark dark:text-gold-light" : step.status === "done" ? "text-emerald-700 dark:text-emerald-400" : "text-brand-muted"}`}>
+                    <p
+                      className={`font-semibold ${
+                        step.status === "current"
+                          ? "text-gold-dark dark:text-gold-light"
+                          : step.status === "done"
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-brand-muted"
+                      }`}
+                    >
                       {step.title}
                     </p>
                     <p className="text-[12px] text-gray-500 dark:text-white/50">{step.desc}</p>
@@ -205,30 +370,52 @@ export default function PaymentSuccessCard({
         )}
 
         {/* Primary Action Buttons */}
-        <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-          {isGiftCard ? (
-            <Link
-              href="/gift-cards"
-              className="px-6 py-3.5 bg-gradient-to-r from-gold to-gold-light text-brand-deep rounded-2xl font-bold text-sm shadow-gold hover:shadow-gold-lg hover:-translate-y-0.5 active:translate-y-0 transition-all text-center"
+        <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
+          {confirmState === "verifying" && (
+            <button
+              type="button"
+              disabled={checkingNow}
+              onClick={checkLivePaystack}
+              className="px-6 py-3.5 bg-[#9B1B5A] text-white rounded-2xl font-bold text-sm inline-flex items-center justify-center gap-2 min-h-[46px]"
             >
-              View Gift Cards →
-            </Link>
-          ) : isPool ? (
+              <RefreshCw className={`w-4 h-4 ${checkingNow ? "animate-spin" : ""}`} />
+              Check Payment Now
+            </button>
+          )}
+
+          {confirmState === "failed" && (
             <Link
-              href="/gift-lab"
-              className="px-6 py-3.5 bg-gradient-to-r from-gold to-gold-light text-brand-deep rounded-2xl font-bold text-sm shadow-gold hover:shadow-gold-lg hover:-translate-y-0.5 active:translate-y-0 transition-all text-center"
+              href="/checkout?cart=true"
+              className="px-6 py-3.5 bg-[#9B1B5A] text-white rounded-2xl font-bold text-sm text-center min-h-[46px] inline-flex items-center justify-center"
             >
-              Explore Gift Lab →
-            </Link>
-          ) : (
-            <Link
-              href={orderId ? `/orders/${orderId}` : "/orders"}
-              className="px-6 py-3.5 bg-gradient-to-r from-gold to-gold-light text-brand-deep rounded-2xl font-bold text-sm shadow-gold hover:shadow-gold-lg hover:-translate-y-0.5 active:translate-y-0 transition-all text-center flex items-center justify-center gap-2"
-            >
-              <span>Track Your Order</span>
-              <ArrowRight className="w-4 h-4" />
+              Retry Checkout →
             </Link>
           )}
+
+          {confirmState === "confirmed" &&
+            (isGiftCard ? (
+              <Link
+                href="/gift-cards"
+                className="px-6 py-3.5 bg-gradient-to-r from-gold to-gold-light text-brand-deep rounded-2xl font-bold text-sm shadow-gold text-center"
+              >
+                View Gift Cards →
+              </Link>
+            ) : isPool ? (
+              <Link
+                href="/gift-lab"
+                className="px-6 py-3.5 bg-gradient-to-r from-gold to-gold-light text-brand-deep rounded-2xl font-bold text-sm shadow-gold text-center"
+              >
+                Explore Gift Lab →
+              </Link>
+            ) : (
+              <Link
+                href={cleanOrderId ? `/orders/${cleanOrderId}` : "/orders"}
+                className="px-6 py-3.5 bg-gradient-to-r from-gold to-gold-light text-brand-deep rounded-2xl font-bold text-sm shadow-gold text-center flex items-center justify-center gap-2"
+              >
+                <span>Track Your Order</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            ))}
 
           <Link
             href="/shop"
@@ -241,4 +428,3 @@ export default function PaymentSuccessCard({
     </div>
   );
 }
-
