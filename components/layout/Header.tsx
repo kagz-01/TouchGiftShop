@@ -27,6 +27,7 @@ export default function Header({ user, guest }: { user: SessionUser; guest: bool
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -70,12 +71,11 @@ export default function Header({ user, guest }: { user: SessionUser; guest: bool
       {/* ── FIXED HEADER SHELL: promo bar + main nav ── */}
       <div
         ref={shellRef}
-        className={cn("hidden md:flex flex-col fixed top-0 left-0 right-0 z-50 transition-all duration-500")}
+        className={cn("hidden md:flex flex-col fixed top-0 left-0 right-0 z-50 transition-shadow duration-200")}
         style={{
-          backdropFilter: scrolled ? "blur(20px) saturate(180%)" : "blur(0px)",
-          background: scrolled ? "var(--header-bg-scrolled)" : "transparent",
-          borderBottom: scrolled ? "1px solid rgba(155,27,90,0.10)" : "1px solid transparent",
-          boxShadow: scrolled ? "0 4px 30px rgba(155,27,90,0.08)" : "none",
+          backgroundColor: scrolled ? "var(--header-bg-scrolled)" : "var(--header-bg)",
+          borderBottom: scrolled ? "1px solid rgba(155,27,90,0.14)" : "1px solid var(--surface-border)",
+          boxShadow: scrolled ? "0 4px 24px rgba(155,27,90,0.08)" : "none",
         }}
       >
         {/* ── SEASONAL + ANNOUNCEMENT BAR ──
@@ -96,9 +96,7 @@ export default function Header({ user, guest }: { user: SessionUser; guest: bool
             used to read as three unrelated stripes because the logo lived
             inside the top row only, leaving a dead gap above the nav. One
             spanning logo reads as a single masthead instead. */}
-        <header
-          className={cn("hidden md:block transition-all duration-500")}
-        >
+        <header className="hidden md:block">
         <div className="page-container-capped grid grid-cols-[60px_1fr] gap-x-4 items-stretch">
 
           {/* Logo — spans the search row and the nav row. 90px square was the

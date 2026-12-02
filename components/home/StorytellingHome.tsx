@@ -220,7 +220,7 @@ export function HeroCinematic({
 
   return (
     <section 
-      className="relative min-h-screen -mt-[130px] flex flex-col items-center justify-center overflow-hidden"
+      className="relative min-h-[calc(100svh-var(--header-h,130px))] flex flex-col items-center justify-center overflow-hidden"
     >
       {/* ── CINEMATIC BACKGROUND IMAGES ──
           Only the active mood and the one we're about to cross-fade into are
@@ -256,7 +256,7 @@ export function HeroCinematic({
       </div>
 
       {/* ── FOREGROUND CONTENT — LEFT ALIGNED ── */}
-      <div className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 pt-[130px] md:pt-[140px] pb-10 md:pb-16 relative z-30 flex-1 flex flex-col justify-center">
+      <div className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 pt-10 md:pt-14 pb-10 md:pb-16 relative z-30 flex-1 flex flex-col justify-center">
         <div className="flex flex-col items-start max-w-3xl text-left">
           
           {/* Eyebrow */}

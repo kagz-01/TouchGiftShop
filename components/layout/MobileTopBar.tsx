@@ -65,9 +65,9 @@ export default function MobileTopBar() {
       className="md:hidden sticky top-2 z-[55] mx-2 mt-2"
     >
       <div
-        className="flex items-center gap-2 rounded-[22px] px-2 py-1.5 border backdrop-blur-xl shadow-card"
+        className="flex items-center gap-2 rounded-[22px] px-2 py-1.5 border shadow-card"
         style={{
-          background: "var(--card-bg)",
+          backgroundColor: "var(--header-bg-scrolled)",
           borderColor: "var(--card-border)",
         }}
       >

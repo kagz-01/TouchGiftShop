@@ -374,7 +374,7 @@ export default async function HomePage() {
   const hp = siteConfig.homepage;
 
   return (
-    <div className="overflow-x-hidden">
+    <div className="overflow-x-clip">
       {/* Catch Supabase auth errors that land on the homepage (e.g. expired magic links) */}
       <Suspense fallback={null}>
         <AuthErrorRedirect />

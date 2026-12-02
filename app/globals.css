@@ -58,8 +58,8 @@ body, header, nav, section, article, aside, footer,
   --surface:        rgba(255, 255, 255, 0.5);
   --surface-border: rgba(155, 27, 90, 0.08);
   /* Sticky header fill — Header.tsx reads these directly */
-  --header-bg:          rgba(255, 255, 255, 0.90);
-  --header-bg-scrolled: rgba(255, 255, 255, 0.97);
+  --header-bg:          #ffffff;
+  --header-bg-scrolled: #ffffff;
   --text-primary:   #1A000A;
   --text-muted:     #6D5B64;
   --card-bg:        rgba(255, 255, 255, 0.72);
@@ -86,8 +86,8 @@ body, header, nav, section, article, aside, footer,
   --bg-section-alt: #121217;
   --surface:        rgba(255, 255, 255, 0.04);
   --surface-border: rgba(255, 255, 255, 0.08);
-  --header-bg:          rgba(18, 18, 23, 0.92);
-  --header-bg-scrolled: rgba(18, 18, 23, 0.98);
+  --header-bg:          #121217;
+  --header-bg-scrolled: #121217;
   --text-primary:   #FFFFFF;
   --text-muted:     rgba(255, 255, 255, 0.65);
   --card-bg:        rgba(30, 10, 40, 0.15);
