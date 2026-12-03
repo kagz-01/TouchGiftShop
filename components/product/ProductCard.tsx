@@ -73,7 +73,7 @@ export default function ProductCard({ product, index = 0, className }: ProductCa
     <Link
       href={`/product/${product.id}`}
       onClick={handleCardClick}
-      className={cn("group block", className)}
+      className={cn("group block no-underline", className)}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >

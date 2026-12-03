@@ -13,8 +13,8 @@ export function getProductBadges(
 ): Badge[] {
   const badges: Badge[] = [];
 
-  // Best Seller — top 8 products on homepage
-  if (index < 8) {
+  // Best Seller — top 4 products
+  if (index < 4) {
     badges.push({
       label: "Best Seller",
       emoji: "🔥",
@@ -48,7 +48,7 @@ export function getProductBadges(
     badges.push({
       label: "Personalizable",
       emoji: "✨",
-      color: "bg-violet-500 text-white",
+      color: "bg-[#9B1B5A] text-white",
       priority: 4,
     });
   }

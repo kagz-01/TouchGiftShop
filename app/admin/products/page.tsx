@@ -935,7 +935,7 @@ export default function AdminProductsPage() {
                     className="absolute top-2.5 left-2.5 z-10 w-4 h-4 accent-[#9B1B5A] rounded cursor-pointer"
                   />
                   {product.image_url ? (
-                    <img src={product.image_url} alt={product.name} className="w-full h-full object-cover" />
+                    <img src={product.image_url} alt={product.name} className="w-full h-full object-contain p-1.5 bg-[#FAF7F5]" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
                       <Package className="w-12 h-12 text-gray-300" />

@@ -1,7 +1,7 @@
 export function ProductCardSkeleton() {
   return (
     <div className="bg-white rounded-2xl overflow-hidden shadow-card">
-      <div className="aspect-[4/5] bg-blush skeleton" />
+      <div className="aspect-square bg-[#F9F6F3] skeleton" />
       <div className="p-4 space-y-2">
         <div className="h-4 bg-blush rounded w-3/4 skeleton" />
         <div className="h-5 bg-gold/30 rounded w-1/3 skeleton" />

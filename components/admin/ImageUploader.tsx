@@ -89,6 +89,13 @@ export default function ImageUploader({
 
   return (
     <div className="space-y-4">
+      <div className="rounded-xl border border-[#D4A853]/40 bg-[#FAF7F5] px-3.5 py-2.5 text-[11px] text-gray-700 leading-relaxed">
+        <strong className="text-[#1A000A]">Standard Product Image Spec:</strong>{" "}
+        Recommended <span className="font-mono font-semibold text-[#9B1B5A]">1080 × 1080 px (1:1 Square, min 800×800)</span>{" "}
+        or <span className="font-mono font-semibold text-[#9B1B5A]">1080 × 1350 px (4:5 Portrait)</span> · WebP under{" "}
+        <strong>250 KB</strong> · Keep ~8–10% breathing margin around the whole product (flowers, bow &amp; packaging) so nothing is cropped on mobile or laptop.
+      </div>
+
       {/* Drag & Drop Zone */}
       <div
         onDragOver={(e) => {
@@ -150,8 +157,8 @@ export default function ImageUploader({
                   isPrimary ? "border-[#9B1B5A] ring-2 ring-[#9B1B5A]/20" : "border-stone-200"
                 }`}
               >
-                <div className="aspect-square bg-stone-50">
-                  <img src={url} alt={`Product ${idx + 1}`} className="w-full h-full object-cover" />
+                <div className="aspect-square bg-[#FAF7F5]">
+                  <img src={url} alt={`Product ${idx + 1}`} className="w-full h-full object-contain p-1" />
                 </div>
                 {isPrimary && (
                   <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#9B1B5A] text-white text-[10px] font-bold">

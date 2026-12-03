@@ -98,7 +98,7 @@ export default function ProductGallery({
       {/* Main Image Container */}
       <div className="flex-1 flex flex-col gap-4">
         <div 
-          className="relative aspect-square md:aspect-[4/3] w-full bg-white rounded-3xl overflow-hidden shadow-sm border border-surface-border cursor-zoom-in group"
+          className="relative aspect-square w-full bg-[#FAF8F5] dark:bg-zinc-900 rounded-3xl overflow-hidden shadow-sm border border-surface-border cursor-zoom-in group"
           onClick={() => setIsLightboxOpen(true)}
           onMouseMove={handleMouseMove}
           onMouseEnter={handleMouseEnter}

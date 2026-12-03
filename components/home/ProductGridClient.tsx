@@ -20,42 +20,41 @@ export function ProductCard({ product, index, categorySlug }: { product: Product
   return (
     <Link
       href={`/product/${product.slug}`}
-      className="group block animate-fade-in-up"
+      className="group block no-underline animate-fade-in-up"
       style={{ animationDelay: `${Math.min((index % 24) * 50, 400)}ms` }}
     >
-      <MotionCard className="gift-card overflow-hidden">
-        {/* Image */}
-        <div className="relative aspect-[4/5] bg-blush overflow-hidden">
+      <MotionCard className="gift-card !rounded-2xl overflow-hidden">
+        {/* Image — 1:1 square + object-contain guarantees zero cropping across 1:1, 4:5, and 3:2 photos */}
+        <div className="relative aspect-square bg-[#F9F6F3] dark:bg-zinc-900 overflow-hidden">
           <Image
             src={product.image_url || "/placeholder.svg"}
             alt={product.name}
             fill
             sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-108"
+            className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-[1.03]"
             unoptimized
           />
 
-          {/* Hover overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-brand-dark/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+          {/* Subtle bottom hover lift */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
 
           {/* Quick view */}
-          <div className="absolute bottom-3 left-3 right-3 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
-            <div className="bg-white/95 backdrop-blur-sm rounded-xl px-4 py-3.5 text-center text-xs font-bold text-brand shadow-sm">
+          <div className="hidden sm:block absolute bottom-2.5 left-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
+            <div className="bg-white/95 backdrop-blur-sm rounded-xl px-3 py-2.5 text-center text-xs font-bold text-brand shadow-sm">
               View / Buy →
             </div>
           </div>
 
-          {/* Badges */}
-          <div className="absolute top-3 left-3 flex flex-col gap-1.5">
-            {hasSale && (
-              <span className="bg-red-500 text-white text-[12px] font-bold px-2 py-1 rounded-lg shadow-sm">
+          {/* Badges — cap to 1 compact pill so bouquet blooms stay unobstructed */}
+          <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
+            {hasSale ? (
+              <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
                 SALE
               </span>
-            )}
-            {badges.map((badge) => (
+            ) : badges.slice(0, 1).map((badge) => (
               <span
                 key={badge.label}
-                className={`${badge.color} text-[12px] font-bold px-2 py-1 rounded-lg shadow-sm flex items-center gap-1`}
+                className={`${badge.color} text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1`}
               >
                 <span>{badge.emoji}</span>
                 {badge.label}
@@ -139,8 +138,10 @@ export function ProductCard({ product, index, categorySlug }: { product: Product
               </span>
             )}
             {product.size_variants && product.size_variants.length > 0 && (
-              <span className="text-[12px] font-bold bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded-full flex-shrink-0">
-                {product.size_variants.length} sizes
+              <span className="text-[11px] font-semibold bg-stone-100 text-stone-700 dark:bg-white/10 dark:text-white/80 px-2 py-0.5 rounded-full flex-shrink-0">
+                {product.size_variants.length === 1
+                  ? product.size_variants[0].name
+                  : `${product.size_variants.length} sizes`}
               </span>
             )}
           </div>
@@ -467,7 +468,7 @@ export default function ProductGridClient({
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 md:gap-5">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
             {products.map((product, index) => (
               <ProductCard key={product.id} product={product} index={index} categorySlug={category} />
             ))}

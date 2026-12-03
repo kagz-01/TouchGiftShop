@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  a {
+    text-decoration: none;
+  }
+}
+
 /* ── GLOBAL MOOD TRANSITION ──────────────────────────────────────────────────
    Smooth the brand color and background shifts when mood changes.
    ──────────────────────────────────────────────────────────────────────────── */
