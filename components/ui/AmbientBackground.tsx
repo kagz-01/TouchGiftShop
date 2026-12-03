@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useTheme } from "@/components/ui/ThemeProvider";
 import { usePathname } from "next/navigation";
 import { Gift, Heart, Sparkles, Star } from "lucide-react";
@@ -59,10 +60,28 @@ export default function AmbientBackground() {
   /* Corporate is the one route with its own identity. /admin stays on the
      consumer palette because it's an internal tool, not a branded surface. */
   const isCorporate = pathname?.startsWith("/corporate") ?? false;
-  /* Ambient motion is for the landing page only. On shop, product, checkout,
-     account and the corporate tools people are completing a task, and a loop
-     playing behind the content competes with it. The gradient stays everywhere. */
-  const showMotion = pathname === "/";
+  /* Defer mounting decorative particle & hanging-gift nodes until after initial
+     hydration so SSR and first-paint hydration stay instantaneous while keeping
+     the full interactive parallax ambient layer on `/`. */
+  const [idleReady, setIdleReady] = useState(false);
+  useEffect(() => {
+    if (pathname !== "/") {
+      setIdleReady(false);
+      return;
+    }
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const id = win.requestIdleCallback(() => setIdleReady(true), { timeout: 250 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setIdleReady(true), 120);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
+
+  const showMotion = pathname === "/" && idleReady;
   const P = isCorporate ? PALETTE.corporate : PALETTE.consumer;
   const pick = <T,>(dark: T, light: T) => (isDark ? dark : light);
   
@@ -90,16 +109,15 @@ export default function AmbientBackground() {
     { left: 88, length: 28, z: 1.0, emoji: "🛍️", delay: 0.5 },
   ];
 
-  // Dense central cluster of particles (forming a slightly arched band) to match inspiration
+  // Balanced particle arch — 32 lightweight GPU nodes keep the exact glow band
+  // without bloating DOM/hydration overhead.
   const particles = (() => {
     const rand = mulberry32(0x7a3f9c1d);
-    return Array.from({ length: 80 }).map(() => {
+    return Array.from({ length: 32 }).map(() => {
       const left = rand() * 100;
-      // Arch equation: highest in the middle (50%), lowest at the edges (0%, 100%)
-      // Base top is ~30%. At edges it goes down to ~45%.
-      const archOffset = Math.pow((left - 50) / 50, 2) * 15; // 0 at center, 15 at edges
-      const top = 25 + archOffset + (rand() * 15 - 7.5); // Spread of 15vh
-      const size = 1 + rand() * 4;
+      const archOffset = Math.pow((left - 50) / 50, 2) * 15;
+      const top = 25 + archOffset + (rand() * 15 - 7.5);
+      const size = 1.5 + rand() * 3.5;
       return { left, top, size, delay: rand() * 5, dur: 2 + rand() * 4 };
     });
   })();
@@ -132,13 +150,11 @@ export default function AmbientBackground() {
       {fallingItems.map((item, i) => {
         const Icon = item.Icon;
         const scale = 0.5 + (item.z * 0.7); // 0.5 to 1.2
-        const opacity = 0.2 + (item.z * 0.6); // 0.2 to 0.8
-        const blur = (1 - item.z) * 4; // 0px to 4px
+        const opacity = 0.25 + (item.z * 0.55); // 0.25 to 0.8
         const trailWidth = item.z > 0.7 ? "2px" : "1px";
         
         const trailColor = pick(P.trailDark, P.trailLight);
         const iconColor = pick(P.iconDark, P.iconLight);
-        const dropShadow = `drop-shadow(0 0 ${isDark ? 10 : 8}px ${pick(P.glowDark, P.glowLight)})`;
 
         return (
           <div
@@ -150,10 +166,10 @@ export default function AmbientBackground() {
               width: trailWidth,
               height: `${item.length}vh`,
               opacity,
-              filter: `blur(${blur}px)`,
               background: `linear-gradient(to bottom, transparent, ${trailColor}, ${iconColor})`,
               animation: `star-fall ${item.duration}s linear ${item.delay}s infinite`,
-              transform: `translateY(-10vh)`, // Initial state before animation
+              transform: `translateY(-10vh)`,
+              willChange: "transform",
             }}
           >
             {/* The attached Icon at the tip of the string */}
@@ -163,7 +179,6 @@ export default function AmbientBackground() {
               left: "50%",
               transform: `translateX(-50%) scale(${scale})`,
               color: iconColor,
-              filter: dropShadow,
             }} className="flex items-center justify-center">
               <Icon size={24} strokeWidth={item.z > 0.7 ? 2 : 1.5} />
             </div>
@@ -176,15 +191,11 @@ export default function AmbientBackground() {
       <div className="parallax-amb absolute inset-0 hidden md:block motion-reduce:hidden">
       {hangingItems.map((item, i) => {
         const scale = 0.5 + (item.z * 0.7);
-        const opacity = 0.4 + (item.z * 0.6);
-        const blur = (1 - item.z) * 3;
+        const opacity = 0.45 + (item.z * 0.55);
         const trailWidth = item.z > 0.7 ? "2px" : "1px";
         
         const trailColor = pick(P.hangTrailDark, P.hangTrailLight);
-        
         const monochromeFilter = pick(P.monochromeDark, P.monochromeLight);
-        
-        const dropShadow = `drop-shadow(0 0 ${isDark ? 12 : 8}px ${pick(P.glowDark, P.glowLight)})`;
 
         return (
           <div
@@ -196,10 +207,10 @@ export default function AmbientBackground() {
               width: trailWidth,
               height: `${item.length}vh`,
               opacity,
-              filter: `blur(${blur}px)`,
               background: `linear-gradient(to bottom, transparent, ${trailColor})`,
               transformOrigin: "top center",
               animation: `sway 8s ease-in-out ${item.delay}s infinite`,
+              willChange: "transform",
             }}
           >
             {/* The attached Emoji at the tip of the swaying string */}
@@ -209,7 +220,7 @@ export default function AmbientBackground() {
               left: "50%",
               transform: `translateX(-50%) scale(${scale})`,
               fontSize: "24px",
-              filter: `${monochromeFilter} ${dropShadow}`,
+              filter: monochromeFilter,
             }} className="flex items-center justify-center">
               {item.emoji}
             </div>

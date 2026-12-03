@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { Building2, Gift, Sparkles, Truck, Users, CreditCard } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 export const HOME_FAQS = [
   {
@@ -33,143 +32,36 @@ export default function KenyaGiftingGuide() {
   return (
     <section
       aria-labelledby="kenya-gifting-guide-heading"
-      className="bg-[#FAF7F5] dark:bg-[#100A0D] border-t border-surface-border py-12 lg:py-16"
+      className="bg-[#FAF7F5] dark:bg-[#100A0D] border-t border-surface-border py-10 lg:py-14"
     >
-      <div className="page-container-capped space-y-10">
+      <div className="page-container-capped space-y-6">
         <div className="max-w-3xl">
-          <p className="text-[12px] font-bold uppercase tracking-[0.25em] text-[#9B1B5A] mb-3">
+          <p className="text-[12px] font-bold uppercase tracking-[0.25em] text-[#9B1B5A] mb-2">
             Gifting Across Kenya
           </p>
           <h2
             id="kenya-gifting-guide-heading"
-            className="font-display text-3xl sm:text-4xl font-bold text-theme-heading leading-tight mb-3"
+            className="font-display text-2xl sm:text-3xl font-bold text-theme-heading leading-tight mb-2"
           >
-            Your Online Gift Shop in Nairobi &amp; Nationwide Across Kenya
+            Delivery &amp; Gifting FAQs
           </h2>
-          <p className="text-sm sm:text-base text-theme-body leading-relaxed">
-            Whether you are ordering a last-minute birthday bouquet in Nairobi, building a custom luxury
-            hamper, launching an M-Pesa group gift pool, or scaling branded corporate gift kits across
-            Kenya, TouchGift handles curation, personalization, wrapping, photo proof, and doorstep
-            dispatch in one place.
+          <p className="text-sm text-theme-body leading-relaxed">
+            Same-day dispatch from Viewpark Towers across Nairobi and next-day delivery across Kenya.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <article className="rounded-2xl bg-white dark:bg-white/5 border border-surface-border p-6 space-y-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#9B1B5A]/10 text-[#9B1B5A] flex items-center justify-center">
-              <Building2 className="w-4 h-4" />
-            </div>
-            <h3 className="font-display font-bold text-xl text-theme-heading">
-              Corporate &amp; Branded Gifting
-            </h3>
-            <p className="text-xs sm:text-sm text-theme-body leading-relaxed">
-              Reward staff milestones, onboard clients, and send branded year-end hampers with company
-              logos, custom ribbons, KRA-compliant VAT invoices, and multi-recipient Excel imports.
-            </p>
-            <Link
-              href="/corporate"
-              className="inline-block text-xs font-bold text-[#9B1B5A] hover:underline pt-1"
-            >
-              Explore Corporate Gifting →
-            </Link>
-          </article>
-
-          <article className="rounded-2xl bg-white dark:bg-white/5 border border-surface-border p-6 space-y-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#9B1B5A]/10 text-[#9B1B5A] flex items-center justify-center">
-              <Gift className="w-4 h-4" />
-            </div>
-            <h3 className="font-display font-bold text-xl text-theme-heading">
-              Custom Hampers &amp; Engraving
-            </h3>
-            <p className="text-xs sm:text-sm text-theme-body leading-relaxed">
-              Use the interactive Gift Lab to mix designer fragrances, wines &amp; spirits, fresh
-              fruits, gourmet treats, engraved mugs, and handwritten calligraphy notes into keepsake
-              boxes or artisan woven baskets.
-            </p>
-            <Link
-              href="/gift-lab"
-              className="inline-block text-xs font-bold text-[#9B1B5A] hover:underline pt-1"
-            >
-              Open Gift Lab Builder →
-            </Link>
-          </article>
-
-          <article className="rounded-2xl bg-white dark:bg-white/5 border border-surface-border p-6 space-y-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#9B1B5A]/10 text-[#9B1B5A] flex items-center justify-center">
-              <Users className="w-4 h-4" />
-            </div>
-            <h3 className="font-display font-bold text-xl text-theme-heading">
-              Group Gift Pools via M-Pesa
-            </h3>
-            <p className="text-xs sm:text-sm text-theme-body leading-relaxed">
-              Organizing a wedding, baby shower, graduation, or colleague farewell gift? Launch a
-              shared pool link so friends across Kenya and the diaspora chip in together securely.
-            </p>
-            <Link
-              href="/pool/create"
-              className="inline-block text-xs font-bold text-[#9B1B5A] hover:underline pt-1"
-            >
-              Start a Gift Pool →
-            </Link>
-          </article>
-
-          <article className="rounded-2xl bg-white dark:bg-white/5 border border-surface-border p-6 space-y-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#9B1B5A]/10 text-[#9B1B5A] flex items-center justify-center">
-              <CreditCard className="w-4 h-4" />
-            </div>
-            <h3 className="font-display font-bold text-xl text-theme-heading">
-              Instant Digital Gift Cards
-            </h3>
-            <p className="text-xs sm:text-sm text-theme-body leading-relaxed">
-              Unsure of their exact scent, size, or favourite hamper? Send an instant digital gift
-              card with custom message or schedule delivery on their exact celebration morning.
-            </p>
-            <Link
-              href="/gift-cards"
-              className="inline-block text-xs font-bold text-[#9B1B5A] hover:underline pt-1"
-            >
-              Send a Gift Card →
-            </Link>
-          </article>
-
-          <article className="rounded-2xl bg-white dark:bg-white/5 border border-surface-border p-6 space-y-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#9B1B5A]/10 text-[#9B1B5A] flex items-center justify-center">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <h3 className="font-display font-bold text-xl text-theme-heading">
-              AI Gift Finder &amp; Curated Picks
-            </h3>
-            <p className="text-xs sm:text-sm text-theme-body leading-relaxed">
-              Tell T-Gifter who you are shopping for, the occasion, and your budget in KES — get
-              tailored gift ideas paired with heartfelt messages in English or Kiswahili.
-            </p>
-            <Link
-              href="/gift-finder"
-              className="inline-block text-xs font-bold text-[#9B1B5A] hover:underline pt-1"
-            >
-              Try AI Gift Finder →
-            </Link>
-          </article>
-
-          <article className="rounded-2xl bg-white dark:bg-white/5 border border-surface-border p-6 space-y-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#9B1B5A]/10 text-[#9B1B5A] flex items-center justify-center">
-              <Truck className="w-4 h-4" />
-            </div>
-            <h3 className="font-display font-bold text-xl text-theme-heading">
-              Same-Day Nairobi &amp; Nationwide Delivery
-            </h3>
-            <p className="text-xs sm:text-sm text-theme-body leading-relaxed">
-              Direct dispatch from Viewpark Towers, Utalii Street across Nairobi (CBD, Westlands,
-              Kilimani, Karen, Kileleshwa, Runda) and next-day courier delivery to Mombasa, Kisumu,
-              Nakuru, Eldoret, and Kiambu.
-            </p>
-            <Link
-              href="/delivery"
-              className="inline-block text-xs font-bold text-[#9B1B5A] hover:underline pt-1"
-            >
-              View Delivery Zones →
-            </Link>
-          </article>
+        <div className="divide-y divide-surface-border rounded-2xl bg-white dark:bg-white/[0.04] border border-surface-border px-5 sm:px-6">
+          {HOME_FAQS.map((faq) => (
+            <details key={faq.question} className="group py-4">
+              <summary className="flex cursor-pointer items-center justify-between gap-4 list-none font-display text-base sm:text-lg font-semibold text-theme-heading">
+                <span>{faq.question}</span>
+                <ChevronDown className="w-4 h-4 shrink-0 text-brand-muted transition-transform duration-200 group-open:rotate-180" />
+              </summary>
+              <p className="mt-2.5 text-sm text-theme-body leading-relaxed pr-6">
+                {faq.answer}
+              </p>
+            </details>
+          ))}
         </div>
       </div>
     </section>

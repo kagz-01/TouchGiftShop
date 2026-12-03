@@ -16,7 +16,7 @@ import PoolGiftShowcase from "@/components/home/PoolGiftShowcase";
 import VisitUs from "@/components/home/VisitUs";
 import SmartReorderBanner from "@/components/discovery/SmartReorderBanner";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
-import { MobileGiftRail, QuickGiftFAB } from "@/components/home/MobileGiftRail";
+import { MobileGiftRail } from "@/components/home/MobileGiftRail";
 import { createClient } from "@supabase/supabase-js";
 import type { Product } from "@/lib/types";
 import { optimizeProductImagesList, optimizeImageUrl } from "@/lib/image-url";
@@ -182,6 +182,7 @@ type CategoryTile = {
  */
 async function getCategoryTiles(): Promise<CategoryTile[]> {
   const wanted = [
+    "flowers",
     "fruits",
     "gift-sets",
     "perfumes",
@@ -226,6 +227,7 @@ async function getCategoryTiles(): Promise<CategoryTile[]> {
   }
 
   const categoryMeta: Record<string, { displayName: string; badge?: string }> = {
+    "flowers": { displayName: "Fresh Flowers", badge: "Same-Day 🌸" },
     "fruits": { displayName: "Fresh Fruits", badge: "New 🍎" },
     "gift-sets": { displayName: "Gift Sets & Hampers", badge: "Curated" },
     "perfumes": { displayName: "Designer Fragrances", badge: "Authentic" },
@@ -303,14 +305,14 @@ async function getFeaturedProducts() {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  const [trending, lastMinute, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles] =
+  const [trending, lastMinute, flowers, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles] =
     await Promise.all([
       supabase
         .from("products")
         .select("*")
         .eq("in_stock", true)
         .order("created_at", { ascending: false })
-        .limit(10)
+        .limit(8)
         .then((r) => (r.data ?? []) as Product[]),
 
       // "Last Minute" reads as "the most gift you can get inside the budget,
@@ -321,14 +323,14 @@ async function getFeaturedProducts() {
         .eq("in_stock", true)
         .lte("price", 3000)
         .order("price", { ascending: false })
-        .limit(10)
+        .limit(8)
         .then((r) => (r.data ?? []) as Product[]),
 
-      // Perfumes are 51% of the in-stock catalogue, so they get a column in the
-      // first product moment under the hero rather than a slot further down.
-      getByCategory("perfumes", 10),
-      getByCategory("gift-sets", 10),
-      getByCategory("fruits", 10),
+      getByCategory("flowers", 8),
+      // Perfumes are a core part of the in-stock catalogue, so they keep a dedicated showcase.
+      getByCategory("perfumes", 8),
+      getByCategory("gift-sets", 8),
+      getByCategory("fruits", 8),
 
       // Count + price floor drive the sub-headline, so the copy can't go stale
       // when stock or pricing changes.
@@ -359,16 +361,16 @@ async function getFeaturedProducts() {
       getCategoryTiles(),
     ]);
 
-  [trending, lastMinute, perfume, giftSets, fruits].forEach((list) =>
+  [trending, lastMinute, flowers, perfume, giftSets, fruits].forEach((list) =>
     optimizeProductImagesList(list)
   );
 
-  return { trending, lastMinute, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles };
+  return { trending, lastMinute, flowers, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles };
 }
 
 export default async function HomePage() {
   const [
-    { trending, lastMinute, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles },
+    { trending, lastMinute, flowers, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles },
     { config: siteConfig },
   ] = await Promise.all([getFeaturedProducts(), getSiteConfig()]);
   const hp = siteConfig.homepage;
@@ -391,13 +393,8 @@ export default async function HomePage() {
 
       {/* ═══════════════════════════════════════════
           MOBILE ONLY: Instant Gift Entry Rail (Hick's Law — 6 curated pathways)
-          Replaces the need to scroll through 9 storytelling chapters on small screens.
-          Desktop sees the full sequential narrative as-is.
           ═══════════════════════════════════════════ */}
       <MobileGiftRail />
-
-      {/* Floating "Find a Gift" FAB — appears after hero leaves mobile viewport */}
-      <QuickGiftFAB sentinelId="hero-sentinel" />
 
       {/* ═══════════════════════════════════════════
           CHAPTER 2: Immediate Discovery (desktop only — mobile uses MobileGiftRail above)
@@ -437,10 +434,11 @@ export default async function HomePage() {
               title: "Gifting Edit",
               viewAllHref: "/shop",
               products: interleave(
-                fruits.slice(0, 4),
-                perfume.slice(0, 4),
-                giftSets.slice(0, 4)
-              ).slice(0, 12),
+                flowers.slice(0, 3),
+                fruits.slice(0, 3),
+                perfume.slice(0, 3),
+                giftSets.slice(0, 3)
+              ).slice(0, 8),
               direction: "down",
               speed: 65,
             },
@@ -481,6 +479,17 @@ export default async function HomePage() {
           Hampers ←  |  Fresh Fruits ↓  |  Perfumes →
           ═══════════════════════════════════════════ */}
       <div className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 space-y-0">
+        {flowers.length > 0 && (
+          <FeaturedRow
+            title="Fresh Flowers & Bouquets"
+            subtitle="Hand-tied roses, lilies & seasonal blooms delivered same-day across Nairobi"
+            products={flowers}
+            viewAllHref="/shop?category=flowers"
+            viewAllLabel="Shop flowers"
+            tint="warm"
+            marqueeDirection="left"
+          />
+        )}
         <FeaturedRow
           title={hp.hampersRowTitle}
           subtitle={hp.hampersRowSubtitle}

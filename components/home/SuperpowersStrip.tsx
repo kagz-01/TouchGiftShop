@@ -1,47 +1,47 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
 import { Gift, Package, Camera, Smartphone, Smile } from "lucide-react";
 
-/* The block idles while off-screen so the eight loops cost nothing. */
+/* Compact per-feature scene badge positioned left inside Figma's 2-column rows. */
 
-const SCENE = "relative rounded-xl overflow-hidden flex-none bg-gradient-to-br from-brand/[0.06] to-gold/[0.04] dark:from-brand/[0.12] dark:to-gold/[0.06]";
+const SCENE = "relative w-[96px] sm:w-[108px] h-[76px] sm:h-[84px] shrink-0 rounded-xl overflow-hidden border border-brand/10 dark:border-white/10 bg-gradient-to-br from-brand/[0.06] to-gold/[0.05] dark:from-brand/[0.14] dark:to-gold/[0.06]";
 
 function Arrow() {
   return (
-    <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" className="w-3 h-3">
+    <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" className="w-3 h-3 transition-transform duration-200 group-hover:translate-x-1">
       <path d="M1 6h10M7 2l4 4-4 4" />
     </svg>
   );
 }
 
-function FeatureCard({
-  title, desc, cta, href, delay, children,
-}: { title: string; desc: string; cta: string; href: string; delay: number; children: React.ReactNode }) {
+function FeatureRow({
+  title, desc, cta, href, children,
+}: { title: string; desc: string; cta: string; href: string; children: React.ReactNode }) {
   return (
-    <div className="h-full">
-      <Link
-        href={href}
-        style={{ transitionDelay: `${delay}ms` }}
-        className="sp-card card-theme shape-premium-card group flex h-full flex-col gap-3 p-4 pb-5 overflow-hidden transition-transform duration-500 hover:-translate-y-1.5"
-      >
-        {children}
-        <h3 className="font-display text-[17px] font-semibold leading-snug text-theme-heading">
+    <Link
+      href={href}
+      className="group flex items-center gap-4 sm:gap-5 py-5 border-b border-surface-border/80 transition-colors hover:bg-brand/[0.02] dark:hover:bg-white/[0.02] rounded-xl px-2 -mx-2"
+    >
+      {children}
+      <div className="min-w-0 flex-1">
+        <h3 className="font-display text-[17px] sm:text-[18px] font-semibold leading-snug text-theme-heading group-hover:text-brand transition-colors">
           {title}
         </h3>
-        <p className="text-[12.5px] leading-relaxed text-theme-body">{desc}</p>
-        <span className="sp-go mt-auto inline-flex items-center gap-1.5 text-[11.5px] font-semibold">
+        <p className="text-[13px] leading-relaxed text-theme-body mt-1 line-clamp-2">
+          {desc}
+        </p>
+        <span className="sp-go mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold">
           {cta} <Arrow />
         </span>
-      </Link>
-    </div>
+      </div>
+    </Link>
   );
 }
 
 /* 1 — Pool a Gift */
 function PoolScene() {
   return (
-    <div className={`${SCENE} h-[140px]`}>
+    <div className={SCENE}>
       <svg viewBox="0 0 180 140" className="w-full h-full" aria-hidden>
         {/* avatars */}
         <circle cx="30" cy="28" r="13" fill="#9B1B5A" opacity="0.9"/>
@@ -82,7 +82,7 @@ function PoolScene() {
 /* 2 — Build a Hamper */
 function HamperScene() {
   return (
-    <div className={`${SCENE} h-[140px]`}>
+    <div className={SCENE}>
       <svg viewBox="0 0 180 140" className="w-full h-full" aria-hidden>
         {/* basket body */}
         <path d="M55 95 Q55 128 90 128 Q125 128 125 95 Z" fill="white" stroke="#9B1B5A" strokeWidth="1.8"/>
@@ -109,7 +109,7 @@ function HamperScene() {
 /* 3 — AI Gift Finder */
 function FinderScene() {
   return (
-    <div className={`${SCENE} h-[140px]`}>
+    <div className={SCENE}>
       <svg viewBox="0 0 180 140" className="w-full h-full" aria-hidden>
         {/* chat bubble */}
         <rect x="14" y="18" width="90" height="30" rx="8" fill="white" className="sp-qbubble-svg" filter="url(#shadow1)"/>
@@ -138,7 +138,7 @@ function FinderScene() {
 /* 4 — Send Anonymously */
 function AnonScene() {
   return (
-    <div className={`${SCENE} h-[140px]`}>
+    <div className={SCENE}>
       <svg viewBox="0 0 180 140" className="w-full h-full" aria-hidden>
         {/* toggle */}
         <rect x="16" y="16" width="38" height="20" rx="10" fill="rgba(0,0,0,0.1)" stroke="#9B1B5A" strokeWidth="1.2"/>
@@ -162,7 +162,7 @@ function AnonScene() {
 /* 5 — Photo Proof */
 function ProofScene() {
   return (
-    <div className={`${SCENE} h-[140px]`}>
+    <div className={SCENE}>
       <svg viewBox="0 0 180 140" className="w-full h-full" aria-hidden>
         {/* package */}
         <Package x={36} y={54} size={44} color="currentColor" className="text-[#9B1B5A] dark:text-brand-light" strokeWidth={1.4} />
@@ -192,7 +192,7 @@ function ProofScene() {
 /* 6 — Gift Cards */
 function CardsScene() {
   return (
-    <div className={`${SCENE} h-[140px]`}>
+    <div className={SCENE}>
       <svg viewBox="0 0 180 140" className="w-full h-full" aria-hidden>
         {/* gift card front */}
         <g className="sp-flip3d-svg" style={{ transformOrigin: "78px 70px" }}>
@@ -232,7 +232,7 @@ function CardsScene() {
 /* 7 — Gift Subscriptions */
 function SubsScene() {
   return (
-    <div className={`${SCENE} h-[140px]`}>
+    <div className={SCENE}>
       <svg viewBox="0 0 180 140" className="w-full h-full" aria-hidden>
         {/* Calendar */}
         <rect x="20" y="22" width="64" height="58" rx="7" fill="white" stroke="#9B1B5A" strokeWidth="1.5"/>
@@ -261,7 +261,7 @@ function SubsScene() {
 /* 8 — Rewards */
 function RewardsScene() {
   return (
-    <div className={`${SCENE} h-[140px]`}>
+    <div className={SCENE}>
       <svg viewBox="0 0 180 140" className="w-full h-full" aria-hidden>
         {/* person 1 */}
         <circle cx="32" cy="70" r="18" fill="url(#personGrad1)"/>
@@ -299,11 +299,10 @@ function RewardsScene() {
 }
 
 export default function SuperpowersStrip() {
-
   return (
-    <section className="py-8 md:py-10 section-theme-c">
-      <div className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 relative z-10">
-        <div className="text-center mb-6">
+    <section className="py-10 md:py-14 section-theme-c">
+      <div className="page-container-capped relative z-10">
+        <div className="text-center mb-8 md:mb-10">
           <p className="text-brand font-bold text-xs uppercase tracking-[0.2em] mb-3">
             TouchGift Exclusives
           </p>
@@ -319,64 +318,78 @@ export default function SuperpowersStrip() {
           </p>
         </div>
 
-        <div
-          className="sp flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4 overflow-x-auto no-scrollbar snap-x-scroll pb-2 px-1"
-        >
-          <div className="min-w-[260px] max-w-[280px] sm:min-w-0 sm:max-w-none snap-start h-full">
-            <FeatureCard delay={0} href="/pool/create" title="Pool a Gift" cta="Pool a Gift"
-              desc="Everyone chips in what they can — we combine it into one extraordinary gift.">
-              <PoolScene />
-            </FeatureCard>
-          </div>
+        <div className="sp grid grid-cols-1 md:grid-cols-2 gap-x-10 lg:gap-x-14">
+          <FeatureRow
+            href="/pool/create"
+            title="Pool a Gift"
+            cta="Pool a Gift"
+            desc="Everyone chips in what they can — we combine it into one extraordinary gift."
+          >
+            <PoolScene />
+          </FeatureRow>
 
-          <div className="min-w-[260px] max-w-[280px] sm:min-w-0 sm:max-w-none snap-start h-full">
-            <FeatureCard delay={60} href="/gift-lab" title="Build a Hamper" cta="Start Building"
-              desc="Pick each piece yourself — we arrange, wrap, and ribbon it into one bespoke gift.">
-              <HamperScene />
-            </FeatureCard>
-          </div>
+          <FeatureRow
+            href="/gift-lab"
+            title="Build a Hamper"
+            cta="Start Building"
+            desc="Pick each piece yourself — we arrange, wrap, and ribbon it into one bespoke gift."
+          >
+            <HamperScene />
+          </FeatureRow>
 
-          <div className="min-w-[260px] max-w-[280px] sm:min-w-0 sm:max-w-none snap-start h-full">
-            <FeatureCard delay={120} href="/gift-finder" title="AI Gift Finder" cta="Find a Gift"
-              desc="Tell us who it's for and your budget — a 30-second quiz finds the match.">
-              <FinderScene />
-            </FeatureCard>
-          </div>
+          <FeatureRow
+            href="/gift-finder"
+            title="AI Gift Finder"
+            cta="Find a Gift"
+            desc="Tell us who it's for and your budget — a 30-second quiz finds the match."
+          >
+            <FinderScene />
+          </FeatureRow>
 
-          <div className="min-w-[260px] max-w-[280px] sm:min-w-0 sm:max-w-none snap-start h-full">
-            <FeatureCard delay={180} href="/gift-cards" title="Gift Cards" cta="Buy a Gift Card"
-              desc="Instant digital gifting — when the best choice is letting them choose.">
-              <CardsScene />
-            </FeatureCard>
-          </div>
+          <FeatureRow
+            href="/gift-cards"
+            title="Gift Cards"
+            cta="Buy a Gift Card"
+            desc="Instant digital gifting — when the best choice is letting them choose."
+          >
+            <CardsScene />
+          </FeatureRow>
 
-          <div className="min-w-[260px] max-w-[280px] sm:min-w-0 sm:max-w-none snap-start h-full">
-            <FeatureCard delay={240} href="/surprise" title="Send Anonymously" cta="Explore"
-              desc="Flip one switch and your name, price tag, and sender details all disappear.">
-              <AnonScene />
-            </FeatureCard>
-          </div>
+          <FeatureRow
+            href="/surprise"
+            title="Send Anonymously"
+            cta="Explore"
+            desc="Flip one switch and your name, price tag, and sender details all disappear."
+          >
+            <AnonScene />
+          </FeatureRow>
 
-          <div className="min-w-[260px] max-w-[280px] sm:min-w-0 sm:max-w-none snap-start h-full">
-            <FeatureCard delay={300} href="/delivery" title="Photo Proof" cta="How it works"
-              desc="We photograph your wrapped gift and send it to you before it leaves for delivery.">
-              <ProofScene />
-            </FeatureCard>
-          </div>
+          <FeatureRow
+            href="/delivery"
+            title="Photo Proof"
+            cta="How it works"
+            desc="We photograph your wrapped gift and send it to you before it leaves for delivery."
+          >
+            <ProofScene />
+          </FeatureRow>
 
-          <div className="min-w-[260px] max-w-[280px] sm:min-w-0 sm:max-w-none snap-start h-full">
-            <FeatureCard delay={360} href="/subscriptions" title="Gift Subscriptions" cta="Set It Up"
-              desc="Set the date once — we auto-send a gift every birthday and anniversary after.">
-              <SubsScene />
-            </FeatureCard>
-          </div>
+          <FeatureRow
+            href="/subscriptions"
+            title="Gift Subscriptions"
+            cta="Set It Up"
+            desc="Set the date once — we auto-send a gift every birthday and anniversary after."
+          >
+            <SubsScene />
+          </FeatureRow>
 
-          <div className="min-w-[260px] max-w-[280px] sm:min-w-0 sm:max-w-none snap-start h-full">
-            <FeatureCard delay={420} href="/referrals" title="Rewards" cta="Get Your Code"
-              desc="Share your code — when a friend orders, you both earn 1,000 points toward a future gift.">
-              <RewardsScene />
-            </FeatureCard>
-          </div>
+          <FeatureRow
+            href="/referrals"
+            title="Rewards"
+            cta="Get Your Code"
+            desc="Share your code — when a friend orders, you both earn 1,000 points toward a future gift."
+          >
+            <RewardsScene />
+          </FeatureRow>
         </div>
       </div>
 

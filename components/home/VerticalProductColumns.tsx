@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Gift, Pause, Play } from "lucide-react";
@@ -32,13 +32,15 @@ interface VerticalProductColumnsProps {
 function ProductCard({
   product,
   onHover,
+  lazy = false,
 }: {
   product: Product;
   onHover: (hovered: boolean) => void;
+  lazy?: boolean;
 }) {
   return (
     <Link
-      href={`/product/${product.id}`}
+      href={`/product/${product.slug || product.id}`}
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
       onFocus={() => onHover(true)}
@@ -62,6 +64,8 @@ function ProductCard({
             alt={product.name}
             fill
             sizes="(min-width: 768px) 144px, 112px"
+            loading={lazy ? "lazy" : "eager"}
+            decoding="async"
             className="object-cover group-hover/card:scale-110 transition-transform duration-700 ease-out"
           />
         ) : (
@@ -104,7 +108,10 @@ function ScrollingColumn({
 
   const paused = globalPaused || colHovered || cardHovered;
   const speed = col.speed ?? 60;
-  const loopItems = [...col.products, ...col.products];
+  // Cap each column at 6 distinct products (12 looped) to cut SSR DOM nodes
+  // and image decode overhead in half while keeping seamless infinite motion.
+  const baseItems = col.products.slice(0, 6);
+  const loopItems = [...baseItems, ...baseItems];
   const animClass =
     col.direction === "up"
       ? "animate-marquee-vertical-reverse"
@@ -132,7 +139,7 @@ function ScrollingColumn({
       {/* Scrolling viewport */}
       <div
         className="relative overflow-hidden -mx-2 px-2"
-        style={{ height }}
+        style={{ height, contain: "layout paint" }}
       >
         {/* Top + bottom fade masks */}
         <div className="absolute top-0 inset-x-0 h-10 bg-gradient-to-b from-white/60 dark:from-black/30 to-transparent z-10 pointer-events-none" />
@@ -155,7 +162,7 @@ function ScrollingColumn({
             // pause when any of: global, col-hovered, card-hovered
             paused && "[animation-play-state:paused]",
           )}
-          style={{ animationDuration: `${speed}s` }}
+          style={{ animationDuration: `${speed}s`, willChange: "transform" }}
           aria-hidden="true"
         >
           {loopItems.map((product, i) => (
@@ -163,6 +170,7 @@ function ScrollingColumn({
               key={`${product.id}-${i}`}
               product={product}
               onHover={setCardHovered}
+              lazy={i >= baseItems.length || i >= 3}
             />
           ))}
         </div>
@@ -178,12 +186,7 @@ export default function VerticalProductColumns({
   sectionEyebrow,
   sectionSub,
 }: VerticalProductColumnsProps) {
-  const [mounted, setMounted] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   return (
     <section
@@ -232,19 +235,17 @@ export default function VerticalProductColumns({
           </div>
         )}
 
-        {/* Responsive column grid */}
-        {mounted && (
-          <div className="grid gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-            {columns.map((col, colIdx) => (
-              <ScrollingColumn
-                key={colIdx}
-                col={col}
-                height={height}
-                globalPaused={isPaused}
-              />
-            ))}
-          </div>
-        )}
+        {/* Responsive column grid — renders synchronously in SSR so products never wait on hydration */}
+        <div className="grid gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+          {columns.map((col, colIdx) => (
+            <ScrollingColumn
+              key={colIdx}
+              col={col}
+              height={height}
+              globalPaused={isPaused}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
