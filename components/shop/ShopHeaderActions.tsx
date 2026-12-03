@@ -93,9 +93,9 @@ export default function ShopHeaderActions() {
         <div
           role="menu"
           aria-label="Menu"
-          className="absolute right-0 top-full mt-2 z-10 w-60 rounded-2xl border p-1.5 backdrop-blur-xl shadow-[0_16px_40px_rgba(0,0,0,0.18)]"
+          className="absolute right-0 top-full mt-2 z-50 w-60 rounded-2xl border p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.18)]"
           style={{
-            background: "var(--card-bg)",
+            backgroundColor: "var(--header-bg-scrolled)",
             borderColor: "var(--card-border)",
           }}
         >

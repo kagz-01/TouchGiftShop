@@ -6,24 +6,20 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { categoryIcon, categoryActiveStyle } from "@/components/shop/CategoryIcons";
 import { useShopCategories } from "@/components/shop/useShopCategories";
-import { getSubFilters, groupSubFilters } from "@/components/shop/subfilter-registry";
-import { useTheme } from "@/components/ui/ThemeProvider";
+import { getSubFilters } from "@/components/shop/subfilter-registry";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   SORT_OPTIONS,
   BUDGET_PRESETS,
-  formatPrice,
   buildCategoryTabs,
 } from "@/components/shop/filter-constants";
 import {
   ArrowUpDown,
-  Banknote,
   SlidersHorizontal,
   Star,
   Percent,
   Tag,
-  Clock,
   X,
   Check,
   ChevronDown,
@@ -232,16 +228,23 @@ function BarChip({
 
 /* ── Top refine rail — universal filters (Sort/Budget/On Sale/New/Custom) ────
    Category sub-types are NOT here: tapping a bottom category chip drops down
-   its own chooser (see ShopBottomBar). */
+/* ── Top Sticky Category + Refine Rail (Mobile & Tablet) ────────────────────
+   Puts 1-tap category browsing, contextual sub-filters, Sort, and unified
+   Filters directly inside the sticky shop header so products appear right away
+   with zero bottom-bar clutter or interrupting picker dialogs. */
 
-type SheetKind = "sort" | "budget" | "new" | "more" | null;
+type SheetKind = "sort" | "filters" | null;
 
 export function ShopRefineRail() {
   const { searchParams, pushParams, toggleParam } = useShopParamNav();
+  const categories = useShopCategories();
+  const catRowRef = useRef<HTMLDivElement>(null);
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [customMin, setCustomMin] = useState("");
   const [customMax, setCustomMax] = useState("");
 
+  const activeCategory = searchParams.get("category") ?? "";
+  const activeSubValue = searchParams.get("subcat") || searchParams.get("tag") || "";
   const activeSort = searchParams.get("sort") ?? "";
   const activeOnSale = searchParams.get("onSale") ?? "";
   const activePersonalizable = searchParams.get("personalizable") ?? "";
@@ -250,18 +253,29 @@ export function ShopRefineRail() {
   const activeMaxPrice = searchParams.get("maxPrice") ?? "";
   const activeMinRating = searchParams.get("minRating") ?? "";
 
-  const hasPriceFilter = activeMinPrice || activeMaxPrice;
-  const budgetLabel = hasPriceFilter
-    ? activeMinPrice && !activeMaxPrice
-      ? `${formatPrice(Number(activeMinPrice))}+`
-      : !activeMinPrice && activeMaxPrice
-      ? `Up to ${formatPrice(Number(activeMaxPrice))}`
-      : `${formatPrice(Number(activeMinPrice))} – ${formatPrice(Number(activeMaxPrice))}`
-    : "Budget";
+  const tabs = buildCategoryTabs(categories);
+  const activeTab = tabs.find((t) => t.slug === activeCategory);
+  const activeSubs = activeCategory ? getSubFilters(activeCategory) : [];
+
+  const hasPriceFilter = Boolean(activeMinPrice || activeMaxPrice);
   const sortLabel = activeSort
     ? SORT_OPTIONS.find((o) => o.value === activeSort)?.label ?? "Sort"
     : "Sort";
-  const moreCount = activeMinRating ? 1 : 0;
+
+  const activeFilterCount =
+    (hasPriceFilter ? 1 : 0) +
+    (activeOnSale === "1" ? 1 : 0) +
+    (activePersonalizable === "1" ? 1 : 0) +
+    (activeNew ? 1 : 0) +
+    (activeMinRating ? 1 : 0);
+
+  // Keep the selected category chip visible without manual scrolling.
+  useEffect(() => {
+    const row = catRowRef.current;
+    if (!row) return;
+    const el = row.querySelector<HTMLElement>('[data-active="true"]');
+    el?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }, [activeCategory]);
 
   function isPresetActive(min: number, max: number | null) {
     const curMin = activeMinPrice ? Number(activeMinPrice) : 0;
@@ -274,8 +288,37 @@ export function ShopRefineRail() {
       className="border-t"
       style={{ background: "var(--surface)", borderColor: "var(--surface-border)" }}
     >
+      {/* Row 1: 1-tap category strip */}
       <div
-        className="flex gap-1.5 overflow-x-auto scrollbar-hide px-4 py-2"
+        ref={catRowRef}
+        className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide px-4 pt-2 pb-1.5"
+        style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+        aria-label="Shop categories"
+      >
+        {tabs.map((cat, index) => {
+          const isActive = activeCategory === cat.slug;
+          return (
+            <BarChip
+              key={cat.slug || "all"}
+              active={isActive}
+              activeClassName={categoryActiveStyle(cat.slug)}
+              data-active={isActive}
+              staggerDelay={index * 0.025}
+              onClick={() => pushParams({ category: cat.slug || null, subcat: null, tag: null })}
+              aria-pressed={isActive}
+            >
+              <span className="flex items-center [&>svg]:w-3.5 [&>svg]:h-3.5">
+                {categoryIcon(cat.slug)}
+              </span>
+              <span className="max-w-[120px] truncate">{cat.name}</span>
+            </BarChip>
+          );
+        })}
+      </div>
+
+      {/* Row 2: Sort, unified Filters button, and 1-tap contextual sub-filters */}
+      <div
+        className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide px-4 pb-2"
         style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
         aria-label="Refine products"
       >
@@ -285,64 +328,60 @@ export function ShopRefineRail() {
           aria-label={`Sort: ${sortLabel}`}
         >
           <ArrowUpDown className="w-3.5 h-3.5" />
-          <span className="max-w-[84px] truncate">{sortLabel}</span>
+          <span className="max-w-[90px] truncate">{sortLabel}</span>
           <ChevronDown className="w-3 h-3" />
         </BarChip>
 
         <BarChip
-          active={!!hasPriceFilter}
-          onClick={() => setSheet("budget")}
-          aria-label={`Budget: ${budgetLabel}`}
-        >
-          <Banknote className="w-3.5 h-3.5" />
-          <span className="max-w-[110px] truncate">{budgetLabel}</span>
-          <ChevronDown className="w-3 h-3" />
-        </BarChip>
-
-        <BarChip
-          active={activeOnSale === "1"}
-          onClick={() => toggleParam("onSale", "1")}
-          aria-pressed={activeOnSale === "1"}
-        >
-          <Percent className="w-3.5 h-3.5" />
-          On Sale
-        </BarChip>
-
-        <BarChip
-          active={!!activeNew}
-          onClick={() => setSheet("new")}
-          aria-label={`New arrivals: ${activeNew || "off"}`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          {activeNew === "30d" ? "New 30d" : activeNew === "7d" ? "New 7d" : "New"}
-          <ChevronDown className="w-3 h-3" />
-        </BarChip>
-
-        <BarChip
-          active={activePersonalizable === "1"}
-          onClick={() => toggleParam("personalizable", "1")}
-          aria-pressed={activePersonalizable === "1"}
-        >
-          <Tag className="w-3.5 h-3.5" />
-          Custom
-        </BarChip>
-
-        <BarChip
-          active={moreCount > 0}
-          onClick={() => setSheet("more")}
-          aria-label={`More filters${moreCount > 0 ? `, ${moreCount} active` : ""}`}
+          active={activeFilterCount > 0}
+          onClick={() => setSheet("filters")}
+          aria-label={`Filters${activeFilterCount > 0 ? `, ${activeFilterCount} active` : ""}`}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
-          More
-          {moreCount > 0 && (
-            <span className="ml-0.5 min-w-4 h-4 px-0.5 bg-white text-brand text-[12px] font-bold rounded-full flex items-center justify-center">
-              {moreCount}
+          <span>Filters</span>
+          {activeFilterCount > 0 && (
+            <span className="ml-0.5 min-w-4 h-4 px-1 bg-white text-brand text-[11px] font-bold rounded-full flex items-center justify-center">
+              {activeFilterCount}
             </span>
           )}
         </BarChip>
+
+        {activeSubs.length > 0 && (
+          <>
+            <span
+              className="w-px h-4 shrink-0 mx-0.5 bg-gray-200 dark:bg-white/15"
+              aria-hidden="true"
+            />
+            <BarChip
+              active={!activeSubValue}
+              onClick={() => pushParams({ subcat: null, tag: null })}
+              aria-pressed={!activeSubValue}
+            >
+              All {activeTab?.name ?? "Items"}
+            </BarChip>
+            {activeSubs.map((sub) => {
+              const isSubActive = activeSubValue === sub.value;
+              return (
+                <BarChip
+                  key={`${sub.param}:${sub.value}`}
+                  active={isSubActive}
+                  onClick={() =>
+                    pushParams({
+                      subcat: sub.param === "subcat" && !isSubActive ? sub.value : null,
+                      tag: sub.param === "tag" && !isSubActive ? sub.value : null,
+                    })
+                  }
+                  aria-pressed={isSubActive}
+                >
+                  {sub.label}
+                </BarChip>
+              );
+            })}
+          </>
+        )}
       </div>
 
-      {/* ── Sheets ── */}
+      {/* ── Sort sheet ── */}
       <Sheet open={sheet === "sort"} onClose={() => setSheet(null)} title="Sort by">
         <div className="space-y-1">
           {[{ label: "Default", value: "" }, ...SORT_OPTIONS].map((o) => (
@@ -359,20 +398,58 @@ export function ShopRefineRail() {
         </div>
       </Sheet>
 
-      <Sheet open={sheet === "budget"} onClose={() => setSheet(null)} title="Budget">
+      {/* ── Unified Filters sheet ── */}
+      <Sheet open={sheet === "filters"} onClose={() => setSheet(null)} title="Filter gifts">
+        {/* Highlights */}
+        <p className="text-[12px] font-bold uppercase tracking-wider text-gray-400 mb-2">
+          Highlights
+        </p>
+        <div className="flex flex-wrap gap-2 mb-5">
+          <button
+            type="button"
+            onClick={() => toggleParam("onSale", "1")}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all",
+              activeOnSale === "1"
+                ? "bg-brand border-brand text-white shadow-sm"
+                : "bg-gray-50 dark:bg-white/5 border-transparent text-gray-700 dark:text-gray-300"
+            )}
+          >
+            <Percent className="w-3.5 h-3.5" />
+            On Sale
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleParam("personalizable", "1")}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all",
+              activePersonalizable === "1"
+                ? "bg-brand border-brand text-white shadow-sm"
+                : "bg-gray-50 dark:bg-white/5 border-transparent text-gray-700 dark:text-gray-300"
+            )}
+          >
+            <Tag className="w-3.5 h-3.5" />
+            Personalizable
+          </button>
+        </div>
+
+        {/* Budget */}
+        <p className="text-[12px] font-bold uppercase tracking-wider text-gray-400 mb-2">
+          Budget
+        </p>
         <div className="grid grid-cols-2 gap-2">
           {BUDGET_PRESETS.map((preset) => {
             const isActive = isPresetActive(preset.min, preset.max);
             return (
               <button
                 key={preset.label}
-                onClick={() => {
+                type="button"
+                onClick={() =>
                   pushParams({
-                    minPrice: preset.min > 0 ? String(preset.min) : null,
-                    maxPrice: preset.max !== null ? String(preset.max) : null,
-                  });
-                  setSheet(null);
-                }}
+                    minPrice: isActive || preset.min <= 0 ? null : String(preset.min),
+                    maxPrice: isActive || preset.max === null ? null : String(preset.max),
+                  })
+                }
                 className={cn(
                   "px-3 py-2.5 rounded-xl text-xs font-bold transition-all border",
                   isActive
@@ -386,7 +463,7 @@ export function ShopRefineRail() {
           })}
         </div>
 
-        <div className="flex items-center gap-2 mt-4">
+        <div className="flex items-center gap-2 mt-3 mb-5">
           <div className="flex-1 relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">
               KSh
@@ -413,6 +490,7 @@ export function ShopRefineRail() {
             />
           </div>
           <button
+            type="button"
             onClick={() => {
               pushParams({
                 minPrice: customMin ? String(customMin) : null,
@@ -429,40 +507,36 @@ export function ShopRefineRail() {
           </button>
         </div>
 
-        {hasPriceFilter && (
-          <button
-            onClick={() => {
-              pushParams({ minPrice: null, maxPrice: null });
-              setSheet(null);
-            }}
-            className="mt-3 w-full py-2.5 rounded-xl text-xs font-bold text-brand bg-brand/10 hover:bg-brand/20 transition-colors"
-          >
-            Clear budget
-          </button>
-        )}
-      </Sheet>
-
-      <Sheet open={sheet === "new"} onClose={() => setSheet(null)} title="New arrivals">
-        <div className="space-y-1">
+        {/* New Arrivals */}
+        <p className="text-[12px] font-bold uppercase tracking-wider text-gray-400 mb-2">
+          New arrivals
+        </p>
+        <div className="flex gap-2 mb-5">
           {[
-            { label: "Off", value: "" },
+            { label: "Any time", value: "" },
             { label: "Last 7 days", value: "7d" },
             { label: "Last 30 days", value: "30d" },
-          ].map((o) => (
-            <SheetOption
-              key={o.value || "off"}
-              active={activeNew === o.value}
-              label={o.label}
-              onClick={() => {
-                pushParams({ newArrivals: o.value || null });
-                setSheet(null);
-              }}
-            />
-          ))}
+          ].map((o) => {
+            const isActive = activeNew === o.value;
+            return (
+              <button
+                key={o.value || "any"}
+                type="button"
+                onClick={() => pushParams({ newArrivals: o.value || null })}
+                className={cn(
+                  "px-3.5 py-2 rounded-xl text-xs font-bold border transition-all",
+                  isActive
+                    ? "bg-brand border-brand text-white shadow-sm"
+                    : "bg-gray-50 dark:bg-white/5 border-transparent text-gray-700 dark:text-gray-300"
+                )}
+              >
+                {o.label}
+              </button>
+            );
+          })}
         </div>
-      </Sheet>
 
-      <Sheet open={sheet === "more"} onClose={() => setSheet(null)} title="More filters">
+        {/* Minimum rating */}
         <p className="text-[12px] font-bold uppercase tracking-wider text-gray-400 mb-2">
           Minimum rating
         </p>
@@ -472,6 +546,7 @@ export function ShopRefineRail() {
             return (
               <button
                 key={r}
+                type="button"
                 onClick={() => toggleParam("minRating", String(r))}
                 className={cn(
                   "flex items-center gap-1 px-4 py-2.5 rounded-xl text-sm font-bold transition-all border",
@@ -486,159 +561,28 @@ export function ShopRefineRail() {
           })}
         </div>
 
-        <button
-          onClick={() => {
-            pushParams({
-              sort: null,
-              onSale: null,
-              newArrivals: null,
-              personalizable: null,
-              minPrice: null,
-              maxPrice: null,
-              minRating: null,
-              subcat: null,
-              tag: null,
-            });
-            setSheet(null);
-          }}
-          className="mt-5 w-full py-2.5 rounded-xl text-xs font-bold text-brand bg-brand/10 hover:bg-brand/20 transition-colors"
-        >
-          Reset all filters
-        </button>
-      </Sheet>
-    </div>
-  );
-}
-
-/* ── Bottom bar — primary categories in the thumb zone ──────────────────────
-   Categories with registry entries (see subfilter-registry.ts) drop down a
-   chooser on tap — "All Fragrances" / "For Him" / … — and the category
-   applies only when an option is picked. Sub-less categories filter directly.
-   Cart moved up to the sticky shop header (ShopHeaderActions). */
-
-export function ShopBottomBar() {
-  const { searchParams, pushParams } = useShopParamNav();
-  const categories = useShopCategories();
-  const { theme } = useTheme();
-  const rowRef = useRef<HTMLDivElement>(null);
-  const [pickerSlug, setPickerSlug] = useState<string | null>(null);
-
-  const activeCategory = searchParams.get("category") ?? "";
-  const activeSubValue = searchParams.get("subcat") || searchParams.get("tag") || "";
-  const tabs = buildCategoryTabs(categories);
-
-  const pickerTab = pickerSlug !== null ? tabs.find((t) => t.slug === pickerSlug) : undefined;
-  const pickerGroups = groupSubFilters(getSubFilters(pickerSlug));
-  // Options only highlight when the sheet is for the category already applied.
-  const subsMatchCategory = pickerSlug !== null && activeCategory === pickerSlug;
-  // "All X" is the natural selection when this category's sheet is open
-  // and no category (or this one) is currently applied.
-  const allSelected = !activeSubValue && (subsMatchCategory || !activeCategory);
-
-  // Keep the active category chip in view — the row scrolls as stock grows.
-  useEffect(() => {
-    const row = rowRef.current;
-    if (!row) return;
-    const el = row.querySelector<HTMLElement>('[data-active="true"]');
-    el?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-  }, [activeCategory]);
-
-  function chooseCategory(slug: string) {
-    // A sub-filter from the previous category must not leak into the new one
-    // (?category=flowers&subcat=wine is an empty grid).
-    pushParams({ category: slug || null, subcat: null, tag: null });
-  }
-
-  return (
-    <div className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] inset-x-3 z-40">
-      <div
-        className={cn(
-          "flex items-center gap-1.5 rounded-[26px] p-1.5 border backdrop-blur-xl transition-all duration-500",
-          theme === "dark"
-            ? "bg-[rgba(12,12,26,0.88)] border-white/10 shadow-[0_8px_32px_rgba(155,27,90,0.3)]"
-            : "bg-white/90 border-[rgba(155,27,90,0.1)] shadow-card"
+        {(activeFilterCount > 0 || activeSort || activeSubValue) && (
+          <button
+            type="button"
+            onClick={() => {
+              pushParams({
+                sort: null,
+                onSale: null,
+                newArrivals: null,
+                personalizable: null,
+                minPrice: null,
+                maxPrice: null,
+                minRating: null,
+                subcat: null,
+                tag: null,
+              });
+              setSheet(null);
+            }}
+            className="mt-5 w-full py-2.5 rounded-xl text-xs font-bold text-brand bg-brand/10 hover:bg-brand/20 transition-colors"
+          >
+            Reset all filters
+          </button>
         )}
-      >
-        <div
-          ref={rowRef}
-          className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto scrollbar-hide px-1 py-0.5"
-          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-          aria-label="Shop categories"
-        >
-          {tabs.map((cat, index) => {
-            const isActive = activeCategory === cat.slug;
-            const hasDropdown = getSubFilters(cat.slug).length > 0;
-            return (
-              <BarChip
-                key={cat.slug || "all"}
-                active={isActive}
-                activeClassName={categoryActiveStyle(cat.slug)}
-                data-active={isActive}
-                staggerDelay={index * 0.05}
-                onClick={() => (hasDropdown ? setPickerSlug(cat.slug) : chooseCategory(cat.slug))}
-                aria-pressed={isActive}
-                aria-haspopup={hasDropdown ? "dialog" : undefined}
-                aria-expanded={hasDropdown ? pickerSlug === cat.slug : undefined}
-                title={cat.name}
-              >
-                <span className="flex items-center [&>svg]:w-4 [&>svg]:h-4">
-                  {categoryIcon(cat.slug)}
-                </span>
-                <span className="max-w-[110px] truncate">{cat.name}</span>
-                {hasDropdown && (
-                  <ChevronDown
-                    className={cn(
-                      "w-3 h-3 -mr-1 opacity-70 transition-transform duration-300 ease-out",
-                      pickerSlug === cat.slug && "rotate-180"
-                    )}
-                  />
-                )}
-              </BarChip>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ── Category chooser — dropped down by chips that have registry entries ── */}
-      <Sheet
-        open={pickerSlug !== null}
-        onClose={() => setPickerSlug(null)}
-        title={pickerTab?.name ?? "Category"}
-      >
-        <SheetOption
-          active={allSelected}
-          label={pickerTab?.slug ? `All ${pickerTab.name}` : "All Gifts"}
-          onClick={() => {
-            if (pickerSlug) chooseCategory(pickerSlug);
-            setPickerSlug(null);
-          }}
-        />
-        {pickerGroups.map((group, gi) => (
-          <div key={group.name ?? `g${gi}`} className="mt-3">
-            {group.name && (
-              <p className="px-1 mb-1.5 text-[12px] font-bold uppercase tracking-wider text-gray-400">
-                {group.name}
-              </p>
-            )}
-            <div className="space-y-1">
-              {group.items.map((f) => (
-                <SheetOption
-                  key={`${f.param}:${f.value}`}
-                  active={subsMatchCategory && activeSubValue === f.value}
-                  label={f.label}
-                  onClick={() => {
-                    pushParams({
-                      category: pickerSlug,
-                      subcat: f.param === "subcat" ? f.value : null,
-                      tag: f.param === "tag" ? f.value : null,
-                    });
-                    setPickerSlug(null);
-                  }}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
       </Sheet>
     </div>
   );

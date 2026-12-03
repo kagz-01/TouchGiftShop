@@ -76,6 +76,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   return {
     title: product.seo_title || `${product.name} — Kenya Gift Delivery`,
     description,
+    ...(product.tags && product.tags.length > 0 ? { keywords: product.tags } : {}),
     alternates: { canonical: canonicalUrl },
     openGraph: {
       title: `${product.name} | TouchGift Kenya`,
@@ -429,17 +430,6 @@ export default async function ProductPage({
                     </button>
                   ))}
                 </div>
-              </div>
-            )}
-
-            {/* Tags */}
-            {product.tags && product.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {product.tags.map((tag) => (
-                  <span key={tag} className="text-[12px] bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">
-                    {tag}
-                  </span>
-                ))}
               </div>
             )}
 

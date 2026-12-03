@@ -9,7 +9,6 @@ import Footer from "@/components/layout/Footer";
 import BottomNav from "@/components/layout/BottomNav";
 import LegalStrip from "@/components/layout/LegalStrip";
 import { showsFullFooter, isInternalCorporate, hasOwnChrome } from "@/lib/footer-paths";
-import WhatsAppFloat from "@/components/ui/WhatsAppFloat";
 import FloatingThemeToggle from "@/components/ui/FloatingThemeToggle";
 import MobileTopBar from "@/components/layout/MobileTopBar";
 import GiftChatWidget from "@/components/ai/GiftChatWidget";
@@ -89,7 +88,6 @@ export default function LayoutWrapper({
       <>
         <main className="flex-1 relative pb-20 md:pb-0">
           {children}
-          {!isAdmin && !isPortal && <WhatsAppFloat />}
           {!isAdmin && !isPortal && <GiftChatWidget />}
         </main>
         {legalStrip && <LegalStrip kraPin={kraPin ?? null} regNo={regNo ?? null} />}
@@ -131,7 +129,6 @@ export default function LayoutWrapper({
         <LegalStrip kraPin={kraPin ?? null} regNo={regNo ?? null} />
       )}
       <BottomNav />
-      <WhatsAppFloat />
       <GiftChatWidget />
       {/* Mood-aware presence toast — watches idle time and tab switching */}
       <MoodPresenceToast userName={userName} />
