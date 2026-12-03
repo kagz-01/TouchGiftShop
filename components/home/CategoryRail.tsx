@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useRef } from "react";
 import Link from "next/link";
-import { Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type CategoryTileData = {
@@ -16,24 +16,14 @@ export type CategoryTileData = {
   is18Plus?: boolean;
 };
 
-function Tile({
-  tile,
-  onHover,
-}: {
-  tile: CategoryTileData;
-  onHover: (hovered: boolean) => void;
-}) {
+function Tile({ tile }: { tile: CategoryTileData }) {
   return (
     <Link
       href={tile.href ?? `/shop?category=${tile.slug}`}
-      onMouseEnter={() => onHover(true)}
-      onMouseLeave={() => onHover(false)}
-      onFocus={() => onHover(true)}
-      onBlur={() => onHover(false)}
       className={cn(
-        "group/tile relative w-[230px] sm:w-[260px] shrink-0 overflow-hidden rounded-[1.5rem]",
-        "border border-surface-border card-theme transition-all duration-500",
-        "hover:-translate-y-1.5 hover:shadow-card-hover",
+        "group/tile snap-start relative w-[185px] sm:w-[220px] shrink-0 overflow-hidden rounded-[1.5rem]",
+        "border border-surface-border card-theme transition-all duration-300",
+        "hover:-translate-y-1.5 hover:shadow-card-hover hover:border-brand/30",
         "focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none",
         "cursor-pointer"
       )}
@@ -44,11 +34,10 @@ function Tile({
             src={tile.heroImage}
             alt={tile.heroName || tile.name}
             loading="lazy"
-            className="absolute inset-0 w-full h-full object-cover group-hover/tile:scale-110 transition-transform duration-700 ease-out"
+            className="absolute inset-0 w-full h-full object-cover group-hover/tile:scale-105 transition-transform duration-500 ease-out"
           />
         ) : null}
 
-        {/* 18+ or Special Badge */}
         {tile.is18Plus && (
           <div className="absolute top-3 right-3 z-10 px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-[12px] font-bold text-amber-400 border border-amber-400/40">
             18+ Only
@@ -60,19 +49,14 @@ function Tile({
           </div>
         )}
 
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
 
         <div className="absolute bottom-0 inset-x-0 p-4">
-          <p className="font-display font-bold text-lg text-white leading-tight mb-1 group-hover/tile:text-gold transition-colors">
+          <p className="font-display font-bold text-base sm:text-lg text-white leading-tight mb-1 group-hover/tile:text-gold transition-colors">
             {tile.name}
           </p>
           <p className="text-xs text-white/75">
             {tile.count} {tile.count === 1 ? "gift" : "gifts"}
-          </p>
-          {/* Browse hint on hover */}
-          <p className="text-xs text-gold/90 opacity-0 group-hover/tile:opacity-100 transition-opacity duration-200 mt-1 font-semibold">
-            Browse →
           </p>
         </div>
       </div>
@@ -87,74 +71,64 @@ export default function CategoryRail({
   tiles: CategoryTileData[];
   totalCount: number;
 }) {
-  const [isPaused, setIsPaused] = useState(false);
-  const [tileHovered, setTileHovered] = useState(false);
-
-  const handleTileHover = useCallback((hovered: boolean) => {
-    setTileHovered(hovered);
-  }, []);
+  const railRef = useRef<HTMLDivElement>(null);
 
   if (!tiles.length) return null;
 
-  const paused = isPaused || tileHovered;
-
-  // 3 copies to ensure smooth infinite loop across ultra-wide viewports
-  const loop = [...tiles, ...tiles, ...tiles];
+  function step(dir: -1 | 1) {
+    const el = railRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * 480, behavior: "smooth" });
+  }
 
   return (
-    <section className="py-8 md:py-10 section-theme-a relative overflow-hidden" aria-label="Gifting Categories">
-      <div className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 relative z-10">
-        <div className="flex items-end justify-between gap-6 mb-6 md:mb-8">
+    <section className="py-10 md:py-12 section-theme-a relative" aria-label="Gifting Categories">
+      <div className="page-container-capped">
+        <div className="flex items-end justify-between gap-4 mb-6">
           <div>
             <p className="text-brand font-bold text-xs uppercase tracking-[0.2em] mb-2">
-              Browse by category
+              Browse by department
             </p>
             <h2 className="font-display text-2xl md:text-3xl font-bold text-theme-heading heading-elegant">
-              Or start from the shelf.
+              Start straight from the shelf.
             </h2>
-            <p className="text-theme-body text-sm md:text-base mt-2 max-w-lg">
-              {totalCount.toLocaleString()} curated gifts across {tiles.length} categories.
-              All in stock, same-day dispatch available across Nairobi.
+            <p className="text-theme-body text-sm md:text-base mt-1.5 max-w-lg">
+              {totalCount.toLocaleString()} curated gifts across {tiles.length} departments. Click any shelf — no chasing moving tiles.
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            {/* WCAG 2.2 Carousel Pause Toggle */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setIsPaused((prev) => !prev)}
-              aria-label={isPaused ? "Play category marquee" : "Pause category marquee"}
-              className="p-2 rounded-full border border-surface-border bg-white dark:bg-white/[0.06] text-theme-body hover:text-brand transition-colors shadow-sm"
-              title={isPaused ? "Resume" : "Pause"}
+              onClick={() => step(-1)}
+              aria-label="Scroll categories left"
+              className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full border border-surface-border bg-white dark:bg-white/[0.06] text-theme-heading hover:border-brand hover:text-brand transition-colors shadow-sm"
             >
-              {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => step(1)}
+              aria-label="Scroll categories right"
+              className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full border border-surface-border bg-white dark:bg-white/[0.06] text-theme-heading hover:border-brand hover:text-brand transition-colors shadow-sm"
+            >
+              <ChevronRight className="w-4 h-4" />
             </button>
             <Link
               href="/shop"
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:text-gold transition-colors bg-white dark:bg-white/[0.06] px-4 py-2 rounded-full border border-surface-border shadow-sm flex-shrink-0"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:text-gold transition-colors bg-white dark:bg-white/[0.06] px-4 py-2.5 rounded-full border border-surface-border shadow-sm"
             >
-              Browse all →
+              All categories →
             </Link>
           </div>
         </div>
-      </div>
 
-      {/* Paused indicator */}
-      {paused && (
-        <div className="absolute top-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 bg-brand/90 text-white text-[10px] font-semibold px-2.5 py-1 rounded-full shadow pointer-events-none select-none">
-          <Pause className="w-2.5 h-2.5" />
-          paused — click to browse
-        </div>
-      )}
-
-      <div className="relative overflow-x-hidden w-[calc(100%+3rem)] md:w-[calc(100%+4rem)] -ml-6 md:-ml-8 px-6 md:px-8 [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
         <div
-          className={cn(
-            "flex gap-4 md:gap-5 pb-4 w-max whitespace-nowrap animate-marquee focus-within:[animation-play-state:paused]",
-            paused && "[animation-play-state:paused]"
-          )}
+          ref={railRef}
+          className="flex gap-3.5 sm:gap-4 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-2 -mx-1 px-1"
+          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
         >
-          {loop.map((tile, i) => (
-            <Tile key={`${tile.slug}-${i}`} tile={tile} onHover={handleTileHover} />
+          {tiles.map((tile) => (
+            <Tile key={tile.slug} tile={tile} />
           ))}
         </div>
       </div>

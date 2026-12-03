@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ShoppingBag, Target } from "lucide-react";
+import { ShoppingBag, Sparkles, Clock, Camera, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import {
   HeroCinematic,
@@ -8,22 +8,18 @@ import {
   SolutionSection,
   SocialProof,
 } from "@/components/home/StorytellingHome";
-import FeaturedRow from "@/components/home/FeaturedRow";
 import VerticalProductColumns from "@/components/home/VerticalProductColumns";
 import CategoryRail from "@/components/home/CategoryRail";
+import BoutiqueShowcase from "@/components/home/BoutiqueShowcase";
 import SuperpowersStrip from "@/components/home/SuperpowersStrip";
-import PoolGiftShowcase from "@/components/home/PoolGiftShowcase";
 import VisitUs from "@/components/home/VisitUs";
-import SmartReorderBanner from "@/components/discovery/SmartReorderBanner";
-import { ScrollReveal } from "@/components/ui/ScrollReveal";
 import { MobileGiftRail } from "@/components/home/MobileGiftRail";
 import { createClient } from "@supabase/supabase-js";
 import type { Product } from "@/lib/types";
 import { optimizeProductImagesList, optimizeImageUrl } from "@/lib/image-url";
-import { formatKsh } from "@/lib/utils";
 import { getSiteConfig } from "@/lib/site-config";
 import AuthErrorRedirect from "@/components/auth/AuthErrorRedirect";
-import KenyaGiftingGuide, { HOME_FAQS } from "@/components/seo/KenyaGiftingGuide";
+import { HOME_FAQS } from "@/components/seo/KenyaGiftingGuide";
 import JsonLd from "@/components/seo/JsonLd";
 import { SITE_URL, buildFaqSchema } from "@/lib/seo-schema";
 
@@ -383,16 +379,29 @@ export default async function HomePage() {
       </Suspense>
 
       {/* ═══════════════════════════════════════════
-          CHAPTER 1: The Emotional Hook
-          Mood-based entry + Same-day dispatch & fee transparency
+          CHAPTER 1: The Emotional Hook + Instant Trust Breaker
           ═══════════════════════════════════════════ */}
       <HeroCinematic initialSiteConfig={siteConfig} />
 
-      {/* Scroll sentinel — QuickGiftFAB watches this to know when hero has left viewport */}
-      <div id="hero-sentinel" aria-hidden="true" />
+      <div className="border-y border-surface-border bg-white/80 dark:bg-black/30 backdrop-blur-sm">
+        <div className="page-container-capped py-3 flex flex-wrap items-center justify-center sm:justify-between gap-x-6 gap-y-2 text-xs font-semibold text-theme-heading">
+          <span className="inline-flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-brand" />
+            Same-day dispatch across Nairobi
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Camera className="w-3.5 h-3.5 text-brand" />
+            Photo proof before the rider leaves
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-brand" />
+            Instant M-Pesa &amp; anonymous delivery option
+          </span>
+        </div>
+      </div>
 
       {/* ═══════════════════════════════════════════
-          MOBILE ONLY: Instant Gift Entry Rail (Hick's Law — 6 curated pathways)
+          MOBILE ONLY: Instant Gift Entry Rail
           ═══════════════════════════════════════════ */}
       <MobileGiftRail />
 
@@ -448,161 +457,91 @@ export default async function HomePage() {
       </div>
 
       {/* ═══════════════════════════════════════════
-          CHAPTER 3: The Gifting Dilemma
-          Emotional resonance: "Care shouldn't feel like work"
-          ═══════════════════════════════════════════ */}
-      <ProblemSection />
-
-      {/* ═══════════════════════════════════════════
-          CHAPTER 4: TouchGift Superpowers (USPs)
-          The solution: Pool, Hamper, Secret Santa, Anonymous, Corporate
-          ═══════════════════════════════════════════ */}
-      <SuperpowersStrip />
-
-      {/* ═══════════════════════════════════════════
-          CHAPTER 5: Collaborative Gifting Spotlight
-          Signature moat: Pool a Gift interactive budget calculator & wax seal preview
-          ═══════════════════════════════════════════ */}
-      {hp.showPoolShowcase && <PoolGiftShowcase />}
-
-      {/* ═══════════════════════════════════════════
-          CHAPTER 6: Shelf Breadth (Curated Categories)
-          Rebalanced catalog: Hampers, Scents, Office, Accessories, 18+ Spirits
+          CHAPTER 3: Shelf Breadth (Snap Category Shelf) + Interactive Boutique Collections
+          Buyers go straight from discovery to quick-buy bouquets, hampers & scents
           ═══════════════════════════════════════════ */}
       <CategoryRail
         tiles={categoryTiles}
         totalCount={categoryTiles.reduce((n, t) => n + t.count, 0)}
       />
 
-      {/* ═══════════════════════════════════════════
-          CHAPTER 7: Curated Collections (Deep Product Showcase)
-          Hampers ←  |  Fresh Fruits ↓  |  Perfumes →
-          ═══════════════════════════════════════════ */}
-      <div className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 space-y-0">
-        {flowers.length > 0 && (
-          <FeaturedRow
-            title="Fresh Flowers & Bouquets"
-            subtitle="Hand-tied roses, lilies & seasonal blooms delivered same-day across Nairobi"
-            products={flowers}
-            viewAllHref="/shop?category=flowers"
-            viewAllLabel="Shop flowers"
-            tint="warm"
-            marqueeDirection="left"
-          />
-        )}
-        <FeaturedRow
-          title={hp.hampersRowTitle}
-          subtitle={hp.hampersRowSubtitle}
-          products={giftSets}
-          viewAllHref="/shop?category=gift-sets"
-          viewAllLabel="See all"
-          tint="cool"
-          marqueeDirection="left"
-        />
-        {hp.showFruitsRow && fruits.length > 0 && (
-          <FeaturedRow
-            title={hp.fruitsRowTitle}
-            subtitle={`${fruits.length} sun-ripened varieties, hand-selected and packed today`}
-            products={fruits}
-            viewAllHref="/shop?category=fruits"
-            viewAllLabel="Shop fresh fruits"
-            tint="cool"
-            marqueeDirection="right"
-          />
-        )}
-        <FeaturedRow
-          title={hp.perfumesRowTitle}
-          subtitle={
-            perfumeStats.count > 0
-              ? `${perfumeStats.count} authentic fragrances, from ${formatKsh(perfumeStats.from)}`
-              : "Authentic designer and niche scents"
-          }
-          products={perfume}
-          viewAllHref="/shop?category=perfumes"
-          viewAllLabel="See all"
-          tint="warm"
-          marqueeDirection="right"
-        />
+      <BoutiqueShowcase
+        flowers={flowers}
+        giftSets={giftSets}
+        perfumes={perfume}
+        fruits={fruits}
+        perfumeCount={perfumeStats.count}
+        perfumeFrom={perfumeStats.from}
+        hampersTitle={hp.hampersRowTitle}
+        fruitsTitle={hp.fruitsRowTitle}
+        perfumesTitle={hp.perfumesRowTitle}
+        showFruits={hp.showFruitsRow}
+      />
+
+      {/* Ornamental Section Breaker — Shopping to Brand Story */}
+      <div className="page-container-capped flex items-center gap-4 py-2" aria-hidden="true">
+        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
+        <span className="text-gold text-xs tracking-widest">✦</span>
+        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
       </div>
 
       {/* ═══════════════════════════════════════════
-          CHAPTER 8: Corporate Gifting Bridge (The B2B "Second Door")
-          "Your brand, in their hands" — placed thoughtfully after establishing consumer trust
+          CHAPTER 4: Why TouchGift (Dilemma + Superpowers)
+          ═══════════════════════════════════════════ */}
+      <ProblemSection />
+
+      <SuperpowersStrip />
+
+      {/* ═══════════════════════════════════════════
+          CHAPTER 5: Corporate Gifting Bridge (The B2B "Second Door")
           ═══════════════════════════════════════════ */}
       {hp.showCorporateBridge && <SolutionSection shots={corporateShots} />}
 
       {/* ═══════════════════════════════════════════
-          CHAPTER 9: Guided Discovery & Catalog Scale
-          AI Gift Finder + Smart Reorder + Browse All
+          CHAPTER 6: Unified Conversion Band (Shop All + 30s AI Match)
           ═══════════════════════════════════════════ */}
-      <div className="w-full mx-auto flex flex-col sm:flex-row gap-3 px-0">
-        <div className="flex-1"><SmartReorderBanner /></div>
-      </div>
-
-      {/* Interstitial — AI Gift Finder 30-Second Quiz */}
-      <ScrollReveal className="w-full py-4 md:py-6" delay={0}>
-        <a
-          href="/gift-finder"
-          className="group block relative overflow-hidden bg-gradient-to-r from-brand to-brand-deep py-6 md:py-8 px-4 md:px-6 text-white shadow-lg hover:shadow-2xl transition-all duration-500"
-        >
-          <div className="absolute -right-10 -top-10 w-40 h-40 bg-white/5 rounded-full animate-pulse-soft" />
-          <div className="absolute -right-4 -bottom-8 w-28 h-28 bg-gold/10 rounded-full animate-pulse-soft" style={{ animationDelay: "1s" }} />
-          <div className="relative z-10 w-full max-w-[1800px] mx-auto flex flex-col md:flex-row items-center justify-center gap-6 md:gap-12">
-            <div className="flex items-center gap-6">
-              <div className="w-16 h-16 bg-white/15 backdrop-blur-sm rounded-2xl flex items-center justify-center shrink-0 group-hover:bg-white/25 transition-colors duration-300">
-                <Target className="w-8 h-8 text-white" />
-              </div>
-              <div className="text-left max-w-md">
-                <p className="text-gold text-xs font-semibold uppercase tracking-widest mb-1">30-Second Quiz</p>
-                <h3 className="font-display text-2xl md:text-3xl font-bold mb-2">Not sure what to gift?</h3>
-                <p className="text-white/70 text-sm">
-                  Tell us who it&apos;s for and your budget. Our AI finds the perfect match in seconds — no browsing required.
-                </p>
-              </div>
-            </div>
-            <div className="bg-white text-brand px-8 py-4 rounded-full font-bold text-base shrink-0 group-hover:bg-gold group-hover:text-white transition-all duration-300 shadow-lg group-hover:-translate-y-1">
-              Find a Gift →
-            </div>
+      <section className="py-8 md:py-10 page-container-capped">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-brand to-brand-deep px-6 py-8 sm:px-10 sm:py-10 text-white shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="max-w-xl">
+            <p className="text-gold text-xs font-bold uppercase tracking-[0.2em] mb-2">
+              Ready to send today
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold leading-tight mb-2">
+              Browse all curated gifts — or let AI pick in 30 seconds.
+            </h2>
+            <p className="text-white/75 text-sm">
+              Zero guesswork, fast M-Pesa checkout, and live delivery tracking across Nairobi &amp; Kenya.
+            </p>
           </div>
-        </a>
-      </ScrollReveal>
-
-      {/* Browse All CTA */}
-      <ScrollReveal className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 pt-2 pb-6" delay={0}>
-        <Link
-          href="/shop"
-          className="group block bg-white dark:bg-white/[0.04] border-2 border-surface-border dark:border-white/10 hover:border-brand/30 rounded-3xl p-6 text-center transition-all duration-300 hover:shadow-card"
-        >
-          <div className="flex items-center justify-center gap-3">
-            <ShoppingBag className="w-6 h-6 text-brand group-hover:scale-110 transition-transform duration-300" />
-            <div>
-              <p className="font-display text-lg font-bold group-hover:text-brand transition-colors">Browse All 1,600+ Gifts</p>
-              <p className="text-xs text-brand-muted dark:text-white/60">Across 10 curated categories — something for everyone</p>
-            </div>
-            <svg className="w-5 h-5 text-brand-muted dark:text-white/60 group-hover:text-brand group-hover:translate-x-1 transition-all" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              href="/shop"
+              className="inline-flex items-center gap-2 bg-white text-brand px-6 py-3.5 rounded-full font-bold text-sm hover:bg-gold hover:text-white transition-all shadow-lg"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              Browse All Gifts →
+            </Link>
+            <Link
+              href="/gift-finder"
+              className="inline-flex items-center gap-2 border border-white/30 bg-white/10 backdrop-blur-sm text-white px-5 py-3.5 rounded-full font-bold text-sm hover:bg-white/20 transition-all"
+            >
+              <Sparkles className="w-4 h-4 text-gold" />
+              30s Gift Quiz
+            </Link>
           </div>
-        </Link>
-      </ScrollReveal>
+        </div>
+      </section>
 
       {/* ═══════════════════════════════════════════
-          CHAPTER 10: Trust & Social Proof
-          Real moments, 5,000+ recipients, 4.9/5 rating
+          CHAPTER 7: Trust & Social Proof
           ═══════════════════════════════════════════ */}
-      <SocialProof />
+      <SocialProof catalogCount={categoryTiles.reduce((n, t) => n + t.count, 0)} />
 
       {/* ═══════════════════════════════════════════
-          CHAPTER 10B: Editorial Gifting Guide across Kenya (SEO + GEO)
-          ═══════════════════════════════════════════ */}
-      <KenyaGiftingGuide />
-      <JsonLd data={buildFaqSchema(HOME_FAQS)} />
-
-      {/* ═══════════════════════════════════════════
-          CHAPTER 11: Physical Presence & Local Concierge
-          Viewpark Towers, Utalii Street Nairobi, interactive map, WhatsApp
+          CHAPTER 8: Physical Presence, Concierge & Single FAQ Accordion
           ═══════════════════════════════════════════ */}
       <VisitUs />
+      <JsonLd data={buildFaqSchema(HOME_FAQS)} />
     </div>
   );
 }

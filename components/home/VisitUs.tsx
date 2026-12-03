@@ -1,35 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { 
-  MapPin, Phone, Mail, MessageCircle, Plus, Minus, 
-  Clock, Camera, ShieldCheck, Leaf 
+import {
+  MapPin, Phone, Mail, MessageCircle, Plus, Minus,
+  Clock, Camera, ShieldCheck
 } from "lucide-react";
 import CutoffCountdown from "@/components/ui/CutoffCountdown";
 import { SHOP_LOCATION } from "@/lib/delivery";
-
-const FAQS = [
-  {
-    question: "Do you offer same-day delivery in Nairobi?",
-    answer: "Yes! Simply place your order by 6:00 PM and we'll dispatch it the same day within Nairobi. Deliveries outside Nairobi arrive the next day."
-  },
-  {
-    question: "Can I schedule a gift for a future date?",
-    answer: "Absolutely. You can buy today and select any future delivery date at checkout. We'll store it safely and handle the perfect timing."
-  },
-  {
-    question: "What happens if the recipient isn't home?",
-    answer: "Our riders always call the recipient before arrival to coordinate a safe drop-off, leave it with a trusted neighbor/reception, or reschedule if needed."
-  },
-  {
-    question: "Can I send a gift anonymously?",
-    answer: "Yes! During checkout, just check the 'Make this an anonymous gift' box. We will deliver the surprise without revealing your identity."
-  },
-  {
-    question: "Do you offer corporate branding on gifts?",
-    answer: "We do. For bulk and corporate orders, we can engrave, print, or embroider your company logo on items and customize the packaging."
-  }
-];
+import { HOME_FAQS } from "@/components/seo/KenyaGiftingGuide";
 
 export default function VisitUs() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -147,7 +125,7 @@ export default function VisitUs() {
             </h3>
             
             <div className="space-y-3">
-              {FAQS.map((faq, idx) => {
+              {HOME_FAQS.map((faq, idx) => {
                 const isOpen = openFaq === idx;
                 return (
                   <div 

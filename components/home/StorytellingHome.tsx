@@ -9,6 +9,9 @@ import {
   MapPin,
   Clock,
   ReceiptText,
+  Users,
+  Camera,
+  Truck,
 } from "lucide-react";
 import type { ReviewWithMedia } from "@/lib/types";
 import { formatKsh } from "@/lib/utils";
@@ -28,10 +31,6 @@ function Reveal({
   direction?: "up" | "left" | "right" | "scale";
 }) {
   return <div className={className}>{children}</div>;
-}
-
-function Counter({ target, suffix = "" }: { target: number; suffix?: string }) {
-  return <span>{target.toLocaleString()}{suffix}</span>;
 }
 
 function useTypewriter(messages: string[], typingSpeed = 260, pauseMs = 1700) {
@@ -210,7 +209,7 @@ export function HeroCinematic({
             src={heroBackgrounds[m.id]}
             alt={`${m.label} mood background`}
             decoding="async"
-            fetchPriority={moodMeta.id === m.id ? "high" : "auto"}
+            loading={moodMeta.id === m.id ? "eager" : "lazy"}
             className={`w-full h-full object-cover object-center transition-all ease-out ${
               moodMeta.id === m.id
                 ? "duration-[5000ms] scale-105 blur-0"
@@ -554,152 +553,112 @@ export function ProblemSection() {
 export function SolutionSection({ shots }: { shots: CorporateShot[] }) {
   const [activeTab, setActiveTab] = useState<string | null>(null);
 
-  // Real in-stock catalogue photography rather than hotlinked stock: the
-  // Unsplash set was returning 16/16 broken, and a failed <img> renders its alt
-  // text at the tile origin, which spilled outside the rounded frame.
-  // Alternate tall/short within the same column for a masonry effect (rectangle, square, rectangle)
-  const A = shots.filter((_, i) => i % 2 === 0).map((g, idx) => ({ ...g, tall: idx % 2 === 0 }));
-  const B = shots.filter((_, i) => i % 2 === 1).map((g, idx) => ({ ...g, tall: idx % 2 === 1 }));
-
   const N: Record<string, string> = { corporate: "Corporate gifting", bulk: "Bulk order", solo: "Solo branding" };
-
-  // Pixel heights drive the alternation — aspect-ratio doesn't work inside a fixed-height scroll column
-  const renderCard = (g: typeof A[0], i: number) => (
-    <div
-      key={`${g.label}-${i}`}
-      // Highlight the matching route instead of dimming everything else to
-      // 20%. A greyscale + opacity-20 wall of photos strobed as the columns
-      // scrolled, and stayed washed out for as long as the cursor rested on the
-      // list. Now the match is marked and the rest only softens.
-      className={`rounded-2xl overflow-hidden mb-3 transition-[opacity,box-shadow] duration-300 ${
-        !activeTab
-          ? "opacity-100"
-          : activeTab === g.t
-            ? "opacity-100 ring-2 ring-brand/50 ring-offset-1 ring-offset-transparent"
-            : "opacity-60"
-      }`}
-    >
-      <div
-        className="relative w-full overflow-hidden bg-gradient-to-br from-brand/10 to-brand/20"
-        style={{ height: g.tall ? "260px" : "150px" }}
-      >
-        <Image
-          src={g.image}
-          alt={g.label}
-          fill
-          sizes="(max-width: 1024px) 45vw, 320px"
-          className="object-cover"
-          // These sit inside a CSS-transform marquee. A lazily-loaded image in
-          // a transformed container is judged against the wrong position, so
-          // most of them never loaded at all and the tiles flashed empty as the
-          // column scrolled. There are only six, so load them outright.
-          loading="eager"
-        />
-      </div>
-      <div className="bg-white dark:bg-[#1A1A22] px-2.5 py-2 border border-t-0 border-brand/10 dark:border-white/10 rounded-b-2xl">
-        <p className="font-display font-semibold text-xs text-theme-heading leading-tight line-clamp-1">{g.label}</p>
-        <span className="text-[12px] text-brand font-medium">{N[g.t]} · {formatKsh(g.price)}</span>
-      </div>
-    </div>
-  );
+  const mosaic = shots.slice(0, 4);
 
   return (
-    <section className="section-theme-c relative overflow-hidden py-10 md:py-12 flex flex-col justify-center" id="corporate">
+    <section className="section-theme-c relative overflow-hidden py-12 md:py-16 flex flex-col justify-center" id="corporate">
       <div className="absolute inset-0 bg-gradient-to-br from-brand/3 via-transparent to-gold/3 pointer-events-none" />
 
-      <div className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 relative z-10">
-
-
-        <div className="grid grid-cols-1 lg:grid-cols-[45%_50%] justify-between gap-10 lg:gap-14 items-start">
-
-
-          {/* LEFT — headline + routes + CTAs (full left column) */}
+      <div className="page-container-capped relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-[44%_52%] justify-between gap-10 lg:gap-12 items-center">
+          {/* LEFT — headline + routes + CTAs */}
           <div className="flex flex-col">
-            <Reveal delay={100}>
-              <div className="mb-8 lg:mb-10">
-                <p className="text-brand font-bold text-[12px] uppercase tracking-[0.25em] mb-4">Corporate gifting</p>
-                <h2
-                  className="font-display font-bold text-theme-heading leading-[1.08] mb-4"
-                  style={{ fontSize: "clamp(1.9rem, 3.4vw, 3rem)" }}
-                >
-                  Your brand, in their hands.
-                </h2>
-                <p className="text-base md:text-lg text-theme-body leading-relaxed mb-6 max-w-xl">
-                  Every gift your business sends says something about you. We make it say the right thing — your name on it, wrapped and delivered.
-                </p>
-              </div>
-            </Reveal>
-
-            <Reveal delay={200}>
-              <p className="text-brand font-semibold text-xs uppercase tracking-widest mb-2">Which sounds like you?</p>
-              <ul className="border-t border-brand/10 dark:border-white/10 mb-7">
-                {[
-                  { id: "corporate", title: "Gifting a team or clients", desc: "Hampers and gift sets, wrapped and delivered to each person." },
-                  { id: "bulk", title: "Sending the same gift to many", desc: "From 10 units, one M-Pesa payment." },
-                  { id: "solo", title: "Need it to carry your name", desc: "Your logo or name on a single piece." },
-                ].map((way) => (
-                  <li
-                    key={way.id}
-                    onMouseEnter={() => setActiveTab(way.id)}
-                    onMouseLeave={() => setActiveTab(null)}
-                    onFocus={() => setActiveTab(way.id)}
-                    onBlur={() => setActiveTab(null)}
-                    tabIndex={0}
-                    className={`group relative pl-5 py-4 border-b border-brand/10 dark:border-white/10 cursor-pointer transition-all rounded-lg outline-none ${
-                      activeTab === way.id ? "bg-white/70 dark:bg-white/5 shadow-sm" : "hover:bg-white/50 dark:hover:bg-white/5"
-                    }`}
-                  >
-                    <div className={`absolute left-0 top-[20px] w-2 h-2 rounded-full transition-all ${
-                      activeTab === way.id ? "bg-brand scale-125" : "bg-gold/70"
-                    }`} />
-                    <b className="block font-display font-bold text-base text-theme-heading group-hover:text-brand transition-colors">{way.title}</b>
-                    <em className="not-italic text-xs text-theme-body block mt-0.5 leading-relaxed">{way.desc}</em>
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
-
-            <Reveal delay={280}>
-              <p className="text-xs text-theme-body opacity-60 mb-5">
-                Gifts for people you love are on the rest of this page. Gifts your business depends on have their own home.
+            <div className="mb-8">
+              <p className="text-brand font-bold text-[12px] uppercase tracking-[0.25em] mb-3">Corporate gifting</p>
+              <h2
+                className="font-display font-bold text-theme-heading leading-[1.08] mb-4"
+                style={{ fontSize: "clamp(1.9rem, 3.4vw, 3rem)" }}
+              >
+                Your brand, in their hands.
+              </h2>
+              <p className="text-base md:text-lg text-theme-body leading-relaxed max-w-xl">
+                Every gift your business sends says something about you. We make it say the right thing — your name on it, wrapped and delivered.
               </p>
-              <div className="flex flex-wrap gap-3">
-                <Link href="/corporate" className="px-6 py-3 rounded-xl bg-brand text-white font-semibold text-sm hover:brightness-110 hover:shadow-lg transition-all">
-                  Enter the corporate platform
+            </div>
+
+            <p className="text-brand font-semibold text-xs uppercase tracking-widest mb-2">Which sounds like you?</p>
+            <ul className="border-t border-brand/10 dark:border-white/10 mb-7">
+              {[
+                { id: "corporate", title: "Gifting a team or clients", desc: "Hampers and gift sets, wrapped and delivered to each person." },
+                { id: "bulk", title: "Sending the same gift to many", desc: "From 10 units, one M-Pesa payment." },
+                { id: "solo", title: "Need it to carry your name", desc: "Your logo or name on a single piece." },
+              ].map((way) => (
+                <li
+                  key={way.id}
+                  onMouseEnter={() => setActiveTab(way.id)}
+                  onMouseLeave={() => setActiveTab(null)}
+                  onFocus={() => setActiveTab(way.id)}
+                  onBlur={() => setActiveTab(null)}
+                  tabIndex={0}
+                  className={`group relative pl-5 py-4 border-b border-brand/10 dark:border-white/10 cursor-pointer transition-all rounded-lg outline-none ${
+                    activeTab === way.id ? "bg-white/70 dark:bg-white/5 shadow-sm" : "hover:bg-white/50 dark:hover:bg-white/5"
+                  }`}
+                >
+                  <div className={`absolute left-0 top-[20px] w-2 h-2 rounded-full transition-all ${
+                    activeTab === way.id ? "bg-brand scale-125" : "bg-gold/70"
+                  }`} />
+                  <b className="block font-display font-bold text-base text-theme-heading group-hover:text-brand transition-colors">{way.title}</b>
+                  <em className="not-italic text-xs text-theme-body block mt-0.5 leading-relaxed">{way.desc}</em>
+                </li>
+              ))}
+            </ul>
+
+            <p className="text-xs text-theme-body opacity-65 mb-5">
+              Gifts for people you love live above. Gifts your business depends on have their own dedicated portal.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/corporate" className="px-6 py-3 rounded-xl bg-brand text-white font-semibold text-sm hover:brightness-110 hover:shadow-lg transition-all">
+                Enter the corporate platform
+              </Link>
+              <a href="https://wa.me/254183172111?text=Hi%20TouchGift!%20I'd%20like%20to%20talk%20about%20corporate%20gifting."
+                className="px-6 py-3 rounded-xl border-2 border-brand/20 text-theme-heading font-semibold text-sm hover:border-brand hover:text-brand transition-all">
+                Talk to us first
+              </a>
+            </div>
+          </div>
+
+          {/* RIGHT — 2×2 Interactive Spotlight Mosaic (zero redundant marquee scrolling) */}
+          <div className="grid grid-cols-2 gap-4">
+            {mosaic.map((g, idx) => {
+              const isHighlighted = activeTab === g.t;
+              const isDimmed = activeTab !== null && !isHighlighted;
+              return (
+                <Link
+                  key={g.id}
+                  href={`/product/${g.id}`}
+                  className={`group rounded-2xl overflow-hidden border bg-white dark:bg-[#1A1A22] transition-all duration-300 ${
+                    isHighlighted
+                      ? "border-brand ring-2 ring-brand/40 shadow-card -translate-y-1 opacity-100"
+                      : isDimmed
+                        ? "border-brand/10 dark:border-white/10 opacity-45 scale-[0.98]"
+                        : "border-brand/10 dark:border-white/10 shadow-sm hover:-translate-y-1 hover:shadow-card opacity-100"
+                  } ${idx === 1 || idx === 3 ? "sm:translate-y-4" : ""}`}
+                >
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F9F6F3] dark:bg-zinc-900">
+                    <Image
+                      src={g.image}
+                      alt={g.label}
+                      fill
+                      sizes="(max-width: 1024px) 45vw, 280px"
+                      className="object-contain p-2 transition-transform duration-500 group-hover:scale-105"
+                      loading="lazy"
+                    />
+                  </div>
+                  <div className="px-3.5 py-3 border-t border-brand/10 dark:border-white/10">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-brand block mb-0.5">
+                      {N[g.t]}
+                    </span>
+                    <p className="font-display font-semibold text-sm text-theme-heading leading-tight line-clamp-1 group-hover:text-brand transition-colors">
+                      {g.label}
+                    </p>
+                    <p className="text-xs font-bold text-gold mt-1">{formatKsh(g.price)}</p>
+                  </div>
                 </Link>
-                <a href="https://wa.me/254183172111?text=Hi%20TouchGift!%20I'd%20like%20to%20talk%20about%20corporate%20gifting."
-                  className="px-6 py-3 rounded-xl border-2 border-brand/20 text-theme-heading font-semibold text-sm hover:border-brand hover:text-brand transition-all">
-                  Talk to us first
-                </a>
-              </div>
-            </Reveal>
+              );
+            })}
           </div>
-
-          {/* RIGHT — marquee, NO Reveal wrapper (Reveal's opacity animation fights CSS transform and causes the glitch)
-              Exactly 2× content matches the translateY(-50%) keyframe loop point perfectly */}
-          <div className="hidden lg:grid grid-cols-2 gap-2 overflow-hidden rounded-2xl group/cols" style={{ height: "min(60vh, 600px)" }}>
-            {/* Col 1 scrolls down — pauses when user hovers the whole panel */}
-            <div className="overflow-hidden h-full">
-              <div
-                className="animate-marquee-vertical-reverse group-hover/cols:[animation-play-state:paused]"
-                style={{ willChange: "transform", animationDuration: "55s" }}
-              >
-                {[...A, ...A].map((g, i) => renderCard(g, i))}
-              </div>
-            </div>
-            {/* Col 2 scrolls up, offset slightly so columns feel naturally staggered */}
-            <div className="overflow-hidden h-full" style={{ paddingTop: "60px" }}>
-              <div
-                className="animate-marquee-vertical group-hover/cols:[animation-play-state:paused]"
-                style={{ willChange: "transform", animationDuration: "55s" }}
-              >
-                {[...B, ...B].map((g, i) => renderCard(g, i))}
-              </div>
-            </div>
-          </div>
-
         </div>
-
       </div>
     </section>
   );
@@ -708,7 +667,7 @@ export function SolutionSection({ shots }: { shots: CorporateShot[] }) {
 /* ══════════════════════════════════════════════════════════
    SECTION 5: SOCIAL PROOF — Numbers + testimonials
    ══════════════════════════════════════════════════════════ */
-export function SocialProof() {
+export function SocialProof({ catalogCount }: { catalogCount?: number } = {}) {
   const displayReviews = [
     { name: "Grace W.", initials: "GW", text: "The hamper looked even better than the photos. It felt premium from the wrapping to the delivery update.", occasion: "Birthday", stars: 5 },
     { name: "James K.", initials: "JK", text: "We sent client appreciation gifts across our team list and everything was handled without the usual back-and-forth.", occasion: "Corporate", stars: 5 },
@@ -717,10 +676,10 @@ export function SocialProof() {
   ];
 
   const stats = [
-    { target: 5000, suffix: "+", label: "Happy recipients", icon: "🎁" },
-    { target: 99, suffix: ".4%", label: "On-time delivery", icon: "🚚" },
-    { target: 500, suffix: "+", label: "Curated products", icon: "📦" },
-    { target: 4, suffix: ".9/5", label: "Average rating", icon: "⭐" },
+    { value: "100+", label: "Clients served", Icon: Users },
+    { value: catalogCount ? `${catalogCount.toLocaleString()}+` : "Ready", label: "Gifts in stock", Icon: Gift },
+    { value: "Photo Proof", label: "Sent before dispatch", Icon: Camera },
+    { value: "Same-Day", label: "Nairobi CBD & suburbs", Icon: Truck },
   ];
 
   const StarRow = ({ count }: { count: number }) => (
@@ -759,57 +718,55 @@ export function SocialProof() {
             </Reveal>
           </div>
 
-          {/* Right: Stats Grid */}
+          {/* Right: Realistic Trust Grid */}
           <div className="w-full lg:w-auto grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {stats.map((stat, i) => (
-              <Reveal key={i} delay={300 + (i * 80)} direction="up">
-                <div className="bg-white dark:bg-white/5 border border-surface-border dark:border-white/10 rounded-2xl p-6 text-center flex flex-col items-center justify-center min-h-[140px] shadow-sm">
-                  <div className="text-xl mb-3 opacity-80">{stat.icon}</div>
-                  <p className="font-display text-xl lg:text-2xl font-semibold text-theme-heading mb-1">
-                    <Counter target={stat.target} suffix={stat.suffix} />
-                  </p>
-                  <p className="text-[12px] font-bold uppercase tracking-widest text-theme-body/70 mt-1">
-                    {stat.label}
-                  </p>
+            {stats.map(({ value, label, Icon }, i) => (
+              <div
+                key={i}
+                className="bg-white dark:bg-white/5 border border-surface-border dark:border-white/10 rounded-2xl p-5 text-center flex flex-col items-center justify-center min-h-[132px] shadow-sm"
+              >
+                <div className="w-9 h-9 rounded-xl bg-brand/8 text-brand flex items-center justify-center mb-2.5">
+                  <Icon className="w-4 h-4" />
                 </div>
-              </Reveal>
+                <p className="font-display text-lg lg:text-xl font-bold text-theme-heading mb-1">
+                  {value}
+                </p>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-theme-body/75">
+                  {label}
+                </p>
+              </div>
             ))}
           </div>
         </div>
 
-        {/* Bottom: Review Cards Marquee */}
-        <Reveal>
-          <div className="relative w-[calc(100%+2rem)] md:w-[calc(100%+4rem)] -ml-4 md:-ml-8 py-4">
+        {/* Bottom: Clean Static 4-Column Testimonial Grid — scannable immediately */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {displayReviews.map((t, i) => (
             <div
-              className="relative flex overflow-x-hidden group w-[calc(100%+3rem)] md:w-[calc(100%+4rem)] -ml-6 md:-ml-8 px-6 md:px-8 [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]"
+              key={i}
+              className="bg-white dark:bg-white/5 border border-surface-border dark:border-white/10 rounded-3xl p-6 flex flex-col gap-4 h-full shadow-sm hover:shadow-card hover:border-brand/25 transition-all"
             >
-              <div className="animate-marquee flex gap-5 w-max items-stretch group-hover:[animation-play-state:paused]" style={{ animationDuration: "80s" }}>
-                {[...displayReviews, ...displayReviews, ...displayReviews].map((t, i) => (
-                  <div 
-                    key={i} 
-                    className="flex-shrink-0 w-[300px] md:w-[360px] bg-white dark:bg-white/5 border border-surface-border dark:border-white/10 rounded-3xl p-8 flex flex-col gap-6 h-full shadow-sm hover:shadow-md transition-shadow whitespace-normal"
-                  >
-                    {/* Author & Stars */}
-                    <div className="flex items-start gap-4">
-                      <div className="w-10 h-10 rounded-full bg-surface-warm dark:bg-white/10 flex items-center justify-center shrink-0">
-                        <span className="text-brand dark:text-white/80 text-[12px] font-bold tracking-wider">{t.initials}</span>
-                      </div>
-                      <div>
-                        <span className="block font-bold text-sm tracking-wide text-theme-heading mb-1">{t.name}</span>
-                        <StarRow count={t.stars} />
-                      </div>
-                    </div>
-
-                    {/* Quote */}
-                    <p className="text-sm leading-relaxed text-theme-body flex-1">
-                      &ldquo;{t.text}&rdquo;
-                    </p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-surface-warm dark:bg-white/10 flex items-center justify-center shrink-0">
+                    <span className="text-brand dark:text-white/80 text-[12px] font-bold tracking-wider">{t.initials}</span>
                   </div>
-                ))}
+                  <div>
+                    <span className="block font-bold text-sm tracking-wide text-theme-heading mb-1">{t.name}</span>
+                    <StarRow count={t.stars} />
+                  </div>
+                </div>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand/8 text-brand">
+                  {t.occasion}
+                </span>
               </div>
+
+              <p className="text-sm leading-relaxed text-theme-body flex-1">
+                &ldquo;{t.text}&rdquo;
+              </p>
             </div>
-          </div>
-        </Reveal>
+          ))}
+        </div>
 
         {/* Google reviews CTA */}
         <Reveal delay={600}>

@@ -26,6 +26,11 @@ export const HOME_FAQS = [
     answer:
       "Yes. You can hide sender details for surprise deliveries and request a Recipient Pin-Drop so our rider coordinates delivery directly without ruining the surprise.",
   },
+  {
+    question: "What happens if the recipient isn't home?",
+    answer:
+      "Our riders always call before arrival to coordinate a safe drop-off, leave it with a trusted neighbor or reception, or reschedule for a convenient window.",
+  },
 ];
 
 export default function KenyaGiftingGuide() {
