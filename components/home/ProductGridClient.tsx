@@ -3,82 +3,126 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { formatKsh } from "@/lib/utils";
+import { cn, formatKsh } from "@/lib/utils";
 import { getProductBadges } from "@/lib/product-badges";
 import type { Product } from "@/lib/types";
 import CategorySuggestions from "./CategorySuggestions";
-import { Loader2, Pencil, PackageSearch, Sparkles, X } from "lucide-react";
+import { useCart } from "@/lib/cart";
+import { Loader2, Pencil, PackageSearch, Sparkles, X, ShoppingBag, Check } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { MotionCard } from "@/components/motion/MotionCard";
 
 export function ProductCard({ product, index, categorySlug }: { product: Product; index: number; categorySlug?: string }) {
+  const { addItem } = useCart();
+  const [justAdded, setJustAdded] = useState(false);
   const badges = getProductBadges(product, index, categorySlug);
   const hasSale = product.sale_price && product.sale_price < product.price;
   const hasColors = product.color_variants && product.color_variants.length > 0;
+  const canQuickAdd =
+    !product.is_coming_soon &&
+    product.in_stock &&
+    !product.is_personalizable &&
+    !hasColors &&
+    (!product.size_variants || product.size_variants.length <= 1);
+
+  function handleQuickAdd() {
+    if (!canQuickAdd) return;
+    addItem(product, 1, {
+      selectedSize: product.size_variants?.[0]?.name,
+    });
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 1400);
+  }
 
   return (
-    <Link
-      href={`/product/${product.slug}`}
-      className="group block no-underline animate-fade-in-up"
+    <div
+      className="group block animate-fade-in-up"
       style={{ animationDelay: `${Math.min((index % 24) * 50, 400)}ms` }}
     >
       <MotionCard className="gift-card !rounded-2xl overflow-hidden">
         {/* Image — 1:1 square + object-contain guarantees zero cropping across 1:1, 4:5, and 3:2 photos */}
         <div className="relative aspect-square bg-[#F9F6F3] dark:bg-zinc-900 overflow-hidden">
-          <Image
-            src={product.image_url || "/placeholder.svg"}
-            alt={product.name}
-            fill
-            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-[1.03]"
-            unoptimized
-          />
+          <Link
+            href={`/product/${product.slug}`}
+            className="block w-full h-full no-underline"
+          >
+            <Image
+              src={product.image_url || "/placeholder.svg"}
+              alt={product.name}
+              fill
+              sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-[1.03]"
+              unoptimized
+            />
 
-          {/* Subtle bottom hover lift */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+            {/* Subtle bottom hover lift */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
 
-          {/* Quick view */}
-          <div className="hidden sm:block absolute bottom-2.5 left-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
-            <div className="bg-white/95 backdrop-blur-sm rounded-xl px-3 py-2.5 text-center text-xs font-bold text-brand shadow-sm">
-              View / Buy →
+            {/* Quick view */}
+            <div
+              className={cn(
+                "hidden sm:block absolute bottom-2.5 left-2.5 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0",
+                canQuickAdd ? "right-12" : "right-2.5"
+              )}
+            >
+              <div className="bg-white/95 backdrop-blur-sm rounded-xl px-3 py-2.5 text-center text-xs font-bold text-brand shadow-sm">
+                View / Buy →
+              </div>
             </div>
-          </div>
 
-          {/* Badges — cap to 1 compact pill so bouquet blooms stay unobstructed */}
-          <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
-            {hasSale ? (
-              <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
-                SALE
-              </span>
-            ) : badges.slice(0, 1).map((badge) => (
-              <span
-                key={badge.label}
-                className={`${badge.color} text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1`}
-              >
-                <span>{badge.emoji}</span>
-                {badge.label}
-              </span>
-            ))}
-          </div>
-
-          {/* Coming soon */}
-          {product.is_coming_soon && (
-            <div className="absolute top-3 right-3 bg-brand-deep text-gold text-[12px] font-bold px-2 py-1 rounded-lg uppercase tracking-wider">
-              Coming soon
+            {/* Badges — cap to 1 compact pill so bouquet blooms stay unobstructed */}
+            <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
+              {hasSale ? (
+                <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                  SALE
+                </span>
+              ) : badges.slice(0, 1).map((badge) => (
+                <span
+                  key={badge.label}
+                  className={`${badge.color} text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1`}
+                >
+                  <span>{badge.emoji}</span>
+                  {badge.label}
+                </span>
+              ))}
             </div>
-          )}
 
-          {/* Out of stock */}
-          {!product.in_stock && !product.is_coming_soon && (
-            <div className="absolute top-3 right-3 bg-brand-deep/80 text-white text-xs px-2 py-1 rounded-lg font-medium">
-              Sold out
-            </div>
+            {/* Coming soon */}
+            {product.is_coming_soon && (
+              <div className="absolute top-3 right-3 bg-brand-deep text-gold text-[12px] font-bold px-2 py-1 rounded-lg uppercase tracking-wider">
+                Coming soon
+              </div>
+            )}
+
+            {/* Out of stock */}
+            {!product.in_stock && !product.is_coming_soon && (
+              <div className="absolute top-3 right-3 bg-brand-deep/80 text-white text-xs px-2 py-1 rounded-lg font-medium">
+                Sold out
+              </div>
+            )}
+          </Link>
+
+          {canQuickAdd && (
+            <button
+              type="button"
+              onClick={handleQuickAdd}
+              aria-label={`Quick add ${product.name} to cart`}
+              title={justAdded ? "Added to cart" : "Quick add to cart"}
+              className={cn(
+                "absolute bottom-2.5 right-2.5 z-10 w-8 h-8 rounded-full flex items-center justify-center shadow-md border transition-all active:scale-90",
+                justAdded
+                  ? "bg-emerald-600 border-emerald-600 text-white"
+                  : "bg-white/95 dark:bg-zinc-900/95 border-black/10 dark:border-white/15 text-brand hover:bg-brand hover:text-white hover:border-brand"
+              )}
+            >
+              {justAdded ? <Check className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
+            </button>
           )}
         </div>
 
         {/* Content */}
-        <div className="p-3 md:p-4">
+        <Link href={`/product/${product.slug}`} className="block no-underline p-3 md:p-4">
           <h3 
             className="font-display font-semibold text-sm mb-1.5 line-clamp-2 transition-colors leading-snug min-h-[2.5rem]"
             style={{ color: "var(--text-primary)" }}
@@ -145,9 +189,9 @@ export function ProductCard({ product, index, categorySlug }: { product: Product
               </span>
             )}
           </div>
-        </div>
+        </Link>
       </MotionCard>
-    </Link>
+    </div>
   );
 }
 

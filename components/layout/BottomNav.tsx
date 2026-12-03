@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/ui/ThemeProvider";
-import MobileShopDrawer from "@/components/layout/MobileShopDrawer";
 import BuildToolkitSheet from "@/components/layout/BuildToolkitSheet";
 import {
   Home,
@@ -18,12 +17,12 @@ type Tab = {
   href: string;
   label: string;
   icon: React.ReactNode;
-  opensSheet?: "shop" | "build";
+  opensSheet?: "build";
 };
 
 const TABS: Tab[] = [
   { href: "/", label: "Home", icon: <Home className="w-5 h-5" /> },
-  { href: "shop", label: "Shop", icon: <Package className="w-5 h-5" />, opensSheet: "shop" },
+  { href: "/shop", label: "Shop", icon: <Package className="w-5 h-5" /> },
   { href: "/corporate", label: "Corp", icon: <Briefcase className="w-5 h-5" /> },
   { href: "build", label: "Build", icon: <FlaskConical className="w-5 h-5" />, opensSheet: "build" },
 ];
@@ -38,11 +37,9 @@ const CHIP_ACTIVE =
 export default function BottomNav() {
   const pathname = usePathname()!;
   const { theme } = useTheme();
-  const [shopOpen, setShopOpen] = useState(false);
   const [buildOpen, setBuildOpen] = useState(false);
 
-  // The shop is a focused money surface: its tabs are replaced by the floating
-  // filter bar (ShopBottomBar) so products own the screen. Back button up top escapes.
+  // The shop hides the bottom bar so products own the full screen. Back button up top escapes.
   if (pathname.startsWith("/shop")) return null;
 
   return (
@@ -80,14 +77,8 @@ export default function BottomNav() {
                 key={tab.href}
                 type="button"
                 className={cn(CHIP_BASE, CHIP_IDLE)}
-                onClick={() =>
-                  tab.opensSheet === "shop" ? setShopOpen(true) : setBuildOpen(true)
-                }
-                aria-label={
-                  tab.opensSheet === "shop"
-                    ? "Browse shop categories"
-                    : "Build tools — hamper builder, pool gifting, customizer"
-                }
+                onClick={() => setBuildOpen(true)}
+                aria-label="Build tools — hamper builder, pool gifting, customizer"
               >
                 {content}
               </button>
@@ -107,9 +98,6 @@ export default function BottomNav() {
           );
         })}
       </div>
-      {shopOpen && (
-        <MobileShopDrawer open={shopOpen} onClose={() => setShopOpen(false)} />
-      )}
       {buildOpen && (
         <BuildToolkitSheet open={buildOpen} onClose={() => setBuildOpen(false)} />
       )}
