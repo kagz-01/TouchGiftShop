@@ -162,6 +162,18 @@ TAG_TO_SLUG = {
     "wearable": "apparel",
     "flowers": "flowers",
     "bouquet": "flowers",
+    "roses": "flowers",
+    "red roses": "flowers",
+    "pink roses": "flowers",
+    "white roses": "flowers",
+    "mixed roses": "flowers",
+    "sunflowers": "flowers",
+    "gerberas": "flowers",
+    "alstroemeria": "flowers",
+    "chrysanthemums": "flowers",
+    "lilies": "flowers",
+    "baby's breath": "flowers",
+    "babys breath": "flowers",
     "perfume": "perfumes",
     "fragrance": "perfumes",
     "drinks": "drinks",
@@ -202,8 +214,11 @@ def chunks(items, size):
 
 def slugs_for(product) -> set:
     slugs = set()
+    sku = (product.get("sku") or "").strip().upper()
+    if sku.startswith("TG-FL"):
+        slugs.add("flowers")
     # SKUs are PREFIX-NNN (AWD-004, SET-048, FLK-259, ...)
-    m = re.match(r"[A-Za-z]+", (product.get("sku") or "").strip())
+    m = re.match(r"[A-Za-z]+", sku)
     if m:
         for s in PREFIX_TO_SLUG.get(m.group(0).upper(), []):
             slugs.add(s)

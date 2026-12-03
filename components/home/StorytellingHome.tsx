@@ -383,14 +383,15 @@ export function HeroCinematic({
               )}
 
               {(moodMeta.id === "romantic" || moodMeta.id === "flowers") && (
-                <button
+                <Link
+                  href="/shop?category=flowers"
                   className="group relative px-8 py-3.5 font-bold rounded-full text-base md:text-lg overflow-hidden transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto text-center min-w-[180px] bg-white text-[#5d1725] border border-white hover:bg-white/90 shadow-lg"
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
                     <Gift className="w-5 h-5" />
                     Send anonymously
                   </span>
-                </button>
+                </Link>
               )}
             </div>
 

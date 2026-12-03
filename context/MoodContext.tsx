@@ -61,8 +61,7 @@ export const MOODS: MoodMeta[] = [
     heroTitle: "Say more without saying more",
     heroSub: "Breathtaking floral arrangements designed to feel intimate, intentional and completely unforgettable.",
     cta: "Send a Bouquet Today",
-    soonBadge: "Almost Here",
-    comingSoon: "We're in the fields right now — cutting, conditioning and wrapping every stem by hand. Fresh blooms land here shortly.",
+    shopHref: "/shop?category=flowers",
   },
   {
     id: "liquor",
@@ -103,7 +102,7 @@ export const MOODS: MoodMeta[] = [
     heroTitle: "Love, delivered",
     heroSub: "From first bloom to forever — curated pieces that say everything you mean but can't quite find the words to.",
     cta: "Send Love",
-    comingSoon: "Love is on its way — we're cutting, conditioning and wrapping every stem by hand so the bouquet arrives already in bloom.",
+    shopHref: "/shop?category=flowers",
   },
   {
     id: "apology",

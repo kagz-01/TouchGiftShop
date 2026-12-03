@@ -182,8 +182,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
         heroSub:
           "Breathtaking floral arrangements designed to feel intimate, intentional and completely unforgettable.",
         cta: "Send a Bouquet Today",
-        comingSoon:
-          "We're in the fields right now — cutting, conditioning and wrapping every stem by hand. Fresh blooms land here shortly.",
+        shopHref: "/shop?category=flowers",
       },
       liquor: {
         tagline: "Pop the champagne",
