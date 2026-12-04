@@ -1,32 +1,43 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { ShoppingBag, Check, Pause, Play, Sparkles } from "lucide-react";
+import { ShoppingBag, Check, Flower2, Gift, Sparkles, Apple } from "lucide-react";
 import { cn, formatKsh } from "@/lib/utils";
 import { useCart } from "@/lib/cart";
 import type { Product } from "@/lib/types";
+import ProductHoverImage from "@/components/product/ProductHoverImage";
 
-export interface BentoCategorySlide {
-  slug: string;
-  eyebrow: string;
-  title: string;
-  subtitle: string;
+interface DepartmentTab {
+  id: string;
+  label: string;
   href: string;
   ctaLabel: string;
-  fullBleed?: boolean;
+  subtitle: string;
   products: Product[];
+}
+
+interface BoutiqueShowcaseProps {
+  flowers: Product[];
+  giftSets: Product[];
+  perfumes: Product[];
+  fruits: Product[];
+  perfumeCount?: number;
+  perfumeFrom?: number;
+  hampersTitle?: string;
+  fruitsTitle?: string;
+  perfumesTitle?: string;
+  showFruits?: boolean;
 }
 
 function QuickBuyCard({
   product,
   featured = false,
-  fullBleed = false,
+  portrait = false,
 }: {
   product: Product;
   featured?: boolean;
-  fullBleed?: boolean;
+  portrait?: boolean;
 }) {
   const { addItem } = useCart();
   const [added, setAdded] = useState(false);
@@ -56,24 +67,20 @@ function QuickBuyCard({
         featured && "h-full"
       )}
     >
-      {/* Locked 4:5 container prevents vertical page jumps when auto-rotating across categories */}
       <div
         className={cn(
-          "relative bg-white overflow-hidden aspect-[4/5]",
+          "relative bg-white overflow-hidden",
+          portrait ? "aspect-[4/5]" : "aspect-square",
           featured && "lg:flex-1"
         )}
       >
         <Link href={`/product/${product.slug || product.id}`} className="block w-full h-full">
-          <Image
-            src={product.image_url || "/placeholder.svg"}
+          <ProductHoverImage
+            primarySrc={product.image_url}
+            images={product.images}
             alt={product.name}
-            fill
             sizes={featured ? "(max-width: 1024px) 100vw, 40vw" : "(max-width: 768px) 50vw, 22vw"}
-            className={cn(
-              "transition-transform duration-500 group-hover:scale-[1.03]",
-              fullBleed ? "object-cover" : "object-contain p-2"
-            )}
-            unoptimized
+            fit={portrait ? "cover" : "contain"}
           />
         </Link>
 
@@ -134,173 +141,161 @@ function QuickBuyCard({
 }
 
 export default function BoutiqueShowcase({
-  slides,
-}: {
-  slides: BentoCategorySlide[];
-}) {
-  const sectionRef = useRef<HTMLElement>(null);
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [inView, setInView] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-  const [manualPaused, setManualPaused] = useState(false);
+  flowers,
+  giftSets,
+  perfumes,
+  fruits,
+  perfumeCount = 0,
+  perfumeFrom = 0,
+  hampersTitle = "Gift Sets & Hampers",
+  fruitsTitle = "Fresh From The Orchard",
+  perfumesTitle = "Designer Fragrances",
+  showFruits = true,
+}: BoutiqueShowcaseProps) {
+  const departments: DepartmentTab[] = [
+    ...(giftSets.length > 0
+      ? [
+          {
+            id: "gift-sets",
+            label: hampersTitle,
+            href: "/shop?category=gift-sets",
+            ctaLabel: "All hampers",
+            subtitle: "Ready-wrapped luxury keepsake boxes with satin ribbon and card.",
+            products: giftSets.slice(0, 4),
+          },
+        ]
+      : []),
+    ...(perfumes.length > 0
+      ? [
+          {
+            id: "perfumes",
+            label: perfumesTitle,
+            href: "/shop?category=perfumes",
+            ctaLabel: "All fragrances",
+            subtitle:
+              perfumeCount > 0 && perfumeFrom > 0
+                ? `${perfumeCount} authentic scents, starting from ${formatKsh(perfumeFrom)}`
+                : "Authentic designer and niche fragrances.",
+            products: perfumes.slice(0, 4),
+          },
+        ]
+      : []),
+    ...(showFruits && fruits.length > 0
+      ? [
+          {
+            id: "fruits",
+            label: fruitsTitle,
+            href: "/shop?category=fruits",
+            ctaLabel: "Shop fresh fruits",
+            subtitle: `${fruits.length} sun-ripened baskets & exotic varieties packed today.`,
+            products: fruits.slice(0, 4),
+          },
+        ]
+      : []),
+  ];
 
-  // Only advance the timer when the bento is actually in the viewport.
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el || slides.length <= 1) return;
-    const obs = new IntersectionObserver(
-      ([entry]) => setInView(entry.isIntersecting),
-      { threshold: 0.15 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [slides.length]);
+  const [activeDeptId, setActiveDeptId] = useState(departments[0]?.id ?? "gift-sets");
+  const activeDept = departments.find((d) => d.id === activeDeptId) ?? departments[0];
 
-  const paused = manualPaused || isHovered || !inView || slides.length <= 1;
+  const leadFlower = flowers[0];
+  const sideFlowers = flowers.slice(1, 5);
 
-  useEffect(() => {
-    if (paused) return;
-    const id = window.setInterval(() => {
-      setActiveIdx((prev) => (prev + 1) % slides.length);
-    }, 5500);
-    return () => window.clearInterval(id);
-  }, [paused, slides.length]);
-
-  if (!slides.length) return null;
-
-  const activeSlide = slides[activeIdx % slides.length];
-  const leadProduct = activeSlide.products[0];
-  const gridProducts = activeSlide.products.slice(1, 5);
-  // Rotate between 3 pure-CSS bento compositions so each category shift feels fresh.
-  const layoutVariant = activeIdx % 3;
+  const tabIcons: Record<string, typeof Gift> = {
+    "gift-sets": Gift,
+    perfumes: Sparkles,
+    fruits: Apple,
+  };
 
   return (
-    <section
-      ref={sectionRef}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      onFocus={() => setIsHovered(true)}
-      onBlur={() => setIsHovered(false)}
-      className="page-container-capped py-8 md:py-12"
-      aria-label="Category Bento Spotlight"
-    >
-      {/* Header + CTA + lightweight category switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
-        <div key={activeSlide.slug} className="animate-fade-in">
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.2em] text-brand mb-2">
-            <Sparkles className="w-3.5 h-3.5" />
-            {activeSlide.eyebrow}
-          </span>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-theme-heading">
-            {activeSlide.title}
-          </h2>
-          <p className="text-sm text-theme-body mt-1 max-w-xl">
-            {activeSlide.subtitle}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
-          {slides.length > 1 && (
-            <button
-              type="button"
-              onClick={() => setManualPaused((p) => !p)}
-              aria-label={manualPaused ? "Resume category rotation" : "Pause category rotation"}
-              title={manualPaused ? "Resume rotation" : "Pause rotation"}
-              className="p-2.5 rounded-full border border-surface-border bg-white dark:bg-white/[0.06] text-theme-heading hover:border-brand hover:text-brand transition-colors shadow-sm"
+    <div className="space-y-12 py-8 md:py-12">
+      {/* ── PART A: Editorial Bento — Fresh Flowers ── */}
+      {flowers.length > 0 && (
+        <section className="page-container-capped" aria-label="Fresh Flowers Showcase">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.2em] text-brand mb-2">
+                <Flower2 className="w-3.5 h-3.5" />
+                Nairobi Florist Table
+              </span>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-theme-heading">
+                Fresh Flowers &amp; Bouquets
+              </h2>
+              <p className="text-sm text-theme-body mt-1">
+                Hand-tied stems photographed cleanly — zero cropping, delivered same-day.
+              </p>
+            </div>
+            <Link
+              href="/shop?category=flowers"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:text-gold bg-white dark:bg-white/[0.06] px-4 py-2.5 rounded-full border border-surface-border shadow-sm self-start sm:self-auto transition-colors"
             >
-              {manualPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-            </button>
-          )}
-          <Link
-            href={activeSlide.href}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:text-gold bg-white dark:bg-white/[0.06] px-4 py-2.5 rounded-full border border-surface-border shadow-sm transition-colors"
-          >
-            {activeSlide.ctaLabel} →
-          </Link>
-        </div>
-      </div>
-
-      {/* Category pill bar with slim animated progress line on the active pill */}
-      {slides.length > 1 && (
-        <div
-          className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-4"
-          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-          role="tablist"
-          aria-label="Spotlight categories"
-        >
-          {slides.map((slide, idx) => {
-            const isActive = idx === activeIdx;
-            return (
-              <button
-                key={slide.slug}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveIdx(idx)}
-                className={cn(
-                  "relative overflow-hidden px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-all shrink-0",
-                  isActive
-                    ? "bg-brand text-white border-brand shadow-sm"
-                    : "bg-white dark:bg-white/[0.05] text-theme-body border-surface-border hover:border-brand/40 hover:text-brand"
-                )}
-              >
-                <span>{slide.title}</span>
-                {isActive && !paused && (
-                  <span
-                    key={`bar-${slide.slug}-${activeIdx}`}
-                    className="absolute bottom-0 left-0 h-[2px] bg-gold animate-[grow-width_5.5s_linear_forwards]"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Bento composition — shifts smoothly across 3 asymmetric grid layouts */}
-      {layoutVariant === 2 ? (
-        <div
-          key={`${activeSlide.slug}-v2`}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-4 animate-fade-in"
-        >
-          <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-4 lg:order-1">
-            {gridProducts.slice(0, 2).map((product) => (
-              <QuickBuyCard key={product.id} product={product} fullBleed={activeSlide.fullBleed} />
-            ))}
+              Shop all bouquets →
+            </Link>
           </div>
-          {leadProduct && (
-            <div className="lg:col-span-4 lg:order-2">
-              <QuickBuyCard product={leadProduct} featured fullBleed={activeSlide.fullBleed} />
-            </div>
-          )}
-          <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-4 lg:order-3">
-            {gridProducts.slice(2, 4).map((product) => (
-              <QuickBuyCard key={product.id} product={product} fullBleed={activeSlide.fullBleed} />
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div
-          key={`${activeSlide.slug}-v${layoutVariant}`}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-4 animate-fade-in"
-        >
-          {leadProduct && (
-            <div className={cn("lg:col-span-5", layoutVariant === 1 ? "lg:order-2" : "lg:order-1")}>
-              <QuickBuyCard product={leadProduct} featured fullBleed={activeSlide.fullBleed} />
-            </div>
-          )}
-          <div
-            className={cn(
-              "lg:col-span-7 grid grid-cols-2 gap-4",
-              layoutVariant === 1 ? "lg:order-1" : "lg:order-2"
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {leadFlower && (
+              <div className="lg:col-span-5">
+                <QuickBuyCard product={leadFlower} featured portrait />
+              </div>
             )}
+            <div className="lg:col-span-7 grid grid-cols-2 gap-4">
+              {sideFlowers.map((flower) => (
+                <QuickBuyCard key={flower.id} product={flower} portrait />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── PART B: Tabbed Curated Collections (Replaces 3 stacked marquee belts) ── */}
+      {activeDept && (
+        <section className="page-container-capped" aria-label="Curated Collections">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1" role="tablist" aria-label="Collection tabs">
+              {departments.map((dept) => {
+                const Icon = tabIcons[dept.id] ?? Gift;
+                const isActive = dept.id === activeDept.id;
+                return (
+                  <button
+                    key={dept.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveDeptId(dept.id)}
+                    className={cn(
+                      "inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition-all border shrink-0",
+                      isActive
+                        ? "bg-brand border-brand text-white shadow-ribbon"
+                        : "bg-white dark:bg-white/[0.05] border-surface-border text-theme-heading hover:border-brand/40 hover:text-brand"
+                    )}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {dept.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <Link
+              href={activeDept.href}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:text-gold transition-colors self-start md:self-auto"
+            >
+              {activeDept.ctaLabel} →
+            </Link>
+          </div>
+
+          <p className="text-sm text-theme-body mb-5">{activeDept.subtitle}</p>
+
+          <div
+            key={activeDept.id}
+            className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in"
           >
-            {gridProducts.map((product) => (
-              <QuickBuyCard key={product.id} product={product} fullBleed={activeSlide.fullBleed} />
+            {activeDept.products.map((product) => (
+              <QuickBuyCard key={product.id} product={product} />
             ))}
           </div>
-        </div>
+        </section>
       )}
-    </section>
+    </div>
   );
 }

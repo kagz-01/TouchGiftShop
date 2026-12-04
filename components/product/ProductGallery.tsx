@@ -78,27 +78,41 @@ export default function ProductGallery({
       {/* Thumbnails */}
       {allImages.length > 1 && (
         <div className="flex md:flex-col gap-3 overflow-x-auto md:overflow-y-auto md:max-h-[500px] hide-scrollbar snap-x md:snap-y pb-2 md:pb-0 md:pr-2 md:w-24 shrink-0">
-          {allImages.map((img, idx) => (
-            <button
-              key={idx}
-              onClick={() => setActiveIndex(idx)}
-              className={cn(
-                "relative w-20 h-20 md:w-full md:h-24 flex-shrink-0 rounded-2xl overflow-hidden bg-white transition-all snap-start border-2",
-                activeIndex === idx
-                  ? "border-brand shadow-md opacity-100 scale-100"
-                  : "border-transparent opacity-60 hover:opacity-100 scale-95 hover:scale-100"
-              )}
-            >
-              <Image src={img} alt={`Thumbnail ${idx + 1}`} fill className="object-contain p-0.5" />
-            </button>
-          ))}
+          {allImages.map((img, idx) => {
+            const isFlowerThumb = img.includes("/flowers/");
+            return (
+              <button
+                key={idx}
+                onClick={() => setActiveIndex(idx)}
+                className={cn(
+                  "relative w-20 md:w-full flex-shrink-0 rounded-2xl overflow-hidden bg-white transition-all snap-start border-2",
+                  isFlowerThumb ? "aspect-[4/5]" : "h-20 md:h-24",
+                  activeIndex === idx
+                    ? "border-brand shadow-md opacity-100 scale-100"
+                    : "border-transparent opacity-60 hover:opacity-100 scale-95 hover:scale-100"
+                )}
+              >
+                <Image
+                  src={img}
+                  alt={`Thumbnail ${idx + 1}`}
+                  fill
+                  className={isFlowerThumb ? "object-cover" : "object-contain p-0.5"}
+                />
+              </button>
+            );
+          })}
         </div>
       )}
 
       {/* Main Image Container */}
       <div className="flex-1 flex flex-col gap-4">
         <div 
-          className="relative aspect-square w-full bg-white rounded-3xl overflow-hidden shadow-sm border border-surface-border cursor-zoom-in group"
+          className={cn(
+            "relative w-full bg-white rounded-3xl overflow-hidden shadow-sm border border-surface-border cursor-zoom-in group",
+            allImages[activeIndex]?.includes("/flowers/")
+              ? "aspect-[4/5] max-h-[620px] mx-auto"
+              : "aspect-square"
+          )}
           onClick={() => setIsLightboxOpen(true)}
           onMouseMove={handleMouseMove}
           onMouseEnter={handleMouseEnter}
@@ -111,7 +125,10 @@ export default function ProductGallery({
                 alt={productName}
                 fill
                 sizes="(max-width: 768px) 100vw, 50vw"
-                className="object-contain transition-none"
+                className={cn(
+                  "transition-none",
+                  allImages[activeIndex]?.includes("/flowers/") ? "object-cover" : "object-contain"
+                )}
                 style={isHovering ? zoomStyle : {}}
                 priority
               />

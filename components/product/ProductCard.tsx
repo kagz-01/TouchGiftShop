@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { formatKsh, cn } from "@/lib/utils";
 import type { Product } from "@/lib/types";
 import { useState } from "react";
 import { useSubscription } from "@/components/reminders/SubscriptionProvider";
 import { Gift } from "lucide-react";
+import ProductHoverImage from "@/components/product/ProductHoverImage";
 
 interface ProductCardProps {
   product: Product;
@@ -79,18 +79,19 @@ export default function ProductCard({ product, index = 0, className }: ProductCa
     >
       <div className={cn("gift-card transition-all duration-300", isSelectedForSubscription && "ring-2 ring-brand ring-offset-2")}>
         {/* Image */}
-        <div className="relative aspect-square bg-transparent overflow-hidden rounded-t-[2.5rem]">
+        <div
+          className={cn(
+            "relative bg-white overflow-hidden rounded-t-[2.5rem]",
+            product.image_url?.includes("/flowers/") ? "aspect-[4/5]" : "aspect-square"
+          )}
+        >
           {product.image_url ? (
-            <Image
-              src={product.image_url}
+            <ProductHoverImage
+              primarySrc={product.image_url}
+              images={product.images}
               alt={product.name}
-              fill
               sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className={cn(
-                "object-contain transition-transform duration-700 ease-out",
-                isHovered && "scale-105"
-              )}
-              unoptimized
+              fit={product.image_url.includes("/flowers/") ? "cover" : "contain"}
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-5xl bg-gradient-warm"><Gift className="w-12 h-12 text-brand/50" aria-hidden="true" /></div>

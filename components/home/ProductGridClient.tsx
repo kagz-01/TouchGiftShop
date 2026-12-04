@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { cn, formatKsh } from "@/lib/utils";
 import { getProductBadges } from "@/lib/product-badges";
 import type { Product } from "@/lib/types";
 import CategorySuggestions from "./CategorySuggestions";
+import ProductHoverImage from "@/components/product/ProductHoverImage";
 import { useCart } from "@/lib/cart";
 import { Loader2, Pencil, PackageSearch, Sparkles, X, ShoppingBag, Check } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
@@ -53,16 +53,12 @@ export function ProductCard({ product, index, categorySlug }: { product: Product
             href={`/product/${product.slug}`}
             className="block w-full h-full no-underline"
           >
-            <Image
-              src={product.image_url || "/placeholder.svg"}
+            <ProductHoverImage
+              primarySrc={product.image_url}
+              images={product.images}
               alt={product.name}
-              fill
               sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className={cn(
-                "transition-transform duration-300 group-hover:scale-[1.03]",
-                categorySlug === "flowers" ? "object-cover" : "object-contain"
-              )}
-              unoptimized
+              fit={categorySlug === "flowers" ? "cover" : "contain"}
             />
 
             {/* Subtle bottom hover lift */}
