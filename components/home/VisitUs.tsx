@@ -13,7 +13,7 @@ export default function VisitUs() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   return (
-    <section className="bg-gradient-to-b from-surface-warm to-brand/5 dark:from-[#121216] dark:to-brand/10 border-t border-surface-border">
+    <section className="bg-surface-warm dark:bg-[#121216] border-t border-surface-border">
       <div className="page-container-capped">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 py-8 lg:py-12">
           
@@ -101,7 +101,7 @@ export default function VisitUs() {
                 href="https://wa.me/254183172111?text=Hi%20TouchGift!%20I%27d%20like%20to%20get%20in%20touch."
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-[#00A884] text-white rounded-xl text-sm font-bold hover:bg-[#008f6f] transition-all duration-300 shadow-sm hover:shadow-md w-full sm:w-auto"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-[#00A884] text-white rounded-xl text-sm font-bold hover:bg-[#008f6f] transition-colors duration-300 w-full sm:w-auto"
               >
                 <MessageCircle className="w-4 h-4 fill-current" />
                 Chat on WhatsApp
@@ -191,7 +191,7 @@ export default function VisitUs() {
             />
             <button 
               type="submit" 
-              className="px-8 py-3 bg-[#8A2B3B] dark:bg-brand text-white rounded-xl text-sm font-bold hover:bg-[#722330] dark:hover:bg-brand-dark transition-colors shrink-0 shadow-sm hover:shadow-md"
+              className="px-8 py-3 bg-brand text-white rounded-xl text-sm font-bold hover:bg-brand-dark transition-colors shrink-0"
             >
               Subscribe
             </button>

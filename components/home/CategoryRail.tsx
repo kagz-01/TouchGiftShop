@@ -28,7 +28,7 @@ function Tile({ tile }: { tile: CategoryTileData }) {
         "cursor-pointer"
       )}
     >
-      <div className="relative aspect-[4/5] overflow-hidden bg-gradient-to-br from-brand/10 to-brand/20">
+      <div className="relative aspect-[4/5] overflow-hidden bg-[#F7EEF2]">
         {tile.heroImage ? (
           <img
             src={tile.heroImage}
@@ -39,12 +39,12 @@ function Tile({ tile }: { tile: CategoryTileData }) {
         ) : null}
 
         {tile.is18Plus && (
-          <div className="absolute top-3 right-3 z-10 px-2 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-[12px] font-bold text-amber-400 border border-amber-400/40">
+          <div className="absolute top-3 right-3 z-10 px-2 py-0.5 rounded-full bg-black/80 text-[12px] font-bold text-amber-400 border border-amber-400/40">
             18+ Only
           </div>
         )}
         {tile.badge && !tile.is18Plus && (
-          <div className="absolute top-3 right-3 z-10 px-2.5 py-0.5 rounded-full bg-brand/85 backdrop-blur-md text-[12px] font-bold text-white border border-white/20">
+          <div className="absolute top-3 right-3 z-10 px-2.5 py-0.5 rounded-full bg-brand text-[12px] font-bold text-white border border-white/20">
             {tile.badge}
           </div>
         )}

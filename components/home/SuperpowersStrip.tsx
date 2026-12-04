@@ -4,7 +4,7 @@ import { Gift, Package, Camera, Smartphone, Smile } from "lucide-react";
 
 /* Compact per-feature scene badge positioned left inside Figma's 2-column rows. */
 
-const SCENE = "relative w-[96px] sm:w-[108px] h-[76px] sm:h-[84px] shrink-0 rounded-xl overflow-hidden border border-brand/10 dark:border-white/10 bg-gradient-to-br from-brand/[0.06] to-gold/[0.05] dark:from-brand/[0.14] dark:to-gold/[0.06]";
+const SCENE = "relative w-[96px] sm:w-[108px] h-[76px] sm:h-[84px] shrink-0 rounded-xl overflow-hidden border border-surface-border dark:border-white/10 bg-[#F7EEF2] dark:bg-brand/[0.14]";
 
 function Arrow() {
   return (
@@ -308,7 +308,7 @@ export default function SuperpowersStrip() {
           </p>
           <h2 className="font-display text-2xl md:text-3xl text-theme-heading leading-tight heading-elegant">
             Your gifting{" "}
-            <span className="bg-gradient-to-r from-gold via-gold-light to-gold bg-clip-text text-transparent">
+            <span className="text-brand">
               superpowers
             </span>
           </h2>
