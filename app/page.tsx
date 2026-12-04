@@ -383,7 +383,7 @@ export default async function HomePage() {
           ═══════════════════════════════════════════ */}
       <HeroCinematic initialSiteConfig={siteConfig} />
 
-      <div className="border-y border-surface-border bg-white/80 dark:bg-black/30 backdrop-blur-sm">
+      <div className="border-y border-surface-border bg-white dark:bg-black/30">
         <div className="page-container-capped py-3 flex flex-wrap items-center justify-center sm:justify-between gap-x-6 gap-y-2 text-xs font-semibold text-theme-heading">
           <span className="inline-flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-brand" />
@@ -480,9 +480,9 @@ export default async function HomePage() {
 
       {/* Ornamental Section Breaker — Shopping to Brand Story */}
       <div className="page-container-capped flex items-center gap-4 py-2" aria-hidden="true">
-        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
+        <div className="h-px flex-1 bg-surface-border" />
         <span className="text-gold text-xs tracking-widest">✦</span>
-        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
+        <div className="h-px flex-1 bg-surface-border" />
       </div>
 
       {/* ═══════════════════════════════════════════
@@ -501,7 +501,7 @@ export default async function HomePage() {
           CHAPTER 6: Unified Conversion Band (Shop All + 30s AI Match)
           ═══════════════════════════════════════════ */}
       <section className="py-8 md:py-10 page-container-capped">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-brand to-brand-deep px-6 py-8 sm:px-10 sm:py-10 text-white shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="relative overflow-hidden rounded-[20px] bg-brand px-6 py-8 sm:px-10 sm:py-10 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-xl">
             <p className="text-gold text-xs font-bold uppercase tracking-[0.2em] mb-2">
               Ready to send today
@@ -516,14 +516,14 @@ export default async function HomePage() {
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href="/shop"
-              className="inline-flex items-center gap-2 bg-white text-brand px-6 py-3.5 rounded-full font-bold text-sm hover:bg-gold hover:text-white transition-all shadow-lg"
+              className="inline-flex items-center gap-2 bg-white text-brand px-6 py-3.5 rounded-full font-bold text-sm hover:bg-[#F7EEF2] transition-colors"
             >
               <ShoppingBag className="w-4 h-4" />
               Browse All Gifts →
             </Link>
             <Link
               href="/gift-finder"
-              className="inline-flex items-center gap-2 border border-white/30 bg-white/10 backdrop-blur-sm text-white px-5 py-3.5 rounded-full font-bold text-sm hover:bg-white/20 transition-all"
+              className="inline-flex items-center gap-2 border border-white/40 text-white px-5 py-3.5 rounded-full font-bold text-sm hover:bg-white/10 transition-colors"
             >
               <Sparkles className="w-4 h-4 text-gold" />
               30s Gift Quiz

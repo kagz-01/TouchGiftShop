@@ -293,7 +293,7 @@ export function HeroCinematic({
                    as a broken site, not a launch. */
                 <div className="w-full sm:w-auto">
                   <div
-                    className="relative px-8 py-3.5 font-bold rounded-full text-base md:text-lg w-full sm:w-auto text-center min-w-[180px] border border-white/25 bg-white/10 backdrop-blur-md text-white/90 cursor-default"
+                    className="relative px-8 py-3.5 font-bold rounded-full text-base md:text-lg w-full sm:w-auto text-center min-w-[180px] border border-white/40 text-white/90 cursor-default"
                     aria-disabled="true"
                   >
                     <span className="relative z-10 flex flex-col items-center justify-center gap-1">
@@ -312,8 +312,7 @@ export function HeroCinematic({
               ) : (
                 <Link
                   href={activeShopHref ?? "/shop"}
-                  className="group relative px-8 py-3.5 font-bold rounded-full text-base md:text-lg overflow-hidden transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto text-center min-w-[180px]"
-                  style={{ background: "var(--mood-gradient, linear-gradient(to right, #D4A853, #E8C97A))", color: "var(--mood-on-gradient, #1A0A10)", boxShadow: "0 8px 30px rgba(0,0,0,0.5)", border: "1px solid rgba(255,255,255,0.4)" }}
+                  className="group relative px-8 py-3.5 font-bold rounded-full text-base md:text-lg overflow-hidden transition-colors duration-300 w-full sm:w-auto text-center min-w-[180px] bg-brand text-white hover:bg-brand-dark"
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
                     <span key={activeCta} className="animate-fade-in">{activeCta}</span>
@@ -321,14 +320,13 @@ export function HeroCinematic({
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                     </svg>
                   </span>
-                  <div className="absolute inset-0 bg-white/30 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
                 </Link>
               )}
               
               {moodMeta.id === "default" && (
                 <Link
                   href={hp.heroSecondaryCtaHref}
-                  className="group relative px-8 py-3.5 font-bold rounded-full text-base md:text-lg overflow-hidden transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto text-center min-w-[180px] bg-white/10 backdrop-blur-md border border-white/30 text-white hover:bg-white/20"
+                  className="group relative px-8 py-3.5 font-bold rounded-full text-base md:text-lg overflow-hidden transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto text-center min-w-[180px] border border-white/60 text-white hover:bg-white/10"
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -342,7 +340,7 @@ export function HeroCinematic({
               {(moodMeta.id === "romantic" || moodMeta.id === "flowers") && (
                 <Link
                   href="/shop?category=flowers"
-                  className="group relative px-8 py-3.5 font-bold rounded-full text-base md:text-lg overflow-hidden transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto text-center min-w-[180px] bg-white text-[#5d1725] border border-white hover:bg-white/90 shadow-lg"
+                  className="group relative px-8 py-3.5 font-bold rounded-full text-base md:text-lg overflow-hidden transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto text-center min-w-[180px] bg-white text-brand border border-white hover:bg-[#F7EEF2]"
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
                     <Gift className="w-5 h-5" />
@@ -375,7 +373,7 @@ export function HeroCinematic({
             )}
 
             {/* Same-day dispatch & fee transparency badge */}
-            <div className="mt-3.5 inline-flex flex-wrap items-center gap-2 sm:gap-3 text-[12px] sm:text-xs text-white/90 bg-black/45 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/15 shadow-md">
+            <div className="mt-3.5 inline-flex flex-wrap items-center gap-2 sm:gap-3 text-[12px] sm:text-xs text-white/90 bg-black/60 px-3.5 py-1.5 rounded-full border border-white/15">
               <span className="flex items-center gap-1.5 font-semibold text-gold">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 Same-day Nairobi from KES 300
@@ -429,9 +427,9 @@ export function HeroCinematic({
                       setIsPinned(true);  // survives pointer leaving
                     }
                   }}
-                  className={`snap-center relative px-6 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition-all duration-300 border backdrop-blur-md overflow-hidden flex-shrink-0 ${
+                  className={`snap-center relative px-6 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition-all duration-300 border overflow-hidden flex-shrink-0 ${
                     isActive 
-                      ? 'bg-black/60 text-white border-white/40 shadow-[0_0_20px_rgba(255,255,255,0.15)] scale-105' 
+                      ? 'bg-black/60 text-white border-white/40 scale-105' 
                       : 'bg-black/30 text-white/60 border-white/10 hover:bg-black/50 hover:text-white hover:border-white/20'
                   }`}
                 >
@@ -458,9 +456,8 @@ export function HeroCinematic({
             {/* Custom Vibe Builder Button */}
             <button
               onClick={() => alert("Custom Builder coming soon!")}
-              className="snap-center relative px-5 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition-all duration-300 border border-white/20 bg-gradient-to-r from-brand/80 to-coral/80 text-white shadow-[0_0_15px_rgba(155,27,90,0.4)] hover:scale-105 flex-shrink-0 flex items-center gap-1.5 group overflow-hidden"
+              className="snap-center relative px-5 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition-all duration-300 border border-white/20 bg-brand text-white hover:bg-brand-dark flex-shrink-0 flex items-center gap-1.5 group overflow-hidden"
             >
-              <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
               <span className="relative z-10 flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5" />
                 Custom Vibe
@@ -558,7 +555,6 @@ export function SolutionSection({ shots }: { shots: CorporateShot[] }) {
 
   return (
     <section className="section-theme-c relative overflow-hidden py-12 md:py-16 flex flex-col justify-center" id="corporate">
-      <div className="absolute inset-0 bg-gradient-to-br from-brand/3 via-transparent to-gold/3 pointer-events-none" />
 
       <div className="page-container-capped relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-[44%_52%] justify-between gap-10 lg:gap-12 items-center">

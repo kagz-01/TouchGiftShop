@@ -136,13 +136,13 @@ export function MobileGiftRail() {
             role="listitem"
             className="snap-start shrink-0 w-[150px] min-h-[108px] rounded-2xl flex flex-col justify-between p-3.5 relative overflow-hidden active:scale-[0.97] transition-transform"
             style={{
-              background: `linear-gradient(135deg, ${tile.from}, ${tile.to})`,
+              background: tile.to,
             }}
             aria-label={tile.title}
           >
             {/* Badge */}
             {tile.badge && (
-              <span className="absolute top-2.5 right-2.5 text-[12px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/25 text-white backdrop-blur-sm">
+              <span className="absolute top-2.5 right-2.5 text-[12px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white/25 text-white">
                 {tile.badge}
               </span>
             )}
@@ -207,7 +207,7 @@ export function QuickGiftFAB({ sentinelId = "hero-sentinel" }: { sentinelId?: st
     <div className="fixed bottom-24 right-4 z-[200] md:hidden animate-in fade-in slide-in-from-bottom-2 duration-300">
       <Link
         href="/gift-finder"
-        className="flex items-center gap-2.5 px-4 py-3 rounded-full bg-brand text-white font-bold text-sm shadow-[0_8px_30px_rgba(155,27,90,0.4)] hover:bg-brand-light active:scale-95 transition-all"
+        className="flex items-center gap-2.5 px-4 py-3 rounded-full bg-brand text-white font-bold text-sm hover:bg-brand-dark active:scale-95 transition-all"
         aria-label="Open AI Gift Finder"
       >
         <Sparkles className="w-4 h-4 text-gold shrink-0" />
@@ -250,7 +250,7 @@ export function MobileHomeTabs({
   return (
     <section className="md:hidden" aria-label="Gift sections">
       {/* Sticky Tab Bar — stays within content (not fixed, so it scrolls with the page until it hits the top of the viewport) */}
-      <div className="sticky top-14 z-30 bg-white/90 dark:bg-[#12121a]/90 backdrop-blur-xl border-b border-gray-100 dark:border-white/10">
+      <div className="sticky top-14 z-30 bg-white dark:bg-[#12121a] border-b border-gray-100 dark:border-white/10">
         <div className="flex items-center px-4 gap-1 overflow-x-auto no-scrollbar">
           {MOBILE_TABS.map((tab) => (
             <button

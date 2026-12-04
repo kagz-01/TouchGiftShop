@@ -193,8 +193,6 @@ export default function VerticalProductColumns({
       className="py-8 md:py-10 section-theme-a relative overflow-hidden"
       aria-label="Curated Product Showcase"
     >
-      {/* Subtle warm gradient */}
-      <div className="absolute inset-0 bg-gradient-to-b from-blush/20 via-transparent to-blush/10 pointer-events-none" />
 
       <div className="w-full px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 relative z-10">
         {/* Section heading */}
