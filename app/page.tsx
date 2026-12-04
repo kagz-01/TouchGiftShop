@@ -10,7 +10,7 @@ import {
 } from "@/components/home/StorytellingHome";
 import VerticalProductColumns from "@/components/home/VerticalProductColumns";
 import CategoryRail from "@/components/home/CategoryRail";
-import BoutiqueShowcase from "@/components/home/BoutiqueShowcase";
+import BoutiqueShowcase, { type BentoCategorySlide } from "@/components/home/BoutiqueShowcase";
 import SuperpowersStrip from "@/components/home/SuperpowersStrip";
 import VisitUs from "@/components/home/VisitUs";
 import { MobileGiftRail } from "@/components/home/MobileGiftRail";
@@ -170,13 +170,13 @@ type CategoryTile = {
 };
 
 /**
- * Rebalanced category showcase:
- * Instead of flooding the rail with 12 distinct alcohol SKU sub-tiles,
- * this highlights TouchGift's primary luxury gifting catalog (hampers, fragrances,
- * executive accessories, tech) and cleanly groups adult beverages under a single
- * "Fine Wines & Spirits (18+)" showcase, plus an "Alcohol-Free & Syrups" option.
+ * Rebalanced category showcase + pre-selected Bento slides in a single query:
+ * fetches active stock across all storefront departments once on SSR.
  */
-async function getCategoryTiles(): Promise<CategoryTile[]> {
+async function getCatalogShowcaseData(): Promise<{
+  categoryTiles: CategoryTile[];
+  bentoSlides: BentoCategorySlide[];
+}> {
   const wanted = [
     "flowers",
     "fruits",
@@ -199,15 +199,11 @@ async function getCategoryTiles(): Promise<CategoryTile[]> {
 
   const { data } = await supabase
     .from("products")
-    .select("name, price, image_url, sku, product_categories!inner(categories!inner(slug,name))")
+    .select("id, slug, name, price, sale_price, image_url, sku, in_stock, is_coming_soon, is_personalizable, size_variants, color_variants, product_categories!inner(categories!inner(slug,name))")
     .eq("in_stock", true)
     .in("product_categories.categories.slug", wanted);
 
-  type Row = {
-    name: string;
-    price: number;
-    image_url: string | null;
-    sku: string | null;
+  type Row = Product & {
     product_categories: { categories: { slug: string; name: string } | null }[];
   };
 
@@ -291,7 +287,103 @@ async function getCategoryTiles(): Promise<CategoryTile[]> {
     });
   }
 
-  return [...generalTiles, ...drinkTiles];
+  // ── Rotating Bento Slides (5 unique photographed products per category) ──
+  const bentoOrder: Array<{
+    slug: string;
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    ctaLabel: string;
+    fullBleed?: boolean;
+  }> = [
+    {
+      slug: "flowers",
+      eyebrow: "Nairobi Florist Table",
+      title: "Fresh Flowers & Bouquets",
+      subtitle: "Hand-tied roses, lilies & seasonal blooms delivered same-day across Nairobi.",
+      ctaLabel: "Shop all bouquets",
+      fullBleed: true,
+    },
+    {
+      slug: "gift-sets",
+      eyebrow: "Ready To Present",
+      title: "Gift Sets & Hampers",
+      subtitle: "Curated luxury boxes and bespoke ensembles, wrapped with ribbon and custom notes.",
+      ctaLabel: "Shop all hampers",
+    },
+    {
+      slug: "perfumes",
+      eyebrow: "Signature Scents",
+      title: "Designer Fragrances",
+      subtitle: "Authentic designer and niche Eau de Parfum bottles ready for immediate gifting.",
+      ctaLabel: "Shop all fragrances",
+    },
+    {
+      slug: "drinks",
+      eyebrow: "Cellar & Celebration",
+      title: "Fine Wines & Spirits",
+      subtitle: "Select vintages, single malts, and sparkling toasts for milestone moments (18+).",
+      ctaLabel: "Shop wines & spirits",
+    },
+    {
+      slug: "fruits",
+      eyebrow: "Picked Fresh Daily",
+      title: "Fresh From The Orchard",
+      subtitle: "Sun-ripened exotic varieties and orchard hampers packed to order.",
+      ctaLabel: "Shop fresh fruits",
+    },
+    {
+      slug: "drinkware",
+      eyebrow: "Custom Engraving Ready",
+      title: "Drinkware & Tumblers",
+      subtitle: "Insulated tumblers, ceramic mugs, and gift sets built for everyday use.",
+      ctaLabel: "Shop drinkware",
+    },
+    {
+      slug: "stationery-office",
+      eyebrow: "Executive Desk",
+      title: "Stationery & Office",
+      subtitle: "Clean leather journals, metal pens, and corporate desk gift kits.",
+      ctaLabel: "Shop stationery",
+    },
+    {
+      slug: "awards-trophies",
+      eyebrow: "Milestones & Recognition",
+      title: "Awards & Trophies",
+      subtitle: "Crystal trophies and bespoke plaques engraved for teams and honorees.",
+      ctaLabel: "Shop awards",
+    },
+  ];
+
+  const bentoSlides: BentoCategorySlide[] = [];
+  for (const spec of bentoOrder) {
+    const rawRows = byslug.get(spec.slug)?.rows ?? [];
+    const seen = new Set<string>();
+    const picked: Product[] = [];
+    for (const r of rawRows) {
+      if (!r.image_url || seen.has(r.id)) continue;
+      seen.add(r.id);
+      picked.push({
+        ...r,
+        image_url: optimizeImageUrl(r.image_url, 640) ?? r.image_url,
+      });
+      if (picked.length >= 5) break;
+    }
+    if (picked.length >= 3) {
+      bentoSlides.push({
+        slug: spec.slug,
+        eyebrow: spec.eyebrow,
+        title: spec.title,
+        subtitle: spec.subtitle,
+        href: `/shop?category=${spec.slug}`,
+        ctaLabel: spec.ctaLabel,
+        fullBleed: spec.fullBleed,
+        products: picked,
+      });
+    }
+  }
+
+  return { categoryTiles: [...generalTiles, ...drinkTiles], bentoSlides };
 }
 
 
@@ -301,7 +393,7 @@ async function getFeaturedProducts() {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  const [trending, lastMinute, flowers, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles] =
+  const [trending, lastMinute, flowers, perfume, giftSets, fruits, corporateShots, catalogData] =
     await Promise.all([
       supabase
         .from("products")
@@ -323,13 +415,10 @@ async function getFeaturedProducts() {
         .then((r) => (r.data ?? []) as Product[]),
 
       getByCategory("flowers", 8),
-      // Perfumes are a core part of the in-stock catalogue, so they keep a dedicated showcase.
       getByCategory("perfumes", 8),
       getByCategory("gift-sets", 8),
       getByCategory("fruits", 8),
 
-      // Count + price floor drive the sub-headline, so the copy can't go stale
-      // when stock or pricing changes.
       // Real stock for the corporate intro instead of stock photography:
       // hampers (team), drinkware (bulk), awards + stationery (branded solo).
       supabase
@@ -341,32 +430,29 @@ async function getFeaturedProducts() {
         ])
         .then((r) => buildCorporateShots(((r.data ?? []) as unknown as CorpRow[]) ?? [])),
 
-      supabase
-        .from("products")
-        .select("price, product_categories!inner(categories!inner(slug))")
-        .eq("in_stock", true)
-        .eq("product_categories.categories.slug", "perfumes")
-        .then((r) => {
-          const prices = ((r.data ?? []) as unknown as { price: number }[]).map((p) => p.price);
-          return {
-            count: prices.length,
-            from: prices.length ? Math.min(...prices) : 0,
-          };
-        }),
-
-      getCategoryTiles(),
+      getCatalogShowcaseData(),
     ]);
 
   [trending, lastMinute, flowers, perfume, giftSets, fruits].forEach((list) =>
     optimizeProductImagesList(list)
   );
 
-  return { trending, lastMinute, flowers, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles };
+  return {
+    trending,
+    lastMinute,
+    flowers,
+    perfume,
+    giftSets,
+    fruits,
+    corporateShots,
+    categoryTiles: catalogData.categoryTiles,
+    bentoSlides: catalogData.bentoSlides,
+  };
 }
 
 export default async function HomePage() {
   const [
-    { trending, lastMinute, flowers, perfume, giftSets, fruits, corporateShots, perfumeStats, categoryTiles },
+    { trending, lastMinute, flowers, perfume, giftSets, fruits, corporateShots, categoryTiles, bentoSlides },
     { config: siteConfig },
   ] = await Promise.all([getFeaturedProducts(), getSiteConfig()]);
   const hp = siteConfig.homepage;
@@ -465,18 +551,7 @@ export default async function HomePage() {
         totalCount={categoryTiles.reduce((n, t) => n + t.count, 0)}
       />
 
-      <BoutiqueShowcase
-        flowers={flowers}
-        giftSets={giftSets}
-        perfumes={perfume}
-        fruits={fruits}
-        perfumeCount={perfumeStats.count}
-        perfumeFrom={perfumeStats.from}
-        hampersTitle={hp.hampersRowTitle}
-        fruitsTitle={hp.fruitsRowTitle}
-        perfumesTitle={hp.perfumesRowTitle}
-        showFruits={hp.showFruitsRow}
-      />
+      <BoutiqueShowcase slides={bentoSlides} />
 
       {/* Ornamental Section Breaker — Shopping to Brand Story */}
       <div className="page-container-capped flex items-center gap-4 py-2" aria-hidden="true">
