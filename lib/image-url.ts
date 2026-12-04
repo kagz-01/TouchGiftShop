@@ -35,7 +35,7 @@ export function optimizeImageUrl(
   if (!url || !isTransformable(url)) return url;
   const [path, query] = url.split("?");
   if (query && /(^|&)width=/.test(query)) return url;
-  return `${path.replace(OBJECT_PATH, RENDER_PATH)}?width=${width}&quality=75&format=webp`;
+  return `${path.replace(OBJECT_PATH, RENDER_PATH)}?width=${width}&resize=contain&quality=75&format=webp`;
 }
 
 /** Rewrite every string entry of an `images` array, leaving other types alone. */

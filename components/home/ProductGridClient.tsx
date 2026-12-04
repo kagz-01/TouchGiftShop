@@ -41,8 +41,14 @@ export function ProductCard({ product, index, categorySlug }: { product: Product
       style={{ animationDelay: `${Math.min((index % 24) * 50, 400)}ms` }}
     >
       <MotionCard className="gift-card !rounded-2xl overflow-hidden">
-        {/* Image — 1:1 square + object-contain guarantees zero cropping across 1:1, 4:5, and 3:2 photos */}
-        <div className="relative aspect-square bg-[#F9F6F3] dark:bg-zinc-900 overflow-hidden">
+        {/* Image canvas — seamless pure-white studio plate prevents dark-mode cutouts;
+            flowers match native 4:5 full-bleed framing, 1:1 studio goods fill square cleanly */}
+        <div
+          className={cn(
+            "relative bg-white overflow-hidden",
+            categorySlug === "flowers" ? "aspect-[4/5]" : "aspect-square"
+          )}
+        >
           <Link
             href={`/product/${product.slug}`}
             className="block w-full h-full no-underline"
@@ -52,7 +58,10 @@ export function ProductCard({ product, index, categorySlug }: { product: Product
               alt={product.name}
               fill
               sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className="object-contain p-1.5 transition-transform duration-300 group-hover:scale-[1.03]"
+              className={cn(
+                "transition-transform duration-300 group-hover:scale-[1.03]",
+                categorySlug === "flowers" ? "object-cover" : "object-contain"
+              )}
               unoptimized
             />
 

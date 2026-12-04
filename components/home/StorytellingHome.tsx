@@ -635,13 +635,13 @@ export function SolutionSection({ shots }: { shots: CorporateShot[] }) {
                         : "border-brand/10 dark:border-white/10 shadow-sm hover:-translate-y-1 hover:shadow-card opacity-100"
                   } ${idx === 1 || idx === 3 ? "sm:translate-y-4" : ""}`}
                 >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F9F6F3] dark:bg-zinc-900">
+                  <div className="relative aspect-square w-full overflow-hidden bg-white">
                     <Image
                       src={g.image}
                       alt={g.label}
                       fill
                       sizes="(max-width: 1024px) 45vw, 280px"
-                      className="object-contain p-2 transition-transform duration-500 group-hover:scale-105"
+                      className="object-contain transition-transform duration-500 group-hover:scale-105"
                       loading="lazy"
                     />
                   </div>

@@ -89,7 +89,7 @@ export default function ProductGallery({
                   : "border-transparent opacity-60 hover:opacity-100 scale-95 hover:scale-100"
               )}
             >
-              <Image src={img} alt={`Thumbnail ${idx + 1}`} fill className="object-contain p-1" />
+              <Image src={img} alt={`Thumbnail ${idx + 1}`} fill className="object-contain p-0.5" />
             </button>
           ))}
         </div>
@@ -98,7 +98,7 @@ export default function ProductGallery({
       {/* Main Image Container */}
       <div className="flex-1 flex flex-col gap-4">
         <div 
-          className="relative aspect-square w-full bg-[#FAF8F5] dark:bg-zinc-900 rounded-3xl overflow-hidden shadow-sm border border-surface-border cursor-zoom-in group"
+          className="relative aspect-square w-full bg-white rounded-3xl overflow-hidden shadow-sm border border-surface-border cursor-zoom-in group"
           onClick={() => setIsLightboxOpen(true)}
           onMouseMove={handleMouseMove}
           onMouseEnter={handleMouseEnter}
@@ -111,7 +111,7 @@ export default function ProductGallery({
                 alt={productName}
                 fill
                 sizes="(max-width: 768px) 100vw, 50vw"
-                className="object-contain p-2 transition-none"
+                className="object-contain transition-none"
                 style={isHovering ? zoomStyle : {}}
                 priority
               />

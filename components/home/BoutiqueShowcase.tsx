@@ -33,9 +33,11 @@ interface BoutiqueShowcaseProps {
 function QuickBuyCard({
   product,
   featured = false,
+  portrait = false,
 }: {
   product: Product;
   featured?: boolean;
+  portrait?: boolean;
 }) {
   const { addItem } = useCart();
   const [added, setAdded] = useState(false);
@@ -67,8 +69,9 @@ function QuickBuyCard({
     >
       <div
         className={cn(
-          "relative bg-[#F9F6F3] dark:bg-zinc-900 overflow-hidden",
-          featured ? "aspect-square md:aspect-[4/3] lg:flex-1" : "aspect-square"
+          "relative bg-white overflow-hidden",
+          portrait ? "aspect-[4/5]" : "aspect-square",
+          featured && "lg:flex-1"
         )}
       >
         <Link href={`/product/${product.slug || product.id}`} className="block w-full h-full">
@@ -77,7 +80,10 @@ function QuickBuyCard({
             alt={product.name}
             fill
             sizes={featured ? "(max-width: 1024px) 100vw, 40vw" : "(max-width: 768px) 50vw, 22vw"}
-            className="object-contain p-2 transition-transform duration-500 group-hover:scale-[1.03]"
+            className={cn(
+              "transition-transform duration-500 group-hover:scale-[1.03]",
+              portrait ? "object-cover" : "object-contain"
+            )}
             unoptimized
           />
         </Link>
@@ -233,12 +239,12 @@ export default function BoutiqueShowcase({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {leadFlower && (
               <div className="lg:col-span-5">
-                <QuickBuyCard product={leadFlower} featured />
+                <QuickBuyCard product={leadFlower} featured portrait />
               </div>
             )}
             <div className="lg:col-span-7 grid grid-cols-2 gap-4">
               {sideFlowers.map((flower) => (
-                <QuickBuyCard key={flower.id} product={flower} />
+                <QuickBuyCard key={flower.id} product={flower} portrait />
               ))}
             </div>
           </div>
