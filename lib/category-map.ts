@@ -118,3 +118,20 @@ export function getDbSlugs(uiSlug: string): string[] {
   if (TAXONOMY.has(uiSlug)) return [uiSlug];
   return LEGACY[uiSlug] ?? [];
 }
+
+const OCCASION_CATEGORY_MAP: Record<string, string[]> = {
+  birthday: ["flowers", "perfumes", "gift-sets", "drinks", "fruits", "accessories"],
+  anniversary: ["flowers", "perfumes", "gift-sets", "drinks"],
+  valentines: ["flowers", "perfumes", "gift-sets", "drinks"],
+  "mothers-day": ["flowers", "perfumes", "fruits", "gift-sets", "accessories"],
+  "fathers-day": ["perfumes", "drinks", "clocks", "bags", "tech-gadgets"],
+  wedding: ["drinks", "gift-sets", "flowers", "clocks"],
+  "end-of-year": ["gift-sets", "stationery-office", "drinkware", "awards-trophies", "drinks"],
+  onboarding: ["gift-sets", "stationery-office", "drinkware", "tech-gadgets"],
+  workiversary: ["awards-trophies", "gift-sets", "stationery-office", "drinks"],
+};
+
+/** Maps a storefront `?occasion=` slug to stocked category slugs. */
+export function getOccasionCategorySlugs(occasion: string): string[] {
+  return OCCASION_CATEGORY_MAP[occasion.toLowerCase()] ?? [];
+}

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase";
-import { getDbSlugs } from "@/lib/category-map";
+import { getDbSlugs, getOccasionCategorySlugs } from "@/lib/category-map";
 import { getBudgetRange } from "@/lib/budget-tiers";
 import { getOnSaleProductIds, getRatedProductIds } from "@/lib/product-filters";
 import type { Product } from "@/lib/types";
@@ -9,6 +9,7 @@ import ProductGridClient from "./ProductGridClient";
 /** Params the shop understands — every MegaMenu link resolves to one of these. */
 export interface ShopParams {
   category?: string;
+  occasion?: string;
   audience?: string;
   holiday?: string;
   cultural?: string;
@@ -46,7 +47,11 @@ async function getProducts(params: ShopParams): Promise<{
 
   // Empty = unresolved/legacy slug, so leave the catalog unfiltered rather
   // than rendering an empty grid (see lib/category-map.ts).
-  const dbSlugs = effectiveCategory ? getDbSlugs(effectiveCategory) : [];
+  const dbSlugs = effectiveCategory
+    ? getDbSlugs(effectiveCategory)
+    : params.occasion
+      ? getOccasionCategorySlugs(params.occasion)
+      : [];
 
   // Always select specs for display
   let selectCols = "*, product_specs(spec_key, spec_value, icon, sort_order)";
@@ -259,6 +264,7 @@ export default async function ProductGrid({
       initialHasMore={hasMore}
       totalCount={count}
       category={effectiveCategory}
+      occasion={params?.occasion}
       budget={params?.budget}
       search={params?.q}
       subcat={params?.subcat}

@@ -205,6 +205,7 @@ export default function ProductGridClient({
   initialHasMore,
   totalCount,
   category,
+  occasion,
   budget,
   search,
   subcat,
@@ -225,6 +226,7 @@ export default function ProductGridClient({
   initialHasMore: boolean;
   totalCount: number;
   category?: string;
+  occasion?: string;
   budget?: string;
   search?: string;
   subcat?: string;
@@ -296,6 +298,7 @@ export default function ProductGridClient({
     try {
       const params = new URLSearchParams({ page: String(page + 1), limit: "24" });
       if (category) params.set("category", category);
+      if (occasion) params.set("occasion", occasion);
       if (budget) params.set("budget", budget);
       if (search) params.set("q", search);
       if (subcat) params.set("subcat", subcat);

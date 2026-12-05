@@ -46,7 +46,7 @@ export default function MegaMenu() {
   };
 
   const handleMouseLeave = () => {
-    timeoutRef.current = setTimeout(() => setActiveMenu(null), 200);
+    timeoutRef.current = setTimeout(() => setActiveMenu(null), 120);
   };
 
   useEffect(() => {
@@ -55,8 +55,15 @@ export default function MegaMenu() {
         setActiveMenu(null);
       }
     };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveMenu(null);
+    };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, []);
 
   useEffect(() => {
@@ -74,33 +81,24 @@ export default function MegaMenu() {
     const shopByCategory: MegaMenuSection = {
       title: "Shop by Category",
       links: categories
-        .filter((c) => !suppressSlugs.has(c.slug))
+        .filter((c) => c.count > 0 && !suppressSlugs.has(c.slug))
         .map((c) => ({
           href: `/shop?category=${c.slug}`,
           label: displayNames[c.slug] ?? c.name,
           icon: categoryIcon(c.slug),
-          description: `${c.count} product${c.count === 1 ? "" : "s"} in stock.`,
+          description: `${c.count.toLocaleString()} in stock.`,
         })),
     };
 
     const expandingRange: MegaMenuSection = {
       title: "Expanding Range",
-      links: siteConfig.visionLines.map((line) => {
-        const stocked = line.slug ? categories.find((c) => c.slug === line.slug) : undefined;
-        const iconNode = renderNavIcon(line.icon || "Sparkles");
-        return stocked
-          ? {
-              href: `/shop?category=${stocked.slug}`,
-              label: line.label,
-              icon: iconNode,
-              description: `${stocked.count} in stock.`,
-            }
-          : {
-              label: line.label,
-              icon: iconNode,
-              description: line.description,
-            };
-      }),
+      links: siteConfig.visionLines
+        .filter((line) => !line.slug || !categories.some((c) => c.slug === line.slug && c.count > 0))
+        .map((line) => ({
+          label: line.label,
+          icon: renderNavIcon(line.icon || "Sparkles"),
+          description: line.description,
+        })),
     };
 
     return siteConfig.megaMenuTabs
@@ -116,15 +114,18 @@ export default function MegaMenu() {
           })),
         }));
 
+        const collectionSections = [
+          ...(shopByCategory.links.length ? [shopByCategory] : []),
+          ...mappedSections,
+          ...(expandingRange.links.length ? [expandingRange] : []),
+        ];
+
         return {
           id: tab.id,
           label: tab.label,
           highlight: tab.highlight,
           featured: tab.featured,
-          sections:
-            tab.id === "collections"
-              ? [shopByCategory, ...mappedSections, expandingRange]
-              : mappedSections,
+          sections: tab.id === "collections" ? collectionSections : mappedSections,
         };
       });
   }, [categories, siteConfig]);
@@ -139,8 +140,11 @@ export default function MegaMenu() {
           return (
             <button
               key={item.id}
+              type="button"
               onMouseEnter={() => handleMouseEnter(item.id)}
               onClick={() => setActiveMenu(isActive ? null : item.id)}
+              aria-expanded={isActive}
+              aria-haspopup="true"
               className={`relative flex items-center gap-1 text-[13px] font-bold tracking-wide transition-all duration-200 select-none whitespace-nowrap group ${
                 isActive
                   ? "text-brand dark:text-brand-light"
@@ -185,13 +189,18 @@ export default function MegaMenu() {
               <div className="flex items-stretch">
                 {/* LINK COLUMNS */}
                 <div className="flex-1 min-w-0 flex divide-x divide-gray-100 dark:divide-white/8">
-                  {activeData.sections.map((section) => (
-                    <div key={section.title} className="flex-1 min-w-0 p-5">
+                  {activeData.sections.map((section) => {
+                    const isCompactGrid = section.links.length >= 7;
+                    return (
+                    <div
+                      key={section.title}
+                      className={isCompactGrid ? "flex-[1.55] min-w-0 p-5" : "flex-1 min-w-0 p-5"}
+                    >
                       <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.18em] text-theme-body/50 mb-3">
                         <span className="w-4 h-px bg-brand/40" />
                         {section.title}
                       </p>
-                      <ul className="space-y-0.5">
+                      <ul className={isCompactGrid ? "grid grid-cols-2 gap-x-2 gap-y-0.5" : "space-y-0.5"}>
                         {section.links.map((link) => {
                           const row = (
                             <>
@@ -240,7 +249,8 @@ export default function MegaMenu() {
                         })}
                       </ul>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* FEATURED CARD */}

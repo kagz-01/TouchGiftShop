@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { getDbSlugs } from "@/lib/category-map";
+import { getDbSlugs, getOccasionCategorySlugs } from "@/lib/category-map";
 import { getBudgetRange } from "@/lib/budget-tiers";
 import { getOnSaleProductIds, getRatedProductIds } from "@/lib/product-filters";
 import { optimizeProductImagesList } from "@/lib/image-url";
@@ -41,6 +41,7 @@ export async function GET(req: Request) {
 
   // ── Text search ──
   const q = searchParams.get("q");
+  const occasion = searchParams.get("occasion");
 
   // ── Subcategory filter ──
   const subcat = searchParams.get("subcat");
@@ -69,7 +70,11 @@ export async function GET(req: Request) {
   let selectCols = "*, product_specs(spec_key, spec_value, icon, sort_order)";
 
   // Empty = unresolved/legacy slug, so don't filter (see lib/category-map.ts)
-  const dbSlugs = category ? getDbSlugs(category) : [];
+  const dbSlugs = category
+    ? getDbSlugs(category)
+    : occasion
+      ? getOccasionCategorySlugs(occasion)
+      : [];
 
   if (dbSlugs.length) {
     selectCols = "*, product_categories!inner(categories!inner(slug)), product_specs(spec_key, spec_value, icon, sort_order)";
