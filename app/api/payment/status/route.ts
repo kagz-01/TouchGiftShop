@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getTransactionStatus } from "@/lib/payment";
 import { processSuccessfulPayment, processFailedPayment } from "@/lib/payment-settlement";
+import { supabaseAdmin } from "@/lib/supabase";
 
 // GET /api/payment/status?trackingId=xxx — query Paystack for transaction status.
 // Also performs idempotent settlement if completed, so buyer sees immediate confirmation
@@ -25,6 +26,18 @@ export async function GET(req: Request) {
         receiptNumber: status.receiptNumber,
         amount: status.amount,
       });
+
+      if (trackingId.startsWith("giftcard-")) {
+        const cardId = trackingId.replace("giftcard-", "").trim();
+        const { data: card } = await supabaseAdmin
+          .from("gift_cards")
+          .select("code, recipient_name, recipient_phone, recipient_email, initial_amount")
+          .eq("id", cardId)
+          .eq("status", "active")
+          .maybeSingle();
+
+        return NextResponse.json({ ...status, giftCard: card ?? null });
+      }
     } else if (status.status === "failed") {
       await processFailedPayment(trackingId);
     }

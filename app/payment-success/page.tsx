@@ -28,6 +28,25 @@ async function getOrder(id: string) {
   }
 }
 
+async function getActiveGiftCard(ref: string) {
+  try {
+    const cardId = ref.replace("giftcard-", "").trim();
+    if (!cardId) return null;
+
+    const { data } = await supabaseAdmin
+      .from("gift_cards")
+      .select("code, recipient_name, recipient_phone, recipient_email, initial_amount, status")
+      .eq("id", cardId)
+      .eq("status", "active")
+      .maybeSingle();
+
+    return data;
+  } catch (e) {
+    console.error("Error fetching gift card in payment-success:", e);
+    return null;
+  }
+}
+
 export default async function PaymentSuccessPage({
   searchParams,
 }: {
@@ -43,9 +62,12 @@ export default async function PaymentSuccessPage({
   const isPool = ref?.startsWith("pool-");
 
   let order = null;
+  let giftCard = null;
   let isPinDrop = false;
 
-  if (ref && !isGiftCard && !isPool) {
+  if (ref && isGiftCard) {
+    giftCard = await getActiveGiftCard(ref);
+  } else if (ref && !isPool) {
     order = await getOrder(ref);
     isPinDrop = order?.recipient_pin_requested ?? false;
   }
@@ -57,6 +79,7 @@ export default async function PaymentSuccessPage({
         isGiftCard={isGiftCard}
         isPool={isPool}
         initialOrder={order}
+        initialGiftCard={giftCard}
       />
 
       {/* Recipient pin drop modal if requested */}

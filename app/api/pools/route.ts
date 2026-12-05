@@ -13,8 +13,8 @@ function slugify(text: string): string {
 const CreatePoolSchema = z.object({
   // Recipient
   recipientName: z.string().min(1).max(100),
-  recipientPhotoUrl: z.string().url().optional(),
-  occasion: z.string().max(50).optional(),
+  recipientPhotoUrl: z.string().optional().or(z.literal("")),
+  occasion: z.string().max(100).optional(),
   // Pool
   title: z.string().min(3).max(255),
   description: z.string().max(500).optional(),
@@ -22,7 +22,7 @@ const CreatePoolSchema = z.object({
   giftProductId: z.string().uuid().optional(),
   giftName: z.string().max(200).optional(),
   giftPrice: z.number().positive().optional(),
-  giftImageUrl: z.string().url().optional(),
+  giftImageUrl: z.string().optional().or(z.literal("")),
   // Financial
   targetAmount: z.number().positive(),
   minContribution: z.number().min(1).default(50),
@@ -39,11 +39,13 @@ const CreatePoolSchema = z.object({
   ghostModeAllowed: z.boolean().default(true),
   isPollMode: z.boolean().default(false),
   pollOptions: z.array(z.object({
-    id: z.string(),
+    id: z.string().optional(),
     name: z.string(),
     price: z.number(),
-    image: z.string().optional()
-  })).optional(),
+    image: z.string().optional(),
+    imageUrl: z.string().optional(),
+    description: z.string().optional(),
+  })).nullish(),
 });
 
 export async function POST(req: Request) {
@@ -59,7 +61,12 @@ export async function POST(req: Request) {
   const body = await req.json();
   const parsed = CreatePoolSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+    const flat = parsed.error.flatten();
+    const firstField = Object.entries(flat.fieldErrors).find(([, v]) => v && v.length > 0);
+    const msg = firstField
+      ? `${firstField[0]}: ${firstField[1]![0]}`
+      : flat.formErrors[0] || "Please check all required pool fields";
+    return NextResponse.json({ error: msg, details: flat }, { status: 400 });
   }
 
   const d = parsed.data;
@@ -83,7 +90,7 @@ export async function POST(req: Request) {
       organiser_user_id: user.id,
       creator_id: user.id,
       recipient_name: d.recipientName,
-      recipient_photo_url: d.recipientPhotoUrl ?? null,
+      recipient_photo_url: d.recipientPhotoUrl || null,
       occasion: d.occasion ?? null,
       title: d.title,
       description: d.description ?? null,
@@ -91,7 +98,7 @@ export async function POST(req: Request) {
       gift_product_id: d.giftProductId ?? null,
       gift_name: d.giftName ?? null,
       gift_price: d.giftPrice ?? null,
-      gift_image_url: d.giftImageUrl ?? null,
+      gift_image_url: d.giftImageUrl || null,
       target_amount: d.targetAmount,
       current_balance: 0,
       min_contribution: d.minContribution,

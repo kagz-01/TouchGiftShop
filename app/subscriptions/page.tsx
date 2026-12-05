@@ -15,6 +15,7 @@ interface Recipient {
   phone: string;
   relationship: string;
   occasion: string;
+  customOccasion: string;
   occasionMonth: string;
   occasionDay: string;
   budgetRange: string;
@@ -84,7 +85,7 @@ const PLAN_CONFIG = [
 ];
 
 const RELATIONSHIPS = ["Partner", "Parent", "Sibling", "Child", "Friend", "Colleague", "Client", "Mentor"];
-const OCCASIONS = ["Birthday", "Anniversary", "Valentine's Day", "Christmas", "Mother's Day", "Father's Day", "Graduation", "Wedding"];
+const OCCASIONS = ["Birthday", "Anniversary", "Valentine's Day", "Christmas", "Mother's Day", "Father's Day", "Graduation", "Wedding", "Other"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const BUDGETS = [
   { value: "1000-2000", label: "KSh 1,000 – 2,000" },
@@ -94,7 +95,7 @@ const BUDGETS = [
 ];
 
 function emptyRecipient(): Recipient {
-  return { name: "", phone: "", relationship: "", occasion: "Birthday", occasionMonth: "", occasionDay: "", budgetRange: "2000-5000", preferences: "" };
+  return { name: "", phone: "", relationship: "", occasion: "Birthday", customOccasion: "", occasionMonth: "", occasionDay: "", budgetRange: "2000-5000", preferences: "" };
 }
 
 function fmtKsh(n: number) {
@@ -160,7 +161,8 @@ export default function SubscriptionsPage() {
           monthlySavings,
           recipients: validRecipients.map((r) => ({
             name: r.name, phone: r.phone || null,
-            relationship: r.relationship || null, occasion: r.occasion || null,
+            relationship: r.relationship || null,
+            occasion: r.occasion === "other" ? (r.customOccasion.trim() || "other") : (r.occasion || null),
             occasionMonth: r.occasionMonth ? parseInt(r.occasionMonth) : null,
             occasionDay: r.occasionDay ? parseInt(r.occasionDay) : null,
             budgetRange: r.budgetRange, preferences: r.preferences || null,
@@ -276,8 +278,16 @@ export default function SubscriptionsPage() {
                 <label className="text-xs font-medium text-theme-muted uppercase tracking-wider block mb-1.5">Occasion</label>
                 <select value={r.occasion} onChange={(e) => updateRecipient(idx, "occasion", e.target.value)}
                   className="w-full bg-theme-bg border border-surface-border rounded-xl px-4 py-3 text-sm text-theme-heading focus:outline-none focus:ring-2 focus:ring-brand/40">
-                  {OCCASIONS.map((occ) => <option key={occ} value={occ.toLowerCase()}>{occ}</option>)}
+                  {OCCASIONS.map((occ) => <option key={occ} value={occ.toLowerCase()}>{occ === "Other" ? "Other / Custom…" : occ}</option>)}
                 </select>
+                {r.occasion === "other" && (
+                  <input
+                    value={r.customOccasion}
+                    onChange={(e) => updateRecipient(idx, "customOccasion", e.target.value)}
+                    placeholder="Enter custom occasion (e.g. Housewarming)"
+                    className="mt-2 w-full bg-theme-bg border border-surface-border rounded-xl px-4 py-2.5 text-sm text-theme-heading placeholder:text-theme-muted focus:outline-none focus:ring-2 focus:ring-brand/40"
+                  />
+                )}
               </div>
               <div>
                 <label className="text-xs font-medium text-theme-muted uppercase tracking-wider block mb-1.5">Date of occasion</label>

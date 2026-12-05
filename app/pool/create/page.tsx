@@ -4,11 +4,12 @@ import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase-browser";
 import { stripLeadingEmoji } from "@/lib/display";
+import ShareSendPanel from "@/components/ui/ShareSendPanel";
 import {
   Gift, Users, Settings, Eye, Share2, CheckCircle2,
   ChevronRight, ChevronLeft, Upload, Calendar, Lock,
   Globe, Sparkles, Target, ArrowRight, UserRound,
-  Plus, Minus, Vote, X, Mic, MessageCircle
+  Plus, Vote, X, Mic
 } from "lucide-react";
 
 // ─── Step config ────────────────────────────────────────────────────────────
@@ -25,7 +26,7 @@ const OCCASIONS = [
   "🎂 Birthday", "💍 Wedding", "🎊 Anniversary", "👶 Baby Shower",
   "🎓 Graduation", "💼 Promotion", "🏠 Housewarming", "💝 Just Because",
   "🎄 Christmas", "🌸 Mother's Day", "👨 Father's Day", "💑 Valentine's",
-  "+ Other",
+  "✨ Other / Custom",
 ];
 
 type PollOption = {
@@ -120,7 +121,8 @@ function StepRecipient({ data, set }: { data: WizardData; set: (k: keyof WizardD
           {OCCASIONS.map(occ => (
             <button
               key={occ}
-              onClick={() => { set("occasion", occ); if (occ !== "✨ Other") set("customOccasion", ""); }}
+              type="button"
+              onClick={() => { set("occasion", occ); if (occ !== "✨ Other / Custom") set("customOccasion", ""); }}
               className={`py-2 px-3 rounded-xl text-sm font-medium transition-all duration-200 text-left ${
                 data.occasion === occ
                   ? "bg-brand text-white shadow-md scale-[1.02]"
@@ -131,11 +133,11 @@ function StepRecipient({ data, set }: { data: WizardData; set: (k: keyof WizardD
             </button>
           ))}
         </div>
-        {data.occasion === "✨ Other" && (
+        {data.occasion === "✨ Other / Custom" && (
           <input
             value={data.customOccasion}
             onChange={e => set("customOccasion", e.target.value)}
-            placeholder="e.g. Retirement, Welcome Baby, New Home..."
+            placeholder="Type your custom occasion, e.g. Retirement, Send-off..."
             className="w-full mt-3 px-4 py-3 rounded-2xl border-2 border-brand/10 focus:border-brand focus:outline-none font-sans text-brand-deep bg-white transition-colors"
             autoFocus
           />
@@ -597,7 +599,7 @@ function StepPreview({ data }: { data: WizardData }) {
             {data.recipientPhoto ? <img src={data.recipientPhoto} className="w-full h-full object-cover rounded-full" alt="" /> : <Gift className="w-8 h-8" aria-hidden="true" />}
           </div>
           <h3 className="font-display text-2xl font-bold ">{data.title || `Gift Pool for ${data.recipientName}`}</h3>
-          <p className="text-white/70 text-sm mt-1">{data.occasion === "✨ Other" ? data.customOccasion : stripLeadingEmoji(data.occasion)}</p>
+          <p className="text-white/70 text-sm mt-1">{data.occasion === "✨ Other / Custom" ? data.customOccasion : stripLeadingEmoji(data.occasion)}</p>
         </div>
         <div className="bg-white p-5">
           <div className="mb-4">
@@ -623,8 +625,9 @@ function StepPreview({ data }: { data: WizardData }) {
 }
 
 function StepLaunch({ data, poolSlug }: { data: WizardData; poolSlug: string }) {
+  const poolTitle = data.title || `Gift Pool for ${data.recipientName}`;
   const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/pool/${poolSlug}` : `/pool/${poolSlug}`;
-  const whatsappMsg = encodeURIComponent(`🎁 *${data.title}*\n\nHelp us celebrate ${data.recipientName}! We're raising KES ${data.targetAmount.toLocaleString()} for their gift.\n\n👇 Contribute here:\n${shareUrl}`);
+  const whatsappText = `🎁 *${poolTitle}*\n\nHelp us celebrate ${data.recipientName}! We're pooling KES ${data.targetAmount.toLocaleString()} for their gift.\n\n👇 Chip in here:\n${shareUrl}`;
 
   return (
     <div className="space-y-5 text-center">
@@ -633,34 +636,31 @@ function StepLaunch({ data, poolSlug }: { data: WizardData; poolSlug: string }) 
       </div>
       <div>
         <h3 className="font-display text-2xl font-bold text-brand-deep">Your pool is live!</h3>
-        <p className="text-brand-deep/60 mt-1 text-sm">Share the link with friends and family to start collecting</p>
+        <p className="text-brand-deep/60 mt-1 text-sm">Copy the link, send on WhatsApp, or email contributors to start collecting</p>
       </div>
-      <div className="p-4 rounded-2xl bg-brand/5 border border-brand/10">
-        <p className="text-xs text-brand-deep/50 mb-2 font-semibold uppercase tracking-wide">Your Pool Link</p>
-        <div className="flex items-center gap-2">
-          <code className="flex-1 text-sm text-brand-deep bg-white px-3 py-2 rounded-xl border border-brand/10 truncate">{shareUrl}</code>
-          <button
-            onClick={() => navigator.clipboard?.writeText(shareUrl)}
-            className="px-3 py-2 bg-brand text-white rounded-xl text-xs font-semibold hover:bg-brand/90 transition-colors"
-          >
-            Copy
-          </button>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <a
-          href={`https://wa.me/?text=${whatsappMsg}`}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center justify-center gap-2 py-3 px-4 bg-green-500 text-white rounded-2xl font-semibold text-sm hover:bg-green-600 transition-colors"
-        >
-          <MessageCircle className="w-4 h-4" aria-hidden="true" /> WhatsApp
-        </a>
+
+      <ShareSendPanel
+        url={shareUrl}
+        title="Invite Contributors"
+        whatsappText={whatsappText}
+        emailSubject={`Join us for ${data.recipientName}'s gift pool`}
+        emailBody={`Hi!\n\nWe're putting together a group gift for ${data.recipientName} (${poolTitle}). Target: KES ${data.targetAmount.toLocaleString()}.\n\nChip in easily via M-Pesa or card here:\n${shareUrl}`}
+      />
+
+      <div className="grid grid-cols-2 gap-3 pt-1">
         <a
           href={`/pool/${poolSlug}/manage`}
+          className="flex items-center justify-center gap-2 py-3 px-4 bg-brand text-white rounded-2xl font-semibold text-sm hover:bg-brand-dark transition-colors"
+        >
+          <Target className="w-4 h-4" /> Organizer Dashboard
+        </a>
+        <a
+          href={`/pool/${poolSlug}`}
+          target="_blank"
+          rel="noreferrer"
           className="flex items-center justify-center gap-2 py-3 px-4 bg-brand/5 text-brand-deep border border-brand/15 rounded-2xl font-semibold text-sm hover:bg-brand/10 transition-colors"
         >
-          <Target className="w-4 h-4" /> Dashboard
+          <Eye className="w-4 h-4" /> View Pool Page
         </a>
       </div>
     </div>
@@ -690,14 +690,18 @@ export default function CreatePoolPage() {
   }, []);
 
   const canNext = () => {
-    if (step === 1) return data.recipientName.trim().length > 0;
+    if (step === 1) {
+      if (!data.recipientName.trim()) return false;
+      if (data.occasion === "✨ Other / Custom" && !data.customOccasion.trim()) return false;
+      return true;
+    }
     if (step === 2) {
       if (data.isPollMode) {
         return data.pollOptions.filter(o => o.name.trim() && o.price > 0).length >= 2;
       }
       return data.giftName.trim().length > 0 && data.giftPrice > 0;
     }
-    if (step === 3) return data.targetAmount > 0 && data.deadline;
+    if (step === 3) return data.targetAmount > 0 && Boolean(data.deadline);
     return true;
   };
 
@@ -705,14 +709,21 @@ export default function CreatePoolPage() {
     setLoading(true);
     setError("");
     try {
+      const occasionLabel =
+        data.occasion === "✨ Other / Custom"
+          ? data.customOccasion.trim() || undefined
+          : data.occasion
+            ? stripLeadingEmoji(data.occasion)
+            : undefined;
+
       const payload: Record<string, unknown> = {
-        recipientName: data.recipientName,
-        recipientPhotoUrl: data.recipientPhoto || undefined,
-        occasion: data.occasion === "✨ Other" ? data.customOccasion : (data.occasion || undefined),
-        title: data.title || `Gift Pool for ${data.recipientName}`,
-        description: data.description || undefined,
-        targetAmount: data.targetAmount,
-        minContribution: data.minContribution,
+        recipientName: data.recipientName.trim(),
+        ...(data.recipientPhoto ? { recipientPhotoUrl: data.recipientPhoto } : {}),
+        occasion: occasionLabel,
+        title: (data.title || `Gift Pool for ${data.recipientName}`).trim(),
+        description: data.description.trim() || undefined,
+        targetAmount: Number(data.targetAmount),
+        minContribution: Math.max(1, Number(data.minContribution) || 50),
         overTargetBehaviour: data.overTargetBehaviour,
         expiresAt: new Date(data.deadline + "T23:59:59").toISOString(),
         privacyMode: data.privacyMode,
@@ -722,16 +733,21 @@ export default function CreatePoolPage() {
       };
 
       if (data.isPollMode) {
-        // For poll mode, use first option as "the gift" placeholder, store all options in poll_options
-        const validOptions = data.pollOptions.filter(o => o.name && o.price > 0);
+        const validOptions = data.pollOptions
+          .filter(o => o.name.trim() && Number(o.price) > 0)
+          .map((o, idx) => ({
+            id: `opt-${idx + 1}`,
+            name: o.name.trim(),
+            price: Number(o.price),
+            ...(o.imageUrl ? { image: o.imageUrl } : {}),
+          }));
         payload.giftName = `Vote: ${validOptions.map(o => o.name).join(" vs ")}`;
-        payload.giftPrice = Math.max(...validOptions.map(o => Number(o.price)));
+        payload.giftPrice = Math.max(...validOptions.map(o => o.price));
         payload.pollOptions = validOptions;
       } else {
-        payload.giftName = data.giftName;
-        payload.giftPrice = data.giftPrice;
-        payload.giftImageUrl = data.giftImageUrl || undefined;
-        payload.pollOptions = null;
+        payload.giftName = data.giftName.trim();
+        payload.giftPrice = Number(data.giftPrice);
+        if (data.giftImageUrl) payload.giftImageUrl = data.giftImageUrl;
       }
 
       const res = await fetch("/api/pools", {
@@ -740,7 +756,13 @@ export default function CreatePoolPage() {
         body: JSON.stringify(payload),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Failed to create pool");
+      if (!res.ok) {
+        const msg =
+          typeof json.error === "string"
+            ? json.error
+            : "Could not finalize pool. Please check your details and try again.";
+        throw new Error(msg);
+      }
       setPoolSlug(json.pool.slug);
       setStep(6);
     } catch (err) {

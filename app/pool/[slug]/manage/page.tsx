@@ -4,12 +4,13 @@ import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowLeft, Users, TrendingUp, Share2, Copy, Check,
+  ArrowLeft, Users, TrendingUp, Check,
   Clock, Target, Zap, Crown, Gift, MessageSquare,
   RefreshCw, CheckCircle, AlertCircle, ExternalLink,
   Trophy, Flame, Heart, Lock, Calendar, DollarSign,
   RotateCcw, Bell, ChevronRight, XCircle, PartyPopper, Sprout
 } from "lucide-react";
+import { ShareSendPanel } from "@/components/ui/ShareSendPanel";
 
 type Contribution = {
   id: string;
@@ -101,7 +102,6 @@ export default function PoolManagePage() {
   const [contributions, setContributions] = useState<Contribution[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "leaderboard" | "messages" | "audit">("overview");
   const [unlockedMilestones, setUnlockedMilestones] = useState<number[]>([]);
   const [closeAction, setCloseAction] = useState<"extend" | "downgrade" | "refund" | null>(null);
@@ -139,18 +139,6 @@ export default function PoolManagePage() {
   }, [slug, router]);
 
   useEffect(() => { load(); }, [load]);
-
-  const copyLink = async () => {
-    const url = `${window.location.origin}/pool/${slug}`;
-    try { await navigator.clipboard.writeText(url); }
-    catch {
-      const el = document.createElement("input");
-      el.value = url; document.body.appendChild(el); el.select();
-      document.execCommand("copy"); document.body.removeChild(el);
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   const handleCloseAction = async () => {
     if (!closeAction || !pool) return;
@@ -202,11 +190,10 @@ export default function PoolManagePage() {
     } catch { /* noop */ } finally { setNudgeLoading(false); }
   };
 
-  const shareWhatsApp = () => {
-    const url = `${window.location.origin}/pool/${slug}`;
-    const text = `🎁 ${pool?.title}\n\nHelp us reach the goal! Contribute here:\n${url}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
-  };
+  const poolShareUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/pool/${slug}`
+      : `https://touchgiftshop.co.ke/pool/${slug}`;
 
   if (loading) {
     return (
@@ -406,30 +393,14 @@ export default function PoolManagePage() {
             </div>
 
             {/* Share & Action strip */}
-            <div className="bg-white/5 backdrop-blur-md rounded-3xl border border-white/10 p-5 space-y-3">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Share2 className="w-4 h-4 text-rose-400" /> Spread the word
-              </h3>
-              <div className="flex gap-3">
-                <button
-                  onClick={copyLink}
-                  className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-semibold transition-all ${
-                    copied
-                      ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                      : "bg-white/5 border border-white/10 text-white hover:border-rose-400/30"
-                  }`}
-                >
-                  {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  {copied ? "Copied!" : "Copy Link"}
-                </button>
-                <button
-                  onClick={shareWhatsApp}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#25D366] text-white text-sm font-semibold hover:bg-[#20B858] transition-colors"
-                >
-                  <MessageSquare className="w-4 h-4" /> WhatsApp
-                </button>
-              </div>
-            </div>
+            <ShareSendPanel
+              variant="dark"
+              url={poolShareUrl}
+              title="Spread the word"
+              whatsappText={`🎁 ${pool.title}\n\nHelp us celebrate ${pool.recipient_name}! Goal: KSh ${pool.target_amount.toLocaleString()}\nContribute here:\n${poolShareUrl}`}
+              emailSubject={`Join our gift pool: ${pool.title}`}
+              emailBody={`Hi!\n\nWe're pooling together a gift for ${pool.recipient_name}.\nPool: ${pool.title}\nGoal: KSh ${pool.target_amount.toLocaleString()}\n\nChip in here:\n${poolShareUrl}`}
+            />
 
             {/* 80% Nudge button */}
             {canNudge && (

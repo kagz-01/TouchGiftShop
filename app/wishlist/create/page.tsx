@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowLeft, ArrowRight, Check, Sparkles, Gift, Heart, Cake, Church, Baby, GraduationCap, TreePine, HandHeart, Mail, type LucideIcon
+  ArrowLeft, ArrowRight, Check, Sparkles, Gift, Heart, Cake, Church, Baby, GraduationCap, TreePine, HandHeart, Mail
 } from "lucide-react";
+import { ShareSendPanel } from "@/components/ui/ShareSendPanel";
 
 const OCCASIONS = [
   { id: "birthday",       label: "Birthday",       Icon: Cake },
@@ -26,25 +27,37 @@ export default function CreateWishlistPage() {
   const [step, setStep] = useState(1);
   const [ownerName, setOwnerName] = useState("");
   const [occasion, setOccasion] = useState("");
+  const [customOccasion, setCustomOccasion] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [createdSlug, setCreatedSlug] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const resolvedOccasion = occasion === "other" ? customOccasion.trim() : occasion;
 
   async function handleCreate() {
     setLoading(true);
-    const res = await fetch("/api/wishlist", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ownerName, occasion, message }),
-    });
-    const data = await res.json();
-    if (data.wishlist) {
+    setError(null);
+    try {
+      const res = await fetch("/api/wishlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ownerName: ownerName.trim(), occasion: resolvedOccasion || occasion, message }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.wishlist) {
+        setError(typeof data?.error === "string" ? data.error : "Could not create wishlist. Please try again.");
+        return;
+      }
       localStorage.setItem(WISHLIST_SLUG_KEY, data.wishlist.slug);
       localStorage.setItem(WISHLIST_NAME_KEY, data.wishlist.owner_name);
       setCreatedSlug(data.wishlist.slug);
       setStep(3);
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   return (
@@ -118,6 +131,7 @@ export default function CreateWishlistPage() {
                   {OCCASIONS.map((occ) => (
                     <button
                       key={occ.id}
+                      type="button"
                       onClick={() => setOccasion(occ.id)}
                       className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border-2 text-center transition-all ${
                         occasion === occ.id
@@ -130,12 +144,27 @@ export default function CreateWishlistPage() {
                     </button>
                   ))}
                 </div>
+                {occasion === "other" && (
+                  <div className="mt-3">
+                    <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                      Custom Occasion Name *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Housewarming, Bridal Shower, Promotion"
+                      value={customOccasion}
+                      onChange={(e) => setCustomOccasion(e.target.value)}
+                      className="w-full border border-gray-200 rounded-2xl px-4 py-2.5 text-sm text-gray-800 focus:outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100 placeholder-gray-300 transition-all"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
             <button
+              type="button"
               onClick={() => setStep(2)}
-              disabled={!ownerName.trim() || !occasion}
+              disabled={!ownerName.trim() || !occasion || (occasion === "other" && !customOccasion.trim())}
               className="w-full py-4 bg-gradient-to-r from-rose-500 to-pink-500 text-white rounded-2xl font-bold text-sm hover:from-rose-600 hover:to-pink-600 transition-all shadow-lg shadow-rose-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               Next <ArrowRight className="w-4 h-4" />
@@ -166,6 +195,12 @@ export default function CreateWishlistPage() {
               />
               <p className="text-xs text-gray-300 mt-1 text-right">{message.length}/200</p>
             </div>
+
+            {error && (
+              <div className="p-3.5 bg-red-50 border border-red-200 rounded-2xl text-xs font-medium text-red-700">
+                {error}
+              </div>
+            )}
 
             <div className="flex gap-3">
               <button
@@ -207,6 +242,15 @@ export default function CreateWishlistPage() {
                 Now browse the shop and heart anything you love. Your registry is ready to share!
               </p>
             </div>
+
+            <ShareSendPanel
+              variant="light"
+              url={`${typeof window !== "undefined" ? window.location.origin : "https://touchgiftshop.co.ke"}/wishlist/${createdSlug}`}
+              title="Share Your Wishlist"
+              whatsappText={`🎁 Hi! Here is my TouchGift wishlist for ${resolvedOccasion || "celebrating soon"}:\n${typeof window !== "undefined" ? window.location.origin : "https://touchgiftshop.co.ke"}/wishlist/${createdSlug}`}
+              emailSubject={`${ownerName.trim()}'s TouchGift Wishlist (${resolvedOccasion || occasion})`}
+              emailBody={`Hi!\n\nI created a gift wishlist on TouchGift. You can view and claim gifts here:\n${typeof window !== "undefined" ? window.location.origin : "https://touchgiftshop.co.ke"}/wishlist/${createdSlug}`}
+            />
 
             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 space-y-3">
               <Link

@@ -16,11 +16,22 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { formatKsh } from "@/lib/utils";
+import { ShareSendPanel } from "@/components/ui/ShareSendPanel";
+
+interface GiftCardShareInfo {
+  code?: string;
+  recipient_name?: string | null;
+  recipient_phone?: string | null;
+  recipient_email?: string | null;
+  initial_amount?: number | null;
+  status?: string | null;
+}
 
 interface PaymentSuccessCardProps {
   orderId?: string;
   isGiftCard?: boolean;
   isPool?: boolean;
+  initialGiftCard?: GiftCardShareInfo | null;
   initialOrder?: {
     id?: string;
     total_amount?: number;
@@ -50,18 +61,25 @@ export default function PaymentSuccessCard({
   isGiftCard = false,
   isPool = false,
   initialOrder,
+  initialGiftCard,
 }: PaymentSuccessCardProps) {
   const [copied, setCopied] = useState(false);
+  const [giftCard, setGiftCard] = useState<GiftCardShareInfo | null>(initialGiftCard ?? null);
   const [receiptNumber, setReceiptNumber] = useState<string | null>(
     initialOrder?.mpesa_receipt_number ?? null
   );
   const [channel, setChannel] = useState<string | null>(null);
   const [paidAmount, setPaidAmount] = useState<number | null>(
-    initialOrder?.total_amount ? Number(initialOrder.total_amount) : null
+    initialOrder?.total_amount
+      ? Number(initialOrder.total_amount)
+      : initialGiftCard?.initial_amount
+      ? Number(initialGiftCard.initial_amount)
+      : null
   );
   const confettiFiredRef = useRef(false);
 
   const initialState: ConfirmState = (() => {
+    if (isGiftCard && initialGiftCard?.status === "active") return "confirmed";
     const s = initialOrder?.status;
     if (s && PAID_ORDER_STATUSES.has(s)) return "confirmed";
     if (s === "failed" || s === "cancelled") return "failed";
@@ -115,6 +133,9 @@ export default function PaymentSuccessCard({
         if (data.channel) setChannel(data.channel);
         if (typeof data.amount === "number" && data.amount > 0) {
           setPaidAmount(data.amount);
+        }
+        if (data.giftCard) {
+          setGiftCard(data.giftCard);
         }
         if (data.status === "completed") {
           setConfirmState("confirmed");
@@ -366,6 +387,22 @@ export default function PaymentSuccessCard({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* Gift Card 3-Channel Share Panel */}
+        {confirmState === "confirmed" && isGiftCard && giftCard?.code && (
+          <div className="mt-6 text-left">
+            <ShareSendPanel
+              variant="light"
+              title="Send Digital Gift Card"
+              url={`${typeof window !== "undefined" ? window.location.origin : "https://touchgiftshop.co.ke"}/gift-cards/view/${giftCard.code}`}
+              defaultPhone={giftCard.recipient_phone ?? ""}
+              defaultEmail={giftCard.recipient_email ?? ""}
+              whatsappText={`🎁 Hi ${giftCard.recipient_name || "there"}! I sent you a KSh ${Number(giftCard.initial_amount ?? paidAmount ?? 0).toLocaleString()} TouchGift digital gift card!\n\nOpen & redeem it here:\n${typeof window !== "undefined" ? window.location.origin : "https://touchgiftshop.co.ke"}/gift-cards/view/${giftCard.code}`}
+              emailSubject={`You received a TouchGift Gift Card (${giftCard.code})!`}
+              emailBody={`Hi ${giftCard.recipient_name || "there"},\n\nI sent you a KSh ${Number(giftCard.initial_amount ?? paidAmount ?? 0).toLocaleString()} TouchGift digital gift card.\n\nOpen and redeem it here:\n${typeof window !== "undefined" ? window.location.origin : "https://touchgiftshop.co.ke"}/gift-cards/view/${giftCard.code}\n\nGift Card Code: ${giftCard.code}`}
+            />
           </div>
         )}
 
