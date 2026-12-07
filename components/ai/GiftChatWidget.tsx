@@ -62,7 +62,7 @@ export default function GiftChatWidget() {
   const dockRef = useRef<HTMLDivElement>(null);
   const hoverCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const waDigits = (siteConfig.whatsappNumber || "254183172111").replace(/[^0-9]/g, "");
+  const waDigits = (siteConfig.whatsappNumber || "254184831897").replace(/[^0-9]/g, "");
   const whatsappUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(
     "Hi TouchGift! I'd like help with a gift"
   )}`;

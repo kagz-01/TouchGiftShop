@@ -174,7 +174,7 @@ export default function CorporateMobileDrawer({ open, onClose }: CorporateMobile
               Concierge & Procurement
             </p>
             <a
-              href="https://wa.me/254183172111?text=Hi%20TouchGift!%20I'd%20like%20to%20discuss%20a%20corporate%20order."
+              href="https://wa.me/254184831897?text=Hi%20TouchGift!%20I'd%20like%20to%20discuss%20a%20corporate%20order."
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-3 p-3 rounded-2xl bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/15 transition-colors"

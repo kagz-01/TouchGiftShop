@@ -880,7 +880,7 @@ export default function AdminSiteStudioPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 mb-1">
-                      WhatsApp Phone (Digits e.g. 254183172111)
+                      WhatsApp Phone (Digits e.g. 254184831897)
                     </label>
                     <input
                       type="text"

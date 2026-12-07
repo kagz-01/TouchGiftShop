@@ -141,7 +141,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   searchTags: ["Birthday", "Corporate", "Flowers", "Under KSh 2,000", "Hampers"],
   corporateCtaLabel: "Corporate",
   corporateCtaHref: "/corporate",
-  whatsappNumber: "254183172111",
+  whatsappNumber: "254184831897",
   whatsappCtaLabel: "Chat on WhatsApp",
   homepage: {
     heroEyebrow: "TouchGift Signature",

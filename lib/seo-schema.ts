@@ -16,7 +16,7 @@ export function buildLocalBusinessSchema(supportEmail = "info@touchgiftshop.co.k
     image: `${SITE_URL}/logo/logo.webp`,
     description:
       "Kenya's curated online gift shop in Nairobi offering same-day Nairobi gift delivery, custom hamper building, branded corporate gifting, group gift pools, fresh flowers, perfumes, fruits, wines, and digital gift cards.",
-    telephone: "+254183172111",
+    telephone: "+254184831897",
     email: supportEmail,
     priceRange: "KES 160 - KES 50,000",
     currenciesAccepted: "KES",

@@ -73,7 +73,7 @@ KRA PIN: P052199201A
 Tax Compliance Cert (TCC): Active & Valid 2026/2027
 Certificate of Incorporation: CPR/2023/189921
 Physical Address: TouchGift Concierge Hub, Westlands, Nairobi, Kenya
-Official Support Phone: +254 183 172 111
+Official Support Phone: +254 184 831 897
 Official Email: corporate@touchgiftshop.co.ke
 Payment Channels:
   - M-Pesa Paybill: 400200 (Account: Your Company Name)

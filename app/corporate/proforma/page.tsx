@@ -159,7 +159,7 @@ export default async function ProformaPage({
             <span>Proceed with LPO</span>
           </Link>
           <a
-            href={`https://wa.me/254722668696?text=${encodeURIComponent(
+            href={`https://wa.me/254184831897?text=${encodeURIComponent(
               `Hi Touchline Branding! Here is our approved Quotation (${reference}) for ${company || "our organization"} (${quantity} units, ${money(total)}). Please proceed with artwork proof and production.`
             )}`}
             target="_blank"

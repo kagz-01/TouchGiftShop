@@ -143,7 +143,7 @@ export default function WhiteLabelPortal() {
     }
   };
 
-  const agencyWhatsAppHref = `https://wa.me/254183172111?text=${encodeURIComponent(
+  const agencyWhatsAppHref = `https://wa.me/254184831897?text=${encodeURIComponent(
     `Hi TouchGift! I'm interested in the Agency White-Label Partnership for "${brandName}". We'd like to discuss custom domains, client billing, and wholesale fulfillment terms.`
   )}`;
 

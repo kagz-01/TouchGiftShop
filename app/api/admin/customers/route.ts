@@ -89,7 +89,7 @@ function buildBrandedEmailHtml(subject: string, greeting: string, bodyHtml: stri
         }
       </div>
       <div style="background:#FAF7F5;padding:16px 28px;border-top:1px solid #E7E0DC;font-size:11px;color:#6E5C64;">
-        TouchGift Shop · Viewpark Towers, Utalii Street, Nairobi · WhatsApp +254 183 172 111<br/>
+        TouchGift Shop · Viewpark Towers, Utalii Street, Nairobi · WhatsApp +254 184 831 897<br/>
         Reply to info@touchgiftshop.co.ke anytime to update your preferences or opt out of seasonal emails.
       </div>
     </div>

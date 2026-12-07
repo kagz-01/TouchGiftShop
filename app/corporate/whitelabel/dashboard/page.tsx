@@ -171,7 +171,7 @@ export default function WhiteLabelDashboard() {
                 </Link>
 
                 <a
-                  href="https://wa.me/254183172111?text=Hi%20TouchGift!%20Agency%20payout%20inquiry%20for%20Luxe%20Events."
+                  href="https://wa.me/254184831897?text=Hi%20TouchGift!%20Agency%20payout%20inquiry%20for%20Luxe%20Events."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-2.5 px-3 rounded-xl border border-gray-200 dark:border-zinc-700 text-gray-800 dark:text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-gray-50 transition-colors"

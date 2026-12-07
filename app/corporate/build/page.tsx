@@ -285,7 +285,7 @@ export default function CorporateHamperBuilder() {
   // WhatsApp Preloaded Message Link
   const whatsAppHref = useMemo(() => {
     const text = `Hi TouchGift Corporate Desk! 👋\n\nI'm configuring a corporate order on the Hamper Configurator:\n\n• Company: ${companyName || "Our Organization"}\n• Pack: ${activePack.name}\n• Quantity: ${quantity} units\n• Estimated Total: ${formatKsh(grandTotal)} (${includeVat ? "incl. 16% VAT" : "excl. VAT"})\n• Dispatch Method: ${deliveryMethod === "office" ? "Office Drop" : "WhatsApp Magic Link Pin"}\n\nCould we get a digital proof & discuss delivery schedule?`;
-    return `https://wa.me/254183172111?text=${encodeURIComponent(text)}`;
+    return `https://wa.me/254184831897?text=${encodeURIComponent(text)}`;
   }, [companyName, activePack, quantity, grandTotal, includeVat, deliveryMethod]);
 
   return (

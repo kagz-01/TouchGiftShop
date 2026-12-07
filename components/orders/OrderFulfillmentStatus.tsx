@@ -40,7 +40,7 @@ export default function OrderFulfillmentStatus({
   const shortId = orderId.slice(0, 8);
   
   // Clean phone number for WhatsApp
-  const shopPhone = "254183172111";
+  const shopPhone = "254184831897";
   const whatsappCoordinationMsg = encodeURIComponent(
     `Hi TouchGift! Regarding my Order #${shortId} for ${recipientName} (ID: ${orderId}): I would like to coordinate delivery / arrange my own rider pickup.`
   );

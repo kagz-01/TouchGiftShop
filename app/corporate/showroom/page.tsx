@@ -187,10 +187,10 @@ export default function VirtualShowroom() {
   };
 
   const whatsAppProofUrl = product
-    ? `https://wa.me/254183172111?text=${encodeURIComponent(
+    ? `https://wa.me/254184831897?text=${encodeURIComponent(
         `Hi TouchGift! I'm in the Corporate Showroom reviewing "${product.name}". Could your design team generate a free digital proof with our corporate logo?`
       )}`
-    : "https://wa.me/254183172111";
+    : "https://wa.me/254184831897";
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0B1620] text-gray-900 dark:text-zinc-100 font-sans pb-36">

@@ -611,7 +611,7 @@ export function SolutionSection({ shots }: { shots: CorporateShot[] }) {
               <Link href="/corporate" className="px-6 py-3 rounded-xl bg-brand text-white font-semibold text-sm hover:brightness-110 hover:shadow-lg transition-all">
                 Enter the corporate platform
               </Link>
-              <a href="https://wa.me/254183172111?text=Hi%20TouchGift!%20I'd%20like%20to%20talk%20about%20corporate%20gifting."
+              <a href="https://wa.me/254184831897?text=Hi%20TouchGift!%20I'd%20like%20to%20talk%20about%20corporate%20gifting."
                 className="px-6 py-3 rounded-xl border-2 border-brand/20 text-theme-heading font-semibold text-sm hover:border-brand hover:text-brand transition-all">
                 Talk to us first
               </a>

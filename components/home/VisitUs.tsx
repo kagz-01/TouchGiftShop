@@ -45,8 +45,8 @@ export default function VisitUs() {
                   <div className="w-8 h-8 rounded-full bg-brand/10 dark:bg-brand/20 flex items-center justify-center shrink-0">
                     <Phone className="w-4 h-4 text-brand" />
                   </div>
-                  <a href="tel:+254183172111" className="text-sm font-medium text-theme-heading hover:text-brand transition-colors">
-                    +254 183 172 111
+                  <a href="tel:+254184831897" className="text-sm font-medium text-theme-heading hover:text-brand transition-colors">
+                    +254 184 831 897
                   </a>
                 </div>
                 <div className="flex items-center gap-3">
@@ -98,7 +98,7 @@ export default function VisitUs() {
             {/* CTA Buttons */}
             <div className="flex flex-wrap items-center gap-4 mt-auto">
               <a
-                href="https://wa.me/254183172111?text=Hi%20TouchGift!%20I%27d%20like%20to%20get%20in%20touch."
+                href="https://wa.me/254184831897?text=Hi%20TouchGift!%20I%27d%20like%20to%20get%20in%20touch."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-[#00A884] text-white rounded-xl text-sm font-bold hover:bg-[#008f6f] transition-all duration-300 shadow-sm hover:shadow-md w-full sm:w-auto"
