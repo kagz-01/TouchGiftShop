@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
 import { formatKsh } from "@/lib/utils";
+import type { OrderPriceBreakdown } from "@/lib/order-breakdown";
 import {
   DriverDispatchModal,
   type DispatchAssignment,
@@ -77,6 +78,7 @@ interface Order {
   delivery_lat: number | null;
   rider_token: string | null;
   rider_assignment?: DispatchAssignment | null;
+  price_breakdown?: OrderPriceBreakdown | null;
   products: { name: string; image_url: string | null } | null;
 }
 
@@ -541,9 +543,23 @@ export default function AdminOrdersPage() {
                         {order.quantity && order.quantity > 1 ? `${order.quantity}× ` : ""}
                         {order.products?.name || "Custom Gift Order"}
                       </span>
-                      <span className="font-bold text-[#1A000A] shrink-0">
-                        {formatKsh(order.total_amount)}
-                      </span>
+                      <div className="text-right shrink-0">
+                        <span className="font-bold text-[#1A000A] block">
+                          {formatKsh(
+                            order.price_breakdown?.paidTotal ??
+                              Number(order.total_amount) + Number(order.shipping_fee || 0)
+                          )}
+                        </span>
+                        {(order.shipping_fee > 0 || (order.price_breakdown?.wrappingCost ?? 0) > 0) && (
+                          <span className="text-[10px] text-gray-500">
+                            Item {formatKsh(order.total_amount)}
+                            {order.shipping_fee > 0 ? ` + Ship ${formatKsh(order.shipping_fee)}` : ""}
+                            {(order.price_breakdown?.wrappingCost ?? 0) > 0
+                              ? ` + Wrap ${formatKsh(order.price_breakdown!.wrappingCost)}`
+                              : ""}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap gap-1.5">
@@ -693,7 +709,21 @@ export default function AdminOrdersPage() {
                             )}
                           </td>
                           <td className="px-4 py-3 text-right font-medium text-gray-900">
-                            {formatKsh(order.total_amount)}
+                            <span className="font-bold text-[#1A000A] block">
+                              {formatKsh(
+                                order.price_breakdown?.paidTotal ??
+                                  Number(order.total_amount) + Number(order.shipping_fee || 0)
+                              )}
+                            </span>
+                            {(order.shipping_fee > 0 || (order.price_breakdown?.wrappingCost ?? 0) > 0) && (
+                              <span className="text-[10px] text-gray-400 font-normal block">
+                                Item {formatKsh(order.total_amount)}
+                                {order.shipping_fee > 0 ? ` + Ship ${formatKsh(order.shipping_fee)}` : ""}
+                                {(order.price_breakdown?.wrappingCost ?? 0) > 0
+                                  ? ` + Wrap ${formatKsh(order.price_breakdown!.wrappingCost)}`
+                                  : ""}
+                              </span>
+                            )}
                           </td>
                           <td className="px-4 py-3">
                             <span

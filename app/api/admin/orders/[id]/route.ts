@@ -5,6 +5,7 @@ import { reverseGiftCardRedemption } from "@/lib/gift-cards";
 import { getTransactionStatus, refundPayment } from "@/lib/payment";
 import { processSuccessfulPayment } from "@/lib/payment-settlement";
 import { getOrderRiderAssignment, deleteOrderRiderAssignments } from "@/lib/fleet";
+import { getOrderBreakdown, deleteOrderBreakdowns } from "@/lib/order-breakdown";
 import { recordAdminAudit } from "@/lib/site-config";
 
 type PaymentOutcome =
@@ -123,12 +124,16 @@ export async function GET(
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
 
-  const rider_assignment = await getOrderRiderAssignment(params.id);
+  const [rider_assignment, price_breakdown] = await Promise.all([
+    getOrderRiderAssignment(params.id),
+    getOrderBreakdown(params.id),
+  ]);
 
   return NextResponse.json({
     order: {
       ...order,
       rider_assignment,
+      price_breakdown,
     },
   });
 }
@@ -338,6 +343,7 @@ export async function DELETE(
   }
 
   await deleteOrderRiderAssignments([params.id]);
+  await deleteOrderBreakdowns([params.id]);
 
   await recordAdminAudit({
     action: "order.delete",

@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { createServerSupabase } from "@/lib/supabase-server";
 import { maxRedeemablePoints, pointsDiscountKsh } from "@/lib/points";
 import { getLoyaltyTier } from "@/lib/loyalty";
+import { saveOrderBreakdown } from "@/lib/order-breakdown";
 
 function normalizePhoneServer(phone: unknown, countryCode?: string): string | null {
   if (!phone || typeof phone !== "string") return null;
@@ -57,7 +58,14 @@ const OrderInput = z.object({
   engraving: z.string().optional(),
   customizationImageUrl: z.string().url().optional(),
   quantity: z.number().int().positive().default(1),
-  shippingFee: z.number().default(0),
+  shippingFee: z.number().min(0).default(0),
+  baseDeliveryFee: z.number().min(0).optional(),
+  slotExtraFee: z.number().min(0).default(0),
+  slotName: z.string().max(120).optional(),
+  deliveryDate: z.string().max(30).optional(),
+  wrappingCost: z.number().min(0).default(0),
+  wrappingLabel: z.string().max(120).optional(),
+  deliveryMode: z.enum(["area", "live_pin", "recipient_pin"]).optional(),
   senderCountry: z.string().optional(),
   recipientCountry: z.string().optional(),
   pointsToRedeem: z.number().int().nonnegative().optional(),
@@ -246,6 +254,21 @@ export async function POST(req: Request) {
     giftCardCode = code;
   }
 
+  const totalShippingFee = Math.max(
+    0,
+    Math.round(
+      input.baseDeliveryFee !== undefined
+        ? input.baseDeliveryFee + (input.slotExtraFee ?? 0)
+        : input.shippingFee
+    )
+  );
+  const deliveryWindowText =
+    input.slotName && input.deliveryDate
+      ? `${input.slotName} (${input.deliveryDate})`
+      : input.deliveryDate
+      ? `Scheduled (${input.deliveryDate})`
+      : null;
+
   const { data: order, error: insertError } = await supabaseAdmin
     .from("orders")
     .insert({
@@ -263,11 +286,12 @@ export async function POST(req: Request) {
       delivery_lng: input.deliveryLng ?? null,
       delivery_landmark: input.deliveryLandmark ?? null,
       recipient_pin_requested: input.recipientPinRequested,
+      delivery_time_window: deliveryWindowText,
       gift_note: input.giftNote ?? null,
       engraving: input.engraving ?? null,
       customization_image_url: input.customizationImageUrl ?? null,
       quantity: input.quantity,
-      shipping_fee: input.shippingFee,
+      shipping_fee: totalShippingFee,
       points_redeemed: pointsRedeemed,
       points_discount: pointsDiscount,
       gift_card_code: giftCardCode,
@@ -358,6 +382,39 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: insertError?.message ?? e?.message ?? msg }, { status: 500 });
     }
   }
+
+  await saveOrderBreakdown({
+    orderId: order.id,
+    itemsTotal: Number(input.totalAmount),
+    baseDeliveryFee:
+      input.baseDeliveryFee !== undefined
+        ? Math.round(input.baseDeliveryFee)
+        : Math.max(0, totalShippingFee - Math.round(input.slotExtraFee ?? 0)),
+    slotExtraFee: Math.round(input.slotExtraFee ?? 0),
+    slotName: input.slotName ?? null,
+    deliveryDate: input.deliveryDate ?? null,
+    wrappingCost: Math.round(input.wrappingCost ?? 0),
+    wrappingLabel: input.wrappingLabel ?? null,
+    deliveryMode:
+      input.deliveryMode ??
+      (input.recipientPinRequested
+        ? "recipient_pin"
+        : input.deliveryLat != null
+        ? "live_pin"
+        : "area"),
+    paidTotal: Math.max(
+      0,
+      Math.round(
+        Number(input.totalAmount) +
+          totalShippingFee +
+          Number(input.wrappingCost ?? 0) -
+          tierDiscount -
+          pointsDiscount -
+          giftCardDiscount
+      )
+    ),
+    createdAt: new Date().toISOString(),
+  });
 
   // giftCardDiscount is authoritative and server-derived — the client must
   // reconcile its local figure against this rather than trusting its own.

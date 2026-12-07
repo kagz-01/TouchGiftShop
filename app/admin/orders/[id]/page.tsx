@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
 import { formatKsh } from "@/lib/utils";
+import type { OrderPriceBreakdown } from "@/lib/order-breakdown";
 import { ShareSendPanel } from "@/components/ui/ShareSendPanel";
 import {
   DriverDispatchModal,
@@ -140,6 +141,7 @@ interface Order {
   delivery_time_window: string | null;
   rider_token: string | null;
   rider_assignment?: DispatchAssignment | null;
+  price_breakdown?: OrderPriceBreakdown | null;
   track_token?: string | null;
   pre_dispatch_photo_url: string | null;
   products: { name: string; image_url: string | null } | null;
@@ -903,12 +905,47 @@ export default function AdminOrderDetailPage() {
                 <span className="text-gray-500">Items Total</span>
                 <span className="font-semibold">{formatKsh(order.total_amount)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Shipping Fee</span>
-                <span className="font-semibold">
-                  {order.shipping_fee > 0 ? formatKsh(order.shipping_fee) : "Pin-Drop / Free"}
-                </span>
-              </div>
+              {(order.price_breakdown?.wrappingCost ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-gray-500">
+                    Gift Wrapping ({order.price_breakdown?.wrappingLabel || "Wrap"})
+                  </span>
+                  <span className="font-semibold">
+                    {formatKsh(order.price_breakdown!.wrappingCost)}
+                  </span>
+                </div>
+              )}
+              {order.price_breakdown ? (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Delivery Distance Fee</span>
+                    <span className="font-semibold">
+                      {order.price_breakdown.baseDeliveryFee > 0
+                        ? formatKsh(order.price_breakdown.baseDeliveryFee)
+                        : order.recipient_pin_requested
+                        ? "Pin-Drop TBD"
+                        : "Free (CBD)"}
+                    </span>
+                  </div>
+                  {order.price_breakdown.slotExtraFee > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">
+                        Time Slot ({order.price_breakdown.slotName || "Priority"})
+                      </span>
+                      <span className="font-semibold">
+                        {formatKsh(order.price_breakdown.slotExtraFee)}
+                      </span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Shipping Fee</span>
+                  <span className="font-semibold">
+                    {order.shipping_fee > 0 ? formatKsh(order.shipping_fee) : "Pin-Drop / Free"}
+                  </span>
+                </div>
+              )}
               {Number(order.gift_card_discount || 0) > 0 && (
                 <div className="flex justify-between text-emerald-700">
                   <span>Gift Card ({order.gift_card_code})</span>
@@ -927,6 +964,23 @@ export default function AdminOrderDetailPage() {
                   <span>−{formatKsh(Number(order.tier_discount))}</span>
                 </div>
               )}
+              <div className="border-t border-stone-200 pt-2.5 flex justify-between font-bold text-sm text-[#1A000A]">
+                <span>Total Billed</span>
+                <span>
+                  {formatKsh(
+                    liveTx?.amount ??
+                      order.price_breakdown?.paidTotal ??
+                      Math.max(
+                        0,
+                        Number(order.total_amount) +
+                          Number(order.shipping_fee || 0) -
+                          Number(order.gift_card_discount || 0) -
+                          Number(order.points_discount || 0) -
+                          Number(order.tier_discount || 0)
+                      )
+                  )}
+                </span>
+              </div>
             </div>
 
             {/* Delivery Pin & Pin-Drop Request */}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createPaymentOrder } from "@/lib/payment";
 import { supabaseAdmin } from "@/lib/supabase";
+import { getAllOrderBreakdowns } from "@/lib/order-breakdown";
 
 /**
  * Stores the payment tracking/reference id against the order it pays for.
@@ -52,10 +53,13 @@ async function resolveAuthoritativeAmount(
         .filter(Boolean)
     : [merchantReference];
 
-  const { data: rows } = await supabaseAdmin
-    .from("orders")
-    .select("id, total_amount, shipping_fee, points_discount, gift_card_discount, tier_discount")
-    .in("id", orderIds);
+  const [{ data: rows }, breakdowns] = await Promise.all([
+    supabaseAdmin
+      .from("orders")
+      .select("id, total_amount, shipping_fee, points_discount, gift_card_discount, tier_discount")
+      .in("id", orderIds),
+    getAllOrderBreakdowns(),
+  ]);
 
   if (!rows || rows.length === 0) {
     throw new Error("Order record not found for payment initialization.");
@@ -74,6 +78,10 @@ async function resolveAuthoritativeAmount(
     (max, r) => Math.max(max, Number(r.shipping_fee || 0)),
     0
   );
+  const wrappingSum = rows.reduce(
+    (max, r) => Math.max(max, Number(breakdowns[r.id]?.wrappingCost || 0)),
+    0
+  );
 
   let verifiedWallet = 0;
   if (walletPhone && walletDiscountRequested && walletDiscountRequested > 0) {
@@ -87,8 +95,10 @@ async function resolveAuthoritativeAmount(
     }
   }
 
-  const dbFloorTotal = Math.max(1, itemsSum + shippingFee - discountsSum - verifiedWallet);
-  // Client total can legitimately include extras (gift wrap / timed slot surcharge), never undercut DB floor
+  const dbFloorTotal = Math.max(
+    1,
+    itemsSum + shippingFee + wrappingSum - discountsSum - verifiedWallet
+  );
   return Math.max(Number(clientAmount), dbFloorTotal);
 }
 

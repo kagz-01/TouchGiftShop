@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getAllRiderAssignments, deleteOrderRiderAssignments } from "@/lib/fleet";
+import { getAllOrderBreakdowns, deleteOrderBreakdowns } from "@/lib/order-breakdown";
 import { getTransactionStatus } from "@/lib/payment";
 import { processSuccessfulPayment } from "@/lib/payment-settlement";
 import { recordAdminAudit } from "@/lib/site-config";
@@ -49,7 +50,7 @@ export async function GET(req: Request) {
     );
   }
 
-  const [ordersRes, unpaidCountRes, paidCountRes, assignments] = await Promise.all([
+  const [ordersRes, unpaidCountRes, paidCountRes, assignments, breakdowns] = await Promise.all([
     query,
     supabase
       .from("orders")
@@ -60,6 +61,7 @@ export async function GET(req: Request) {
       .select("id", { count: "exact", head: true })
       .in("status", PAID_ACTIVE_STATUSES),
     getAllRiderAssignments(),
+    getAllOrderBreakdowns(),
   ]);
 
   if (ordersRes.error) {
@@ -69,6 +71,7 @@ export async function GET(req: Request) {
   const orders = (ordersRes.data ?? []).map((o) => ({
     ...o,
     rider_assignment: assignments[o.id] ?? null,
+    price_breakdown: breakdowns[o.id] ?? null,
   }));
 
   return NextResponse.json({
@@ -135,6 +138,7 @@ export async function DELETE() {
       return NextResponse.json({ error: delErr.message }, { status: 500 });
     }
     await deleteOrderRiderAssignments(toDeleteIds);
+    await deleteOrderBreakdowns(toDeleteIds);
   }
 
   await recordAdminAudit({

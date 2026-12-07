@@ -129,13 +129,13 @@ export const SITE_CONFIG_KEY = "storefront_config";
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   announcements: [
-    "Nairobi Same-Day Dispatch (from KES 300 · Free above KES 8,000) · Order by 2 PM",
+    "Nairobi Same-Day Dispatch (CBD Free · Transparent distance rates) · Order by 2 PM",
     "Anonymous gifting available — surprise someone special",
-    "Free gift wrapping on all orders above KSh 3,000",
+    "Standard eco packaging included free · Custom ribbons, baskets & boxes available",
     "Corporate & bulk orders? Get a dedicated account manager",
   ],
   showSeasonalBar: true,
-  sameDayCutoffHour: 18,
+  sameDayCutoffHour: 14,
   supportEmail: "info@touchgiftshop.co.ke",
   searchPlaceholder: "Search gifts, hampers, occasions...",
   searchTags: ["Birthday", "Corporate", "Flowers", "Under KSh 2,000", "Hampers"],

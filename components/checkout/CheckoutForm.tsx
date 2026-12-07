@@ -1,10 +1,14 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import MapPinPicker from "./MapPinPicker";
+import MapPinPicker, {
+  type DeliveryMode,
+  type SavedCheckoutAddress,
+} from "./MapPinPicker";
 import SurpriseToggle from "./SurpriseToggle";
 import CountrySelect from "@/components/ui/CountrySelect";
 import { formatKsh } from "@/lib/utils";
+import { getDeliveryZone, type DeliveryZone } from "@/lib/delivery";
 import { maxRedeemablePoints, pointsDiscountKsh, pointsToKsh, MIN_REDEEM_POINTS, POINTS_PER_KSH_REDEEM } from "@/lib/points";
 import { CardIcon, MobileMoneyIcon, SecureIcon } from "@/components/ui/icons/PaymentIcons";
 import { ShieldCheck, Package, Zap, ArrowLeft, ExternalLink, Copy, CheckCircle2, Gift, Tag, Crown, UserRound, Layers, Users, CreditCard, Smartphone, AlertTriangle, Wallet } from "lucide-react";
@@ -33,13 +37,6 @@ const PAYMENT_METHODS: { id: PaymentMethodId; label: string; sublabel: string; b
   { id: "bank",   label: "Bank Transfer", sublabel: "Any Kenyan bank",          bg: "border-gray-200 bg-white hover:border-amber-300",   activeBg: "border-amber-500 bg-amber-50 ring-2 ring-amber-400/30",  badge: "bg-[#7C5C2E] text-white" },
 ];
 
-interface DeliveryZone {
-  name: string;
-  fee: number;
-  timeframe: string;
-  distanceKm?: number;
-}
-
 interface LoyaltyInfo {
   tier: string;
   tierConfig?: { name: string; color: string; discount: number };
@@ -49,6 +46,29 @@ interface LoyaltyInfo {
   totalPoints?: number;
   nextTier: string | null;
   ordersToNext: number;
+}
+
+function getNairobiClock() {
+  const now = new Date();
+  const todayStr = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+
+  const [y, m, d] = todayStr.split("-").map(Number);
+  const tomorrowUtc = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + 1, 12, 0, 0));
+  const tomorrowStr = tomorrowUtc.toISOString().split("T")[0];
+
+  const hourStr =
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Nairobi",
+      hour: "2-digit",
+      hour12: false,
+    }).formatToParts(now).find((p) => p.type === "hour")?.value ?? "12";
+
+  return { todayStr, tomorrowStr, nairobiHour: Number(hourStr) };
 }
 
 const INPUT =
@@ -80,9 +100,12 @@ export default function CheckoutForm({
   const [redirectUrl, setRedirectUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [safeguards, setSafeguards] = useState({ anonymous: false, dontCall: false });
+  const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>("area");
   const [deliveryZone, setDeliveryZone] = useState<DeliveryZone | null>(null);
   const [landmark, setLandmark] = useState("");
-  const [usePinDrop, setUsePinDrop] = useState(false);
+  const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
+  const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
+  const usePinDrop = deliveryMode === "recipient_pin";
   const [senderPhone, setSenderPhone] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
   const [senderCountry, setSenderCountry] = useState<string>("+254");
@@ -125,19 +148,17 @@ export default function CheckoutForm({
   const [walletVerified, setWalletVerified] = useState(false);
 
   // Delivery slots
+  const [nairobiToday, setNairobiToday] = useState("");
+  const [nairobiTomorrow, setNairobiTomorrow] = useState("");
   const [deliverySlots, setDeliverySlots] = useState<Array<{
     id: string; name: string; key: string; description: string;
-    extraFee: number; isAvailable: boolean; remainingSlots: number;
+    extraFee: number; isAvailable: boolean; cutoffPassed?: boolean; cutoffNote?: string | null; remainingSlots: number;
   }>>([]);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [deliveryDate, setDeliveryDate] = useState("");
-  const [slotExtraFee, setSlotExtraFee] = useState(0);
 
   // Saved addresses
-  const [savedAddresses, setSavedAddresses] = useState<Array<{
-    id: string; label: string; address_line1: string; city: string;
-    landmark: string | null; latitude: number | null; longitude: number | null;
-  }>>([]);
+  const [savedAddresses, setSavedAddresses] = useState<SavedCheckoutAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
 
   // Auth prompt — account vs guest split at checkout
@@ -200,18 +221,40 @@ export default function CheckoutForm({
       .catch(() => {});
   }, []);
 
-  // Load delivery slots
+  // Initialize Nairobi today/tomorrow date defaults cleanly
   useEffect(() => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const dateStr = tomorrow.toISOString().split("T")[0];
-    setDeliveryDate(dateStr);
-
-    fetch(`/api/delivery-slots?date=${dateStr}`)
-      .then((r) => r.json())
-      .then((data) => setDeliverySlots(data.slots ?? []))
-      .catch(() => {});
+    const { todayStr, tomorrowStr, nairobiHour } = getNairobiClock();
+    setNairobiToday(todayStr);
+    setNairobiTomorrow(tomorrowStr);
+    // Default to today if before same-day courier cutoff (2 PM), else tomorrow
+    setDeliveryDate(nairobiHour < 14 ? todayStr : tomorrowStr);
   }, []);
+
+  // Load delivery slots whenever deliveryDate updates
+  useEffect(() => {
+    if (!deliveryDate) return;
+    let active = true;
+    fetch(`/api/delivery-slots?date=${encodeURIComponent(deliveryDate)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!active) return;
+        const nextSlots: Array<{
+          id: string; name: string; key: string; description: string;
+          extraFee: number; isAvailable: boolean; cutoffPassed?: boolean; cutoffNote?: string | null; remainingSlots: number;
+        }> = data.slots ?? [];
+        setDeliverySlots(nextSlots);
+
+        const preferred =
+          nextSlots.find((s) => s.isAvailable && s.extraFee === 0) ?? null;
+        setSelectedSlotId((prevId) => {
+          const stillValid = nextSlots.find((s) => s.id === prevId && s.isAvailable);
+          if (stillValid) return stillValid.id;
+          return preferred ? preferred.id : null;
+        });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [deliveryDate]);
 
   // Load saved addresses
   useEffect(() => {
@@ -296,14 +339,30 @@ export default function CheckoutForm({
 
   const lookupDelivery = useCallback(async (value: string, lat?: number | null, lng?: number | null) => {
     setLandmark(value);
-    if (value.length < 3) { setDeliveryZone(null); return; }
-    try {
-      let url = `/api/delivery?landmark=${encodeURIComponent(value)}`;
-      if (lat != null && lng != null) url += `&lat=${lat}&lng=${lng}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      setDeliveryZone(data.zone);
-    } catch { setDeliveryZone(null); }
+    setDeliveryLat(lat ?? null);
+    setDeliveryLng(lng ?? null);
+
+    if (lat != null && lng != null) {
+      // Immediate local calculation while also resolving human-readable place from reverse geocode
+      setDeliveryZone(getDeliveryZone(value, lat, lng));
+      try {
+        const res = await fetch(`/api/delivery?landmark=${encodeURIComponent(value)}&lat=${lat}&lng=${lng}`);
+        const data = await res.json();
+        if (data.zone) setDeliveryZone(data.zone);
+        if (data.resolvedPlace && !value.trim()) {
+          setLandmark(data.resolvedPlace);
+        }
+      } catch {}
+      return;
+    }
+
+    if (value.trim().length < 2) {
+      setDeliveryZone(null);
+      return;
+    }
+
+    // Immediate instant client-side zone match (no lag), synced with API
+    setDeliveryZone(getDeliveryZone(value, null, null));
   }, []);
 
   function normalizePhone(v: string, countryCode?: string) {
@@ -341,6 +400,8 @@ export default function CheckoutForm({
   const wrappingCost = packagingMode != null
     ? extraWrapCost
     : selectedWrapOption.price;
+  const selectedSlot = deliverySlots.find((s) => s.id === selectedSlotId) ?? null;
+  const activeSlotFee = selectedSlot ? selectedSlot.extraFee : 0;
   const loyaltyDiscount = loyaltyInfo && loyaltyInfo.discountPercent > 0
     ? Math.round(itemsTotal * (loyaltyInfo.discountPercent / 100))
     : 0;
@@ -351,7 +412,7 @@ export default function CheckoutForm({
   const effectivePoints = Math.min(Math.max(0, Math.floor(pointsToRedeem || 0)), maxPoints);
   const pointsDiscount = pointsDiscountKsh(effectivePoints);
 
-  const subtotal = itemsTotal + deliveryFee + wrappingCost - loyaltyDiscount + slotExtraFee;
+  const subtotal = itemsTotal + deliveryFee + wrappingCost - loyaltyDiscount + activeSlotFee;
   const walletDiscount = walletVerified ? Math.min(walletApply, walletBalance ?? 0) : 0;
   const total = Math.max(0, subtotal - giftCardDiscount - pointsDiscount - walletDiscount);
 
@@ -359,6 +420,18 @@ export default function CheckoutForm({
     e.preventDefault();
     setErrorMessage("");
     setRedirectUrl(null);
+
+    if (deliveryMode === "area" && !landmark.trim()) {
+      setErrorMessage("Please type a delivery area or landmark, drop a live pin, or choose Ask Recipient.");
+      setStep("error");
+      return;
+    }
+    if (deliveryMode === "live_pin" && (deliveryLat == null || deliveryLng == null)) {
+      setErrorMessage("Please tap on the map or click Use My Current GPS to drop your delivery pin.");
+      setStep("error");
+      return;
+    }
+
     setStep("redirecting");
 
     const normalizedSender = normalizePhone(senderPhone);
@@ -374,6 +447,11 @@ export default function CheckoutForm({
       const orderIds: string[] = [];
 
       for (const item of itemsToOrder) {
+        const isPrimaryRow = orderIds.length === 0;
+        const rowBaseDelivery = isPrimaryRow ? deliveryFee : 0;
+        const rowSlotFee = isPrimaryRow ? activeSlotFee : 0;
+        const rowWrapCost = isPrimaryRow ? wrappingCost : 0;
+
         const orderRes = await fetch("/api/orders", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -386,20 +464,32 @@ export default function CheckoutForm({
             recipientPhone: normalizedRecipient,
             isAnonymous: safeguards.anonymous,
             dontCallRecipient: safeguards.dontCall,
-            deliveryLandmark: usePinDrop ? "" : landmark,
+            deliveryLandmark: usePinDrop ? "" : landmark.trim(),
+            deliveryLat: deliveryMode === "live_pin" ? deliveryLat : null,
+            deliveryLng: deliveryMode === "live_pin" ? deliveryLng : null,
+            deliveryMode,
             giftNote: (item as CartItem).giftNote || form.get("giftNote") || giftNote,
             engraving: (item as CartItem).personalization || engraving || undefined,
             customizationImageUrl: (item as CartItem).customizationImageUrl || undefined,
             quantity: item.quantity,
-            shippingFee: deliveryFee,
+            shippingFee: rowBaseDelivery + rowSlotFee,
+            baseDeliveryFee: rowBaseDelivery,
+            slotExtraFee: rowSlotFee,
+            slotName: selectedSlot?.name ?? "Flexible Standard Window",
+            deliveryDate,
+            wrappingCost: rowWrapCost,
+            wrappingLabel:
+              rowWrapCost > 0
+                ? packagingMode
+                  ? "Cart Gift Packaging"
+                  : selectedWrapOption.label
+                : undefined,
             recipientPinRequested: usePinDrop,
             // Points redemption applies to the first order only
-            pointsToRedeem: orderIds.length === 0 && effectivePoints > 0 ? effectivePoints : undefined,
-            // Gift card applies to the first order only — the server derives and caps the
-            // real amount from the live balance, so splitting it across orders
-            // would credit one card more than once.
-            giftCardCode: orderIds.length === 0 ? giftCardCode || undefined : undefined,
-            giftCardDiscount: orderIds.length === 0 ? Math.round(giftCardDiscount) : 0,
+            pointsToRedeem: isPrimaryRow && effectivePoints > 0 ? effectivePoints : undefined,
+            // Gift card applies to the first order only — server derives and caps real balance
+            giftCardCode: isPrimaryRow ? giftCardCode || undefined : undefined,
+            giftCardDiscount: isPrimaryRow ? Math.round(giftCardDiscount) : 0,
           }),
         });
 
@@ -705,114 +795,194 @@ export default function CheckoutForm({
           </div>
 
           {/* SECTION: Delivery */}
-          <div className="bg-white rounded-3xl border border-black/6 shadow-sm p-6 space-y-4">
-            <h2 className="font-display font-bold text-brand-deep">Delivery</h2>
+          <div className="bg-white rounded-3xl border border-black/6 shadow-sm p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display font-bold text-brand-deep">Delivery Location &amp; Timing</h2>
+              <span className="text-[11px] text-brand-muted">
+                Dispatched from CBD · Viewpark Towers
+              </span>
+            </div>
+
             <MapPinPicker
-              onPinDropToggle={setUsePinDrop}
+              mode={deliveryMode}
+              onModeChange={(nextMode) => {
+                setDeliveryMode(nextMode);
+                if (nextMode === "recipient_pin") {
+                  setDeliveryZone(null);
+                } else if (nextMode === "area" && landmark.trim()) {
+                  void lookupDelivery(landmark, null, null);
+                } else if (nextMode === "live_pin" && deliveryLat != null && deliveryLng != null) {
+                  void lookupDelivery(landmark, deliveryLat, deliveryLng);
+                }
+              }}
+              landmark={landmark}
+              deliveryLat={deliveryLat}
+              deliveryLng={deliveryLng}
+              deliveryZone={deliveryZone}
               recipientPhone={recipientPhone}
               recipientName={recipientName || undefined}
+              savedAddresses={savedAddresses}
+              selectedAddressId={selectedAddressId}
+              onSelectSavedAddress={(addr) => {
+                setSelectedAddressId(addr.id);
+                void lookupDelivery(
+                  addr.landmark || addr.address_line1,
+                  addr.latitude,
+                  addr.longitude
+                );
+              }}
+              onLocationChange={(text, lat, lng) => {
+                setSelectedAddressId(null);
+                void lookupDelivery(text, lat, lng);
+              }}
             />
 
-            {/* Saved addresses */}
-            {!usePinDrop && savedAddresses.length > 0 && (
-              <div className="space-y-2">
+            {/* Delivery Date & Date-Filtered Time Windows */}
+            <div className="space-y-3 pt-2 border-t border-black/5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-brand-muted uppercase tracking-wider">
-                  Saved Addresses
+                  Delivery Date
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {savedAddresses.map((addr) => (
-                    <button
-                      key={addr.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedAddressId(addr.id);
-                        setLandmark(addr.landmark || addr.address_line1);
-                        lookupDelivery(addr.landmark || addr.address_line1, addr.latitude, addr.longitude);
-                      }}
-                      className={`p-3 rounded-xl border-2 text-left transition-all ${
-                        selectedAddressId === addr.id
-                          ? "border-brand bg-brand/5"
-                          : "border-black/8 hover:border-brand/20"
-                      }`}
-                    >
-                      <p className="text-xs font-bold text-brand-deep">{addr.label}</p>
-                      <p className="text-[12px] text-brand-muted truncate">{addr.address_line1}, {addr.city}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {!usePinDrop && (
-              <div>
-                <label htmlFor="co-landmark" className="text-xs font-semibold text-brand-muted uppercase tracking-wider block mb-1.5">
-                  Delivery area / landmark
-                </label>
-                <input
-                  id="co-landmark"
-                  name="deliveryLandmark"
-                  placeholder="e.g. Karen, near Shell station"
-                  value={landmark}
-                  onChange={(e) => { lookupDelivery(e.target.value); setSelectedAddressId(null); }}
-                  className={INPUT}
-                />
-                {deliveryZone && (
-                  <p className="text-xs text-brand-muted mt-1.5 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
-                    {deliveryZone.name} — {formatKsh(deliveryZone.fee)} · {deliveryZone.timeframe}
-                    {deliveryZone.distanceKm != null && (
-                      <span className="text-brand-muted/60">({deliveryZone.distanceKm}km)</span>
-                    )}
-                  </p>
+                {deliveryDate && (
+                  <span className="text-[11px] font-medium text-brand-deep">
+                    {new Date(`${deliveryDate}T12:00:00Z`).toLocaleDateString("en-KE", {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </span>
                 )}
               </div>
-            )}
 
-            {/* Delivery time slots */}
-            {!usePinDrop && deliverySlots.length > 0 && (
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-brand-muted uppercase tracking-wider">
-                  Delivery Time Slot
-                </label>
-                <div className="space-y-2">
-                  {deliverySlots.filter((s) => s.isAvailable).map((slot) => (
+              <div className="grid grid-cols-3 gap-2">
+                {nairobiToday && (
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryDate(nairobiToday)}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-colors ${
+                      deliveryDate === nairobiToday
+                        ? "border-brand bg-brand/5 text-brand-deep"
+                        : "border-black/8 bg-gray-50 text-brand-muted hover:border-brand/30"
+                    }`}
+                  >
+                    Today
+                  </button>
+                )}
+                {nairobiTomorrow && (
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryDate(nairobiTomorrow)}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-colors ${
+                      deliveryDate === nairobiTomorrow
+                        ? "border-brand bg-brand/5 text-brand-deep"
+                        : "border-black/8 bg-gray-50 text-brand-muted hover:border-brand/30"
+                    }`}
+                  >
+                    Tomorrow
+                  </button>
+                )}
+                <input
+                  type="date"
+                  aria-label="Choose custom delivery date"
+                  min={nairobiToday || undefined}
+                  value={deliveryDate}
+                  onChange={(e) => setDeliveryDate(e.target.value)}
+                  className="py-2 px-2.5 rounded-xl border border-black/8 bg-gray-50 text-xs font-semibold text-brand-deep focus:outline-none focus:border-brand"
+                />
+              </div>
+
+              {deliverySlots.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <label className="text-xs font-semibold text-brand-muted uppercase tracking-wider block">
+                    Preferred Delivery Window
+                  </label>
+                  <div className="space-y-2">
                     <label
-                      key={slot.id}
                       className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                        selectedSlotId === slot.id
+                        selectedSlotId === null
                           ? "border-brand bg-brand/5"
                           : "border-black/8 hover:border-brand/30"
                       }`}
-                      onClick={() => {
-                        setSelectedSlotId(slot.id);
-                        setSlotExtraFee(slot.extraFee);
-                      }}
+                      onClick={() => setSelectedSlotId(null)}
                     >
                       <input
                         type="radio"
                         name="deliverySlot"
-                        checked={selectedSlotId === slot.id}
-                        onChange={() => {
-                          setSelectedSlotId(slot.id);
-                          setSlotExtraFee(slot.extraFee);
-                        }}
+                        checked={selectedSlotId === null}
+                        onChange={() => setSelectedSlotId(null)}
                         className="w-4 h-4 text-brand focus:ring-brand"
                       />
-                      <div className="flex-1">
-                        <p className="text-sm font-medium text-brand-deep">{slot.name}</p>
-                        <p className="text-[12px] text-brand-muted">{slot.description}</p>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-brand-deep">
+                          Flexible Standard Window
+                        </p>
+                        <p className="text-[12px] text-brand-muted">
+                          Dispatched on the next courier run for your selected date
+                        </p>
                       </div>
-                      {slot.extraFee > 0 && (
-                        <span className="text-xs font-bold text-brand-deep">+{formatKsh(slot.extraFee)}</span>
-                      )}
-                      {slot.remainingSlots <= 5 && (
-                        <span className="text-[12px] font-bold text-orange-500">{slot.remainingSlots} left</span>
-                      )}
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 shrink-0">
+                        Free
+                      </span>
                     </label>
-                  ))}
+
+                    {deliverySlots.map((slot) => {
+                      const disabled = !slot.isAvailable;
+                      const selected = selectedSlotId === slot.id && !disabled;
+                      return (
+                        <label
+                          key={slot.id}
+                          className={`flex items-center gap-3 p-3 rounded-xl border transition-colors ${
+                            disabled
+                              ? "border-black/5 bg-gray-50/80 opacity-60 cursor-not-allowed"
+                              : selected
+                              ? "border-brand bg-brand/5 cursor-pointer"
+                              : "border-black/8 hover:border-brand/30 cursor-pointer"
+                          }`}
+                          onClick={() => {
+                            if (disabled) return;
+                            setSelectedSlotId(slot.id);
+                          }}
+                        >
+                          <input
+                            type="radio"
+                            name="deliverySlot"
+                            disabled={disabled}
+                            checked={selected}
+                            onChange={() => {
+                              if (disabled) return;
+                              setSelectedSlotId(slot.id);
+                            }}
+                            className="w-4 h-4 text-brand focus:ring-brand"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-brand-deep">{slot.name}</p>
+                            <p className="text-[12px] text-brand-muted">
+                              {slot.cutoffPassed && slot.cutoffNote
+                                ? slot.cutoffNote
+                                : slot.description}
+                            </p>
+                          </div>
+                          {slot.extraFee > 0 ? (
+                            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                              +{formatKsh(slot.extraFee)}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 shrink-0">
+                              Free
+                            </span>
+                          )}
+                          {!slot.cutoffPassed && slot.remainingSlots <= 5 && slot.remainingSlots > 0 && (
+                            <span className="text-[11px] font-bold text-orange-600 shrink-0">
+                              {slot.remainingSlots} left
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {/* SECTION: Gift Wrapping — only shown for single-product checkout */}
@@ -855,9 +1025,12 @@ export default function CheckoutForm({
             <div className="bg-gradient-to-br from-brand-dark to-brand px-6 py-5">
               <p className="text-[12px] font-semibold text-white/60 uppercase tracking-wider mb-1">Order summary</p>
               <p className="font-display text-2xl font-bold text-white">{formatKsh(total)}</p>
-              {deliveryZone && !usePinDrop && (
-                <p className="text-xs text-white/60 mt-0.5">incl. {formatKsh(deliveryZone.fee)} delivery</p>
-              )}
+              <p className="text-xs text-white/75 mt-1">
+                Items {formatKsh(itemsTotal)}
+                {!usePinDrop && deliveryZone ? ` + Delivery ${formatKsh(deliveryFee)}` : ""}
+                {activeSlotFee > 0 ? ` + Slot ${formatKsh(activeSlotFee)}` : ""}
+                {wrappingCost > 0 ? ` + Wrap ${formatKsh(wrappingCost)}` : ""}
+              </p>
             </div>
             <div className="p-5 space-y-3 text-sm">
               {/* Items */}
@@ -877,19 +1050,34 @@ export default function CheckoutForm({
                 </div>
               )}
 
-              {/* Delivery */}
+              {/* Distance Delivery */}
               {deliveryZone && !usePinDrop && (
-                <div className="flex justify-between">
-                  <span className="text-brand-muted">Delivery ({deliveryZone.name})</span>
-                  <span className="font-medium">{formatKsh(deliveryZone.fee)}</span>
+                <div className="flex justify-between gap-2">
+                  <span className="text-brand-muted truncate">
+                    Delivery ({deliveryZone.name}
+                    {deliveryZone.distanceKm != null ? ` · ${deliveryZone.distanceKm} km` : ""})
+                  </span>
+                  <span className="font-medium whitespace-nowrap">
+                    {deliveryZone.fee === 0 ? "Free" : formatKsh(deliveryZone.fee)}
+                  </span>
                 </div>
               )}
               {usePinDrop && (
-                <div className="flex justify-between">
-                  <span className="text-brand-muted">Delivery</span>
-                  <span className="text-emerald-600 font-semibold text-xs">Calculated after pin drop</span>
+                <div className="flex justify-between gap-2">
+                  <span className="text-brand-muted">Base Delivery Fee</span>
+                  <span className="text-emerald-600 font-semibold text-xs">Calculated after pin drop (KSh 0 now)</span>
                 </div>
               )}
+
+              {/* Delivery Time Window (transparently itemized!) */}
+              <div className="flex justify-between gap-2">
+                <span className="text-brand-muted truncate">
+                  Time Window ({selectedSlot ? selectedSlot.name : "Flexible Standard"})
+                </span>
+                <span className="font-medium whitespace-nowrap">
+                  {activeSlotFee > 0 ? formatKsh(activeSlotFee) : "Free"}
+                </span>
+              </div>
 
               {/* Gift wrapping */}
               {wrappingCost > 0 && (
