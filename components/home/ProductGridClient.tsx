@@ -4,11 +4,26 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { cn, formatKsh } from "@/lib/utils";
 import { getProductBadges } from "@/lib/product-badges";
+import { parseProductUnitInfo, type ProductUnitKind } from "@/lib/product-units";
 import type { Product } from "@/lib/types";
 import CategorySuggestions from "./CategorySuggestions";
 import ProductHoverImage from "@/components/product/ProductHoverImage";
 import { useCart } from "@/lib/cart";
-import { Loader2, Pencil, PackageSearch, Sparkles, X, ShoppingBag, Check, Plus } from "lucide-react";
+import {
+  Loader2,
+  Pencil,
+  PackageSearch,
+  Sparkles,
+  X,
+  ShoppingBag,
+  Check,
+  Plus,
+  Scale,
+  Flower2,
+  Droplets,
+  Package,
+  Layers,
+} from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { MotionCard } from "@/components/motion/MotionCard";
@@ -18,6 +33,21 @@ import {
   loadPoolDraft,
   type PoolDraftState,
 } from "@/lib/pool-draft";
+
+function UnitSpecIcon({ kind }: { kind: ProductUnitKind | null }) {
+  switch (kind) {
+    case "stems":
+      return <Flower2 className="w-3 h-3 text-[#9B1B5A] shrink-0" aria-hidden="true" />;
+    case "weight":
+      return <Scale className="w-3 h-3 text-amber-700 shrink-0" aria-hidden="true" />;
+    case "volume":
+      return <Droplets className="w-3 h-3 text-sky-700 shrink-0" aria-hidden="true" />;
+    case "pack":
+      return <Package className="w-3 h-3 text-emerald-700 shrink-0" aria-hidden="true" />;
+    default:
+      return <Layers className="w-3 h-3 text-stone-600 shrink-0" aria-hidden="true" />;
+  }
+}
 
 export function ProductCard({
   product,
@@ -182,7 +212,7 @@ export function ProductCard({
           </h3>
 
           {/* Price */}
-          <div className="flex items-center gap-2 mb-1.5">
+          <div className="flex items-baseline gap-1.5 flex-wrap mb-1.5">
             {hasSale ? (
               <>
                 <p className="text-red-500 font-bold text-base">{formatKsh(product.sale_price!)}</p>
@@ -191,6 +221,14 @@ export function ProductCard({
             ) : (
               <p className="text-gold font-bold text-base">{formatKsh(product.price)}</p>
             )}
+            {(() => {
+              const unitInfo = parseProductUnitInfo(product);
+              return unitInfo.priceSuffix ? (
+                <span className="text-xs font-semibold text-brand-deep/75">
+                  {unitInfo.priceSuffix}
+                </span>
+              ) : null;
+            })()}
           </div>
 
           {/* Specs row */}
@@ -226,19 +264,33 @@ export function ProductCard({
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-1.5 flex-wrap">
             {product.is_personalizable && (
-              <span className="text-[12px] font-bold bg-brand/8 text-brand px-1.5 py-0.5 rounded-full flex-shrink-0">
+              <span className="text-[11px] font-bold bg-brand/8 text-brand px-2 py-0.5 rounded-full flex-shrink-0">
                 <Pencil className="w-3 h-3 inline-block -mt-0.5 mr-0.5" aria-hidden="true" /> Custom
               </span>
             )}
-            {product.size_variants && product.size_variants.length > 0 && (
-              <span className="text-[11px] font-semibold bg-stone-100 text-stone-700 dark:bg-white/10 dark:text-white/80 px-2 py-0.5 rounded-full flex-shrink-0">
-                {product.size_variants.length === 1
-                  ? product.size_variants[0].name
-                  : `${product.size_variants.length} sizes`}
-              </span>
-            )}
+            {(() => {
+              const unitInfo = parseProductUnitInfo(product);
+              if (!unitInfo.badgeLabel) return null;
+              return (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border flex-shrink-0",
+                    unitInfo.kind === "stems"
+                      ? "bg-[#9B1B5A]/8 text-[#9B1B5A] border-[#9B1B5A]/20"
+                      : unitInfo.kind === "weight"
+                      ? "bg-amber-50 text-amber-900 border-amber-200"
+                      : unitInfo.kind === "volume"
+                      ? "bg-sky-50 text-sky-900 border-sky-200"
+                      : "bg-[#FCF6F0] text-brand-deep border-brand/15"
+                  )}
+                >
+                  <UnitSpecIcon kind={unitInfo.kind} />
+                  {unitInfo.badgeLabel}
+                </span>
+              );
+            })()}
           </div>
         </Link>
       </MotionCard>

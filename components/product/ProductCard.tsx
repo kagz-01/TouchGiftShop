@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { formatKsh, cn } from "@/lib/utils";
+import { parseProductUnitInfo } from "@/lib/product-units";
 import type { Product } from "@/lib/types";
 import { useState } from "react";
 import { useSubscription } from "@/components/reminders/SubscriptionProvider";
@@ -227,7 +228,17 @@ export default function ProductCard({ product, index = 0, className }: ProductCa
             {product.name}
           </h3>
           <div className="flex items-center justify-between">
-            <p className="text-gold font-bold text-base">{formatKsh(product.price)}</p>
+            <div className="flex items-baseline gap-1.5 flex-wrap">
+              <p className="text-gold font-bold text-base">{formatKsh(product.price)}</p>
+              {(() => {
+                const u = parseProductUnitInfo(product);
+                return u.priceSuffix ? (
+                  <span className="text-xs font-semibold opacity-75" style={{ color: "var(--text-primary)" }}>
+                    {u.priceSuffix}
+                  </span>
+                ) : null;
+              })()}
+            </div>
             <div
               className={cn(
                 "w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300",

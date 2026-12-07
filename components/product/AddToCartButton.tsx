@@ -4,10 +4,16 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { formatKsh } from "@/lib/utils";
+import {
+  computeCustomStemPrice,
+  MAX_FLOWER_STEMS,
+  MIN_FLOWER_STEMS,
+  parseProductUnitInfo,
+} from "@/lib/product-units";
 import { useCart } from "@/lib/cart";
 import type { Product } from "@/lib/types";
 import CartDrawer from "@/components/cart/CartDrawer";
-import { X, Minus, Plus, Sparkles, Zap, ShoppingCart, Check, Gift } from "lucide-react";
+import { X, Minus, Plus, Sparkles, Zap, ShoppingCart, Check, Gift, Flower2 } from "lucide-react";
 
 export default function AddToCartButton({ product }: { product: Product }) {
   const router = useRouter();
@@ -22,6 +28,10 @@ export default function AddToCartButton({ product }: { product: Product }) {
   const [addedToCart, setAddedToCart] = useState(false);
   const [selectedColor, setSelectedColor] = useState<string | undefined>(undefined);
   const [selectedSize, setSelectedSize] = useState<string | undefined>(undefined);
+  const unitInfo = parseProductUnitInfo(product);
+  const [customStems, setCustomStems] = useState<number>(
+    Math.max(MIN_FLOWER_STEMS, unitInfo.baseStems)
+  );
   const [fulfillmentPayload, setFulfillmentPayload] = useState<Record<string, unknown> | undefined>(undefined);
   const [studioDesignSaved, setStudioDesignSaved] = useState(false);
 
@@ -49,8 +59,12 @@ export default function AddToCartButton({ product }: { product: Product }) {
   }, [isOpen]);
 
   // Calculate effective price
+  const baseUnitPrice = product.sale_price ?? product.price;
   const getEffectivePrice = () => {
-    let price = product.sale_price ?? product.price;
+    if (unitInfo.isFlowerStems) {
+      return computeCustomStemPrice(baseUnitPrice, unitInfo.baseStems, customStems);
+    }
+    let price = baseUnitPrice;
     if (selectedSize && product.size_variants?.length) {
       const sv = product.size_variants.find(v => v.name === selectedSize);
       if (sv?.priceOverride != null) price = sv.priceOverride;
@@ -62,13 +76,16 @@ export default function AddToCartButton({ product }: { product: Product }) {
   const total = effectivePrice * quantity;
 
   function handleAddToCart() {
-    addItem(product, quantity, {
+    const productForCart = unitInfo.isFlowerStems
+      ? { ...product, price: effectivePrice, sale_price: null }
+      : product;
+    addItem(productForCart, quantity, {
       giftNote,
       personalization,
       customizationImageUrl: customizationImageUrl ?? undefined,
       fulfillmentPayload,
       selectedColor,
-      selectedSize,
+      selectedSize: unitInfo.isFlowerStems ? `${customStems} stems` : selectedSize,
     });
     setAddedToCart(true);
     setTimeout(() => {
@@ -92,7 +109,12 @@ export default function AddToCartButton({ product }: { product: Product }) {
       qty: quantity.toString(),
     });
     if (selectedColor) params.set("color", selectedColor);
-    if (selectedSize) params.set("size", selectedSize);
+    if (unitInfo.isFlowerStems) {
+      params.set("size", `${customStems} stems`);
+      params.set("stems", customStems.toString());
+    } else if (selectedSize) {
+      params.set("size", selectedSize);
+    }
     if (product.is_personalizable && personalization) params.set("engraving", personalization);
     if (customizationImageUrl) params.set("customizationImage", customizationImageUrl);
     if (giftNote) params.set("note", giftNote);
@@ -210,8 +232,84 @@ export default function AddToCartButton({ product }: { product: Product }) {
                 </div>
               )}
 
-              {/* Size Variants */}
-              {product.size_variants && product.size_variants.length > 0 && (
+              {/* Custom Flower Stems Picker (Min 12 stems, real-time per-stem pricing) */}
+              {unitInfo.isFlowerStems && (
+                <div className="bg-white rounded-2xl border border-[#9B1B5A]/20 p-4 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-brand-deep flex items-center gap-1.5">
+                        <Flower2 className="w-4 h-4 text-[#9B1B5A]" />
+                        Customise Stem Count
+                      </p>
+                      <p className="text-[11px] text-brand-muted mt-0.5">
+                        ~{formatKsh(Math.round(baseUnitPrice / Math.max(1, unitInfo.baseStems)))} / stem &middot; Min. {MIN_FLOWER_STEMS} stems
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold text-[#9B1B5A] bg-[#9B1B5A]/8 px-2.5 py-1 rounded-full">
+                      {formatKsh(effectivePrice)}
+                    </span>
+                  </div>
+
+                  {/* Quick Stem Presets */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {[12, 18, 24, 36, 50].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setCustomStems(preset)}
+                        className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors ${
+                          customStems === preset
+                            ? "border-[#9B1B5A] bg-[#9B1B5A] text-white"
+                            : "border-black/10 bg-[#FCF6F0] text-brand-deep hover:border-[#9B1B5A]/40"
+                        }`}
+                      >
+                        {preset} stems
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Custom Stepper & Direct Input */}
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <span className="text-xs font-semibold text-brand-muted">Exact stems</span>
+                    <div className="flex items-center bg-gray-50 border border-black/10 rounded-xl overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setCustomStems((s) => Math.max(MIN_FLOWER_STEMS, s - 1))}
+                        disabled={customStems <= MIN_FLOWER_STEMS}
+                        aria-label="Decrease stem count"
+                        className="px-3 py-2 text-brand-muted hover:text-[#9B1B5A] hover:bg-brand/5 disabled:opacity-40 transition-colors"
+                      >
+                        <Minus className="w-4 h-4" />
+                      </button>
+                      <input
+                        type="number"
+                        min={MIN_FLOWER_STEMS}
+                        max={MAX_FLOWER_STEMS}
+                        value={customStems}
+                        onChange={(e) => {
+                          const v = parseInt(e.target.value, 10);
+                          if (!Number.isNaN(v)) {
+                            setCustomStems(Math.min(MAX_FLOWER_STEMS, Math.max(MIN_FLOWER_STEMS, v)));
+                          }
+                        }}
+                        aria-label="Custom number of stems"
+                        className="w-16 text-center py-2 text-sm font-bold text-brand-deep bg-transparent outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setCustomStems((s) => Math.min(MAX_FLOWER_STEMS, s + 1))}
+                        aria-label="Increase stem count"
+                        className="px-3 py-2 text-brand-muted hover:text-[#9B1B5A] hover:bg-brand/5 transition-colors"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Size Variants (non-flower products) */}
+              {!unitInfo.isFlowerStems && product.size_variants && product.size_variants.length > 0 && (
                 <div className="bg-white rounded-2xl border border-black/6 p-4 shadow-sm">
                   <p className="text-sm font-semibold text-brand-deep mb-2">Size</p>
                   <div className="flex flex-wrap gap-2">

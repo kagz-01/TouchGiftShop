@@ -5,6 +5,7 @@ import { createServerSupabase } from "@/lib/supabase-server";
 import { maxRedeemablePoints, pointsDiscountKsh } from "@/lib/points";
 import { getLoyaltyTier } from "@/lib/loyalty";
 import { saveOrderBreakdown } from "@/lib/order-breakdown";
+import { parseProductUnitInfo, computeCustomStemPrice } from "@/lib/product-units";
 
 function normalizePhoneServer(phone: unknown, countryCode?: string): string | null {
   if (!phone || typeof phone !== "string") return null;
@@ -71,6 +72,7 @@ const OrderInput = z.object({
   pointsToRedeem: z.number().int().nonnegative().optional(),
   giftCardCode: z.string().optional(),
   giftCardDiscount: z.number().default(0),
+  customStems: z.number().int().min(12).max(500).optional(),
 });
 
 // GET /api/orders — fetch orders for the currently authenticated user only.
@@ -118,12 +120,18 @@ export async function POST(req: Request) {
   // ── Server-side price verification: fetch the product price and validate ──
   const { data: product } = await supabaseAdmin
     .from("products")
-    .select("price")
+    .select("price, sale_price, name, category, size_variants")
     .eq("id", input.productId)
     .single();
 
   if (product) {
-    const expectedAmount = Number(product.price) * input.quantity;
+    const baseUnitPrice = Number(product.sale_price ?? product.price);
+    const unitInfo = parseProductUnitInfo(product);
+    const authoritativeUnit =
+      input.customStems && unitInfo.isFlowerStems
+        ? computeCustomStemPrice(baseUnitPrice, unitInfo.baseStems, input.customStems)
+        : baseUnitPrice;
+    const expectedAmount = authoritativeUnit * input.quantity;
     const tolerance = 1; // Allow KSh 1 rounding tolerance
     if (Math.abs(input.totalAmount - expectedAmount) > tolerance) {
       return NextResponse.json(
@@ -309,7 +317,9 @@ export async function POST(req: Request) {
       recipient_pin_requested: input.recipientPinRequested,
       delivery_time_window: deliveryWindowText,
       gift_note: input.giftNote ?? null,
-      engraving: input.engraving ?? null,
+      engraving:
+        input.engraving ??
+        (input.customStems ? `${input.customStems} stems` : null),
       customization_image_url: input.customizationImageUrl ?? null,
       quantity: input.quantity,
       shipping_fee: totalShippingFee,

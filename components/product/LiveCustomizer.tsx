@@ -133,6 +133,9 @@ export default function LiveCustomizer({
   const [canvas, setCanvas] = useState<fabric.Canvas | null>(null);
   const [mounted, setMounted] = useState(false);
   const [safeZone, setSafeZone] = useState<fabric.Rect | null>(null);
+  const [showGuide, setShowGuide] = useState(true);
+  const [adjustingGuide, setAdjustingGuide] = useState(false);
+  const [guidePreset, setGuidePreset] = useState<"center" | "wide" | "plate" | "full" | "custom">("center");
 
   const [selectedObject, setSelectedObject] = useState<fabric.Object | null>(null);
   const [activeTab, setActiveTab] = useState<"text" | "logo" | "method" | "align" | "bulk">("text");
@@ -782,6 +785,104 @@ export default function LiveCustomizer({
   const userObjects =
     canvas?.getObjects().filter((o) => o.name !== "safeZone" && o.name !== "safeZoneLabel") ?? [];
 
+  const syncGuideLabel = (c: fabric.Canvas, sz: fabric.Rect) => {
+    const lbl = c.getObjects().find((o) => o.name === "safeZoneLabel") as fabric.Text | undefined;
+    if (!lbl) return;
+    const bound = sz.getBoundingRect();
+    lbl.set({
+      left: bound.left + 4,
+      top: Math.max(4, bound.top - 16),
+      visible: sz.visible,
+    });
+  };
+
+  const applyGuidePreset = (preset: "center" | "wide" | "plate" | "full") => {
+    if (!canvas || !safeZone) return;
+    const w = canvas.getWidth();
+    const h = canvas.getHeight();
+    let nextW = Math.min(w * 0.58, 280);
+    let nextH = Math.min(h * 0.58, 280);
+    let nextTop = h / 2;
+
+    if (preset === "wide") {
+      nextW = w * 0.86;
+      nextH = h * 0.52;
+      nextTop = h / 2;
+    } else if (preset === "plate") {
+      nextW = w * 0.64;
+      nextH = h * 0.26;
+      nextTop = h * 0.72;
+    } else if (preset === "full") {
+      nextW = w * 0.92;
+      nextH = h * 0.9;
+      nextTop = h / 2;
+    }
+
+    safeZone.set({
+      left: w / 2,
+      top: nextTop,
+      width: nextW,
+      height: nextH,
+      scaleX: 1,
+      scaleY: 1,
+      visible: true,
+    });
+    safeZone.setCoords();
+    syncGuideLabel(canvas, safeZone);
+    setShowGuide(true);
+    setGuidePreset(preset);
+    canvas.requestRenderAll();
+  };
+
+  const toggleGuideVisibility = () => {
+    if (!canvas || !safeZone) return;
+    const next = !showGuide;
+    safeZone.set("visible", next);
+    const lbl = canvas.getObjects().find((o) => o.name === "safeZoneLabel");
+    if (lbl) lbl.set("visible", next);
+    if (!next && adjustingGuide) {
+      safeZone.set({ selectable: false, evented: false });
+      setAdjustingGuide(false);
+      canvas.discardActiveObject();
+    }
+    setShowGuide(next);
+    canvas.requestRenderAll();
+  };
+
+  const toggleAdjustGuide = () => {
+    if (!canvas || !safeZone) return;
+    const next = !adjustingGuide;
+    if (next && !showGuide) {
+      safeZone.set("visible", true);
+      setShowGuide(true);
+    }
+    safeZone.set({
+      selectable: next,
+      evented: next,
+      hasControls: next,
+      hasBorders: next,
+      borderColor: "#D4A853",
+      cornerColor: "#D4A853",
+      cornerStyle: "circle",
+      transparentCorners: false,
+    });
+    if (next) {
+      setGuidePreset("custom");
+      canvas.setActiveObject(safeZone);
+      const onMoveOrScale = () => {
+        syncGuideLabel(canvas, safeZone);
+      };
+      safeZone.off("moving");
+      safeZone.off("scaling");
+      safeZone.on("moving", onMoveOrScale);
+      safeZone.on("scaling", onMoveOrScale);
+    } else {
+      canvas.discardActiveObject();
+    }
+    setAdjustingGuide(next);
+    canvas.requestRenderAll();
+  };
+
   if (!mounted) return null;
 
   return createPortal(
@@ -854,6 +955,50 @@ export default function LiveCustomizer({
       <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
         {/* PRODUCT STAGE */}
         <section className="relative h-[44vh] md:h-auto md:flex-1 bg-gradient-to-b from-zinc-900 to-zinc-950 flex items-center justify-center p-3 sm:p-6 overflow-hidden shrink-0">
+          {/* Dynamic Print Zone Guide Bar */}
+          <div className="mb-2.5 flex flex-wrap items-center justify-center gap-1.5 z-20">
+            <span className="text-[11px] font-semibold text-zinc-400 mr-1">Print Zone:</span>
+            {(
+              [
+                { id: "center", label: "Center" },
+                { id: "wide", label: "Wide" },
+                { id: "plate", label: "Lower Plate" },
+                { id: "full", label: "Full" },
+              ] as const
+            ).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => applyGuidePreset(p.id)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                  showGuide && guidePreset === p.id
+                    ? "bg-[#9B1B5A] border-[#9B1B5A] text-white"
+                    : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={toggleAdjustGuide}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                adjustingGuide
+                  ? "bg-amber-500 border-amber-400 text-black"
+                  : "bg-white/5 border-white/10 text-amber-300 hover:bg-white/10"
+              }`}
+            >
+              {adjustingGuide ? "Done Resizing" : "Move / Resize"}
+            </button>
+            <button
+              type="button"
+              onClick={toggleGuideVisibility}
+              className="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10 transition-colors"
+            >
+              {showGuide ? "Hide Guide" : "Show Guide"}
+            </button>
+          </div>
+
           <div
             ref={containerRef}
             className={`relative w-full max-w-xs sm:max-w-md md:max-w-lg lg:max-w-xl h-full max-h-[320px] sm:max-h-[440px] md:max-h-[560px] bg-white rounded-2xl md:rounded-3xl shadow-2xl overflow-hidden border border-white/10 ${

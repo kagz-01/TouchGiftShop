@@ -519,6 +519,21 @@ export default function CheckoutForm({
             // Gift card applies to the first order only — server derives and caps real balance
             giftCardCode: isPrimaryRow ? giftCardCode || undefined : undefined,
             giftCardDiscount: isPrimaryRow ? Math.round(giftCardDiscount) : 0,
+            customStems: (() => {
+              if (!isCartCheckout) {
+                const s = Number(
+                  (typeof window !== "undefined"
+                    ? new URLSearchParams(window.location.search).get("stems")
+                    : null) || 0
+                );
+                return s >= 12 ? s : undefined;
+              }
+              const m = (item as { selectedSize?: string })?.selectedSize?.match(
+                /^(\d+)\s*stems?$/i
+              );
+              const s = m ? Number(m[1]) : 0;
+              return s >= 12 ? s : undefined;
+            })(),
           }),
         });
 
