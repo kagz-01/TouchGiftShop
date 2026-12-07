@@ -3,6 +3,7 @@ import { z } from "zod";
 import { verifyAdmin } from "@/lib/admin-auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { recordAdminAudit } from "@/lib/site-config";
+import { getAllRiderAssignments, getFleetRiders } from "@/lib/fleet";
 
 const SlotCreateSchema = z.object({
   slot_name: z.string().min(1).max(100),
@@ -39,7 +40,7 @@ export async function GET() {
   const denied = await guard();
   if (denied) return denied;
 
-  const [slotsRes, dispatchedRes, pinPendingRes] = await Promise.all([
+  const [slotsRes, dispatchedRes, pinPendingRes, assignments, riders] = await Promise.all([
     supabaseAdmin
       .from("delivery_slots")
       .select("id, slot_name, slot_key, description, start_hour, end_hour, extra_fee, is_active, max_orders_per_day, created_at")
@@ -55,14 +56,23 @@ export async function GET() {
       .select("id, status, recipient_name, recipient_phone, total_amount, created_at, products(name)")
       .eq("recipient_pin_requested", true)
       .is("delivery_lat", null)
+      .in("status", ["processing", "wrapped", "dispatched"])
       .order("created_at", { ascending: false })
       .limit(30),
+    getAllRiderAssignments(),
+    getFleetRiders(),
   ]);
+
+  const dispatched = (dispatchedRes.data ?? []).map((o) => ({
+    ...o,
+    rider_assignment: assignments[o.id] ?? null,
+  }));
 
   return NextResponse.json({
     slots: slotsRes.data ?? [],
-    dispatched: dispatchedRes.data ?? [],
+    dispatched,
     pendingPins: pinPendingRes.data ?? [],
+    riders,
   });
 }
 

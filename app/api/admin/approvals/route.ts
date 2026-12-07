@@ -22,7 +22,7 @@ export async function GET() {
     supabaseAdmin
       .from("orders")
       .select("id, status, recipient_name, total_amount, created_at, products(name)", { count: "exact" })
-      .in("status", ["pending_payment", "processing", "wrapped"])
+      .in("status", ["processing", "wrapped"])
       .order("created_at", { ascending: false })
       .limit(8),
     supabaseAdmin

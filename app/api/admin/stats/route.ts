@@ -17,21 +17,26 @@ export async function GET() {
   const weekAgo = new Date(now.getTime() - 7 * 86400000).toISOString();
   const monthAgo = new Date(now.getTime() - 30 * 86400000).toISOString();
 
-  // Total orders
+  const paidStatuses = ["processing", "wrapped", "dispatched", "delivered"];
+
+  // Total paid orders (exclude unpaid pending_payment clicks & failed noise)
   const { count: totalOrders } = await supabase
     .from("orders")
-    .select("id", { count: "exact", head: true });
+    .select("id", { count: "exact", head: true })
+    .in("status", paidStatuses);
 
-  // Today's orders
+  // Today's paid orders
   const { count: todayOrders } = await supabase
     .from("orders")
     .select("id", { count: "exact", head: true })
+    .in("status", paidStatuses)
     .gte("created_at", todayStart);
 
-  // This week's orders
+  // This week's paid orders
   const { count: weekOrders } = await supabase
     .from("orders")
     .select("id", { count: "exact", head: true })
+    .in("status", paidStatuses)
     .gte("created_at", weekAgo);
 
   // Revenue this month (delivered orders)

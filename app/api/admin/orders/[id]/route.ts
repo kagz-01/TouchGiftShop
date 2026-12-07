@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { reverseGiftCardRedemption } from "@/lib/gift-cards";
 import { getTransactionStatus, refundPayment } from "@/lib/payment";
 import { processSuccessfulPayment } from "@/lib/payment-settlement";
+import { getOrderRiderAssignment, deleteOrderRiderAssignments } from "@/lib/fleet";
+import { recordAdminAudit } from "@/lib/site-config";
 
 type PaymentOutcome =
   | { state: "completed"; message: string }
@@ -121,7 +123,14 @@ export async function GET(
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ order });
+  const rider_assignment = await getOrderRiderAssignment(params.id);
+
+  return NextResponse.json({
+    order: {
+      ...order,
+      rider_assignment,
+    },
+  });
 }
 
 // PATCH /api/admin/orders/[id] — update order status or pre-dispatch photo
@@ -256,4 +265,86 @@ export async function PATCH(
   }
 
   return NextResponse.json({ success: true, giftCardRestored: restored, payment });
+}
+
+// DELETE /api/admin/orders/[id]?force=true — Delete an abandoned/unpaid/test order safely
+export async function DELETE(
+  req: Request,
+  { params }: { params: { id: string } }
+) {
+  if (!(await requireAdmin())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const force = new URL(req.url).searchParams.get("force") === "true";
+
+  const { data: order, error: fetchErr } = await supabase
+    .from("orders")
+    .select("id, status, recipient_name, total_amount, pesapal_tracking_id")
+    .eq("id", params.id)
+    .maybeSingle();
+
+  if (fetchErr) {
+    return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+  }
+  if (!order) {
+    return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  }
+
+  // Guard: do not silently wipe a paid order without explicit force confirmation
+  const isPaidStage = ["processing", "wrapped", "dispatched", "delivered"].includes(order.status);
+  if (isPaidStage && !force) {
+    return NextResponse.json(
+      {
+        error:
+          "This order is already paid/active. Confirm permanent deletion if you are sure you want to remove it.",
+        requiresForce: true,
+      },
+      { status: 409 }
+    );
+  }
+
+  // If still marked pending_payment, verify Paystack before deleting so real late payments aren't lost
+  if (order.status === "pending_payment" && !force) {
+    const trackingRef = order.pesapal_tracking_id || order.id;
+    try {
+      const tx = await getTransactionStatus(trackingRef);
+      if (tx.status === "completed") {
+        await processSuccessfulPayment({
+          merchantReference: trackingRef,
+          receiptNumber: tx.receiptNumber,
+          amount: tx.amount,
+        });
+        return NextResponse.json(
+          {
+            error:
+              "Wait — Paystack actually confirmed this payment! Order was unlocked to Paid · Processing instead of deleted.",
+            recovered: true,
+          },
+          { status: 409 }
+        );
+      }
+    } catch {
+      // Non-blocking if reference never existed on Paystack
+    }
+  }
+
+  await supabase.from("gift_card_redemptions").delete().eq("order_id", params.id);
+  await supabase.from("point_transactions").update({ order_id: null }).eq("order_id", params.id);
+
+  const { error: delErr } = await supabase.from("orders").delete().eq("id", params.id);
+  if (delErr) {
+    return NextResponse.json({ error: delErr.message }, { status: 500 });
+  }
+
+  await deleteOrderRiderAssignments([params.id]);
+
+  await recordAdminAudit({
+    action: "order.delete",
+    entity_type: "order",
+    entity_id: params.id,
+    summary: `Deleted order #${params.id.slice(0, 8)} (${order.recipient_name}, KES ${order.total_amount}, status: ${order.status})`,
+  });
+
+  return NextResponse.json({ success: true });
 }

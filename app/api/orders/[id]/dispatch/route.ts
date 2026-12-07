@@ -4,6 +4,8 @@ import crypto from "crypto";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getTransactionStatus } from "@/lib/payment";
 import { processSuccessfulPayment } from "@/lib/payment-settlement";
+import { saveOrderRiderAssignment, upsertFleetRider } from "@/lib/fleet";
+import { recordAdminAudit } from "@/lib/site-config";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -19,10 +21,16 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const body = await req.json().catch(() => ({}));
+  const riderName = typeof body?.riderName === "string" ? body.riderName.trim() : "";
+  const riderPhone = typeof body?.riderPhone === "string" ? body.riderPhone.trim() : "";
+  const riderVehicle = typeof body?.riderVehicle === "string" ? body.riderVehicle.trim() : "";
+  const saveRider = body?.saveRider !== false;
+
   // Check order exists and is in a dispatchable state
   const { data: order, error: fetchError } = await supabase
     .from("orders")
-    .select("id, status, rider_token, pesapal_tracking_id")
+    .select("id, status, rider_token, pesapal_tracking_id, recipient_name")
     .eq("id", params.id)
     .single();
 
@@ -82,6 +90,37 @@ export async function POST(
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
 
+  let assignment = null;
+  if (riderName || riderPhone) {
+    assignment = {
+      orderId: params.id,
+      riderName: riderName || "Dispatch Rider",
+      riderPhone,
+      riderVehicle: riderVehicle || undefined,
+      assignedAt: new Date().toISOString(),
+    };
+    await saveOrderRiderAssignment(assignment).catch((err) =>
+      console.error("[dispatch] Failed saving rider assignment:", err)
+    );
+
+    if (saveRider && riderName && riderPhone) {
+      await upsertFleetRider({
+        name: riderName,
+        phone: riderPhone,
+        vehicle: riderVehicle || undefined,
+      }).catch(() => {});
+    }
+  }
+
+  await recordAdminAudit({
+    action: "order.dispatch",
+    entity_type: "order",
+    entity_id: params.id,
+    summary: `Dispatched #${params.id.slice(0, 8)} (${order.recipient_name})${
+      riderName ? ` with rider ${riderName}` : ""
+    }`,
+  });
+
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://touchgiftshop.co.ke";
   const riderUrl = `${siteUrl}/rider?orderId=${params.id}&token=${riderToken}`;
 
@@ -90,5 +129,6 @@ export async function POST(
     riderToken,
     riderUrl,
     orderId: params.id,
+    riderAssignment: assignment,
   });
 }

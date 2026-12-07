@@ -5,6 +5,11 @@ import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
 import { formatKsh } from "@/lib/utils";
 import {
+  DriverDispatchModal,
+  type FleetRiderOption,
+  type DispatchAssignment,
+} from "@/components/admin/DriverDispatchModal";
+import {
   Truck,
   MapPin,
   Clock,
@@ -37,6 +42,7 @@ interface RiderOrder {
   rider_token: string | null;
   delivery_lat: number | null;
   created_at: string;
+  rider_assignment?: DispatchAssignment | null;
   products?: { name?: string } | null;
 }
 
@@ -54,6 +60,12 @@ export default function AdminDeliveryPage() {
   const [slots, setSlots] = useState<DeliverySlot[]>([]);
   const [dispatched, setDispatched] = useState<RiderOrder[]>([]);
   const [pendingPins, setPendingPins] = useState<PinOrder[]>([]);
+  const [riders, setRiders] = useState<FleetRiderOption[]>([]);
+  const [newRiderName, setNewRiderName] = useState("");
+  const [newRiderPhone, setNewRiderPhone] = useState("");
+  const [newRiderVehicle, setNewRiderVehicle] = useState("");
+  const [savingRider, setSavingRider] = useState(false);
+  const [dispatchingOrder, setDispatchingOrder] = useState<RiderOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -72,6 +84,7 @@ export default function AdminDeliveryPage() {
       setSlots(data.slots ?? []);
       setDispatched(data.dispatched ?? []);
       setPendingPins(data.pendingPins ?? []);
+      setRiders(data.riders ?? []);
     } finally {
       setLoading(false);
     }
@@ -131,6 +144,45 @@ export default function AdminDeliveryPage() {
     }
   };
 
+  const handleAddRider = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRiderName.trim() || !newRiderPhone.trim()) return;
+    setSavingRider(true);
+    try {
+      const res = await fetch("/api/admin/riders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newRiderName.trim(),
+          phone: newRiderPhone.trim(),
+          vehicle: newRiderVehicle.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.riders) {
+        setRiders(data.riders);
+        setNewRiderName("");
+        setNewRiderPhone("");
+        setNewRiderVehicle("");
+      } else {
+        alert(data.error || "Could not save driver");
+      }
+    } finally {
+      setSavingRider(false);
+    }
+  };
+
+  const handleRemoveRider = async (rider: FleetRiderOption) => {
+    if (!confirm(`Remove driver "${rider.name}" from saved fleet?`)) return;
+    const res = await fetch(`/api/admin/riders?id=${encodeURIComponent(rider.id)}`, {
+      method: "DELETE",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.riders) {
+      setRiders(data.riders);
+    }
+  };
+
   const handleDeleteSlot = async (slot: DeliverySlot) => {
     if (!confirm(`Delete slot "${slot.slot_name}"?`)) return;
     await fetch(`/api/admin/delivery?id=${slot.id}`, { method: "DELETE" });
@@ -170,11 +222,23 @@ export default function AdminDeliveryPage() {
                     <p className="text-gray-500">
                       {o.recipient_phone} · {formatKsh(o.total_amount)}
                     </p>
+                    {o.rider_assignment && (
+                      <p className="text-[11px] font-semibold text-orange-700 mt-0.5">
+                        Driver: {o.rider_assignment.riderName} ({o.rider_assignment.riderPhone})
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setDispatchingOrder(o)}
+                      className="px-2.5 py-1 rounded-lg bg-[#9B1B5A]/10 text-[#9B1B5A] font-bold hover:bg-[#9B1B5A]/20"
+                    >
+                      {o.rider_assignment ? "Driver" : "Assign Driver"}
+                    </button>
                     {o.rider_token && (
                       <Link
-                        href={`/rider?token=${o.rider_token}`}
+                        href={`/rider?orderId=${o.id}&token=${o.rider_token}`}
                         target="_blank"
                         className="px-2.5 py-1 rounded-lg bg-orange-100 text-orange-800 font-bold"
                       >
@@ -236,6 +300,92 @@ export default function AdminDeliveryPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Delivery Fleet Directory */}
+      <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm space-y-4 mb-6">
+        <div>
+          <h2 className="font-display font-bold text-lg text-[#1A000A] flex items-center gap-2">
+            <Truck className="w-4 h-4 text-[#9B1B5A]" />
+            Saved Delivery Drivers ({riders.length})
+          </h2>
+          <p className="text-xs text-gray-500">
+            Save your trusted riders &amp; vans here so dispatching an order attaches them in one click.
+          </p>
+        </div>
+
+        <form
+          onSubmit={handleAddRider}
+          className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-4 rounded-xl bg-[#FAF7F5] border border-stone-200 items-end"
+        >
+          <div className="sm:col-span-4">
+            <label className="block text-[11px] font-bold text-gray-600 mb-1">Driver Name *</label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Peter Kamau"
+              value={newRiderName}
+              onChange={(e) => setNewRiderName(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs"
+            />
+          </div>
+          <div className="sm:col-span-4">
+            <label className="block text-[11px] font-bold text-gray-600 mb-1">WhatsApp Phone *</label>
+            <input
+              type="tel"
+              required
+              placeholder="0712 345 678"
+              value={newRiderPhone}
+              onChange={(e) => setNewRiderPhone(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-bold text-gray-600 mb-1">Vehicle / Plate</label>
+            <input
+              type="text"
+              placeholder="Boda / Van"
+              value={newRiderVehicle}
+              onChange={(e) => setNewRiderVehicle(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-stone-200 bg-white text-xs"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <button
+              type="submit"
+              disabled={savingRider}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold hover:bg-[#7A1345]"
+            >
+              {savingRider ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+              Save Driver
+            </button>
+          </div>
+        </form>
+
+        {riders.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {riders.map((r) => (
+              <div
+                key={r.id}
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#FAF7F5] border border-stone-200 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-bold text-[#1A000A] truncate">{r.name}</p>
+                  <p className="text-gray-500 font-mono">{r.phone}</p>
+                  {r.vehicle && <p className="text-[11px] text-[#9B1B5A] font-medium">{r.vehicle}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveRider(r)}
+                  className="p-2 rounded-lg text-red-600 hover:bg-red-50"
+                  aria-label={`Remove driver ${r.name}`}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Delivery Slots Builder */}
@@ -522,6 +672,30 @@ export default function AdminDeliveryPage() {
           </table>
         </div>
       </div>
+
+      {dispatchingOrder && (
+        <DriverDispatchModal
+          order={{
+            id: dispatchingOrder.id,
+            recipient_name: dispatchingOrder.recipient_name,
+            recipient_phone: dispatchingOrder.recipient_phone,
+            product_name: dispatchingOrder.products?.name ?? null,
+            rider_token: dispatchingOrder.rider_token,
+            rider_assignment: dispatchingOrder.rider_assignment ?? null,
+          }}
+          onClose={() => setDispatchingOrder(null)}
+          onDispatched={({ orderId, riderToken, riderAssignment }) => {
+            setDispatched((prev) =>
+              prev.map((o) =>
+                o.id === orderId
+                  ? { ...o, rider_token: riderToken, rider_assignment: riderAssignment }
+                  : o
+              )
+            );
+            void loadData();
+          }}
+        />
+      )}
     </AdminShell>
   );
 }

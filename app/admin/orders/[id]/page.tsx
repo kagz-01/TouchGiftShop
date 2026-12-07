@@ -5,6 +5,11 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
 import { formatKsh } from "@/lib/utils";
+import { ShareSendPanel } from "@/components/ui/ShareSendPanel";
+import {
+  DriverDispatchModal,
+  type DispatchAssignment,
+} from "@/components/admin/DriverDispatchModal";
 import {
   ArrowLeft,
   Package,
@@ -17,7 +22,6 @@ import {
   Gift,
   Copy,
   CheckCircle2,
-  Share2,
   AlertCircle,
   RotateCcw,
   XCircle,
@@ -33,6 +37,7 @@ import {
   Loader2,
   MessageCircle,
   Lock,
+  Trash2,
 } from "lucide-react";
 
 const STATUSES = [
@@ -134,6 +139,7 @@ interface Order {
   delivery_landmark: string | null;
   delivery_time_window: string | null;
   rider_token: string | null;
+  rider_assignment?: DispatchAssignment | null;
   track_token?: string | null;
   pre_dispatch_photo_url: string | null;
   products: { name: string; image_url: string | null } | null;
@@ -164,6 +170,8 @@ export default function AdminOrderDetailPage() {
   const [liveTx, setLiveTx] = useState<LiveVerifyInfo | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [riderUrl, setRiderUrl] = useState("");
+  const [showDispatchModal, setShowDispatchModal] = useState(false);
+  const [deletingOrder, setDeletingOrder] = useState(false);
   const [pinDropLink, setPinDropLink] = useState<{ url: string; wa: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -224,6 +232,10 @@ export default function AdminOrderDetailPage() {
   };
 
   const updateStatus = async (newStatus: string) => {
+    if (newStatus === "dispatched") {
+      setShowDispatchModal(true);
+      return;
+    }
     setUpdating(true);
     setError("");
     try {
@@ -305,31 +317,6 @@ export default function AdminOrderDetailPage() {
     }
   };
 
-  const dispatchRider = async () => {
-    setUpdating(true);
-    setError("");
-    try {
-      const res = await fetch(`/api/orders/${orderId}/dispatch`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Failed to dispatch");
-        return;
-      }
-      setRiderUrl(data.riderUrl);
-      setOrder((prev) =>
-        prev ? { ...prev, status: "dispatched", rider_token: data.riderToken } : null
-      );
-    } catch {
-      setError("Something went wrong");
-    } finally {
-      setUpdating(false);
-    }
-  };
-
   const copyText = async (key: string, value: string) => {
     try {
       await navigator.clipboard?.writeText(value);
@@ -338,17 +325,35 @@ export default function AdminOrderDetailPage() {
     } catch {}
   };
 
-  const shareRiderLink = () => {
-    const activeUrl =
-      riderUrl ||
-      (order?.rider_token
-        ? `${window.location.origin}/rider?orderId=${order.id}&token=${order.rider_token}`
-        : "");
-    if (!activeUrl) return;
-    const msg = encodeURIComponent(
-      `🛵 TouchGift Delivery Dispatch!\n\nTap to view drop-off pin & share live GPS:\n${activeUrl}`
-    );
-    window.open(`https://wa.me/?text=${msg}`, "_blank");
+  const handleDeleteOrder = async () => {
+    if (!order) return;
+    const isPaid = ["processing", "wrapped", "dispatched", "delivered"].includes(order.status);
+    const confirmMsg = isPaid
+      ? `Delete paid order #${order.id.slice(0, 8)} (${order.recipient_name}, ${formatKsh(order.total_amount)})?\n\nThis permanently removes the record from Supabase.`
+      : `Delete order #${order.id.slice(0, 8)} (${order.recipient_name})?`;
+    if (!window.confirm(confirmMsg)) return;
+
+    setDeletingOrder(true);
+    setError("");
+    try {
+      const url = isPaid
+        ? `/api/admin/orders/${order.id}?force=true`
+        : `/api/admin/orders/${order.id}`;
+      const res = await fetch(url, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.recovered) {
+          setNotice(data.error);
+          await fetchOrder();
+          return;
+        }
+        setError(data.error || "Could not delete order");
+        return;
+      }
+      router.push("/admin/orders");
+    } finally {
+      setDeletingOrder(false);
+    }
   };
 
   if (loading) {
@@ -726,16 +731,47 @@ export default function AdminOrderDetailPage() {
             {/* Rider Dispatch */}
             {order.status !== "delivered" && !isClosed && (
               <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6">
-                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">
-                  Rider Dispatch & Live Tracking
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">
+                    Driver Dispatch &amp; Live Tracking
+                  </h2>
+                  {!isUnpaid && (
+                    <button
+                      type="button"
+                      onClick={() => setShowDispatchModal(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#9B1B5A]/10 text-[#9B1B5A] text-xs font-bold hover:bg-[#9B1B5A]/20 transition-colors"
+                    >
+                      <Truck className="w-3.5 h-3.5" />
+                      {order.rider_token || order.rider_assignment ? "Attach / Swap Driver" : "Attach Driver"}
+                    </button>
+                  )}
+                </div>
+
+                {order.rider_assignment && (
+                  <div className="mb-3 p-3 rounded-xl bg-[#FAF7F5] border border-stone-200 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <p className="font-bold text-[#1A000A]">
+                        Driver: {order.rider_assignment.riderName}
+                      </p>
+                      <p className="text-gray-500 font-mono">
+                        {order.rider_assignment.riderPhone}
+                        {order.rider_assignment.riderVehicle
+                          ? ` · ${order.rider_assignment.riderVehicle}`
+                          : ""}
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 text-[10px] font-bold">
+                      Assigned
+                    </span>
+                  </div>
+                )}
 
                 {order.rider_token || riderUrl ? (
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-green-700 bg-green-50 p-3 rounded-xl">
                       <div className="flex items-center gap-2">
                         <CheckCircle className="w-4 h-4" />
-                        <span className="font-medium">Rider assigned</span>
+                        <span className="font-medium">Dispatch link active</span>
                       </div>
                       <a
                         href={`/track/${order.id}/live?token=${order.rider_token || order.track_token}`}
@@ -749,50 +785,31 @@ export default function AdminOrderDetailPage() {
                       </a>
                     </div>
                     {fullRiderUrl && (
-                      <>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            onClick={shareRiderLink}
-                            className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 bg-[#25D366] text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-[#1fb855] transition-colors min-h-[44px]"
-                          >
-                            <Share2 className="w-3.5 h-3.5" /> Send Rider Link via WhatsApp
-                          </button>
-                          <button
-                            onClick={() => copyText("rider", fullRiderUrl)}
-                            className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-gray-100 rounded-xl text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-200 transition-colors min-h-[44px]"
-                          >
-                            {copiedKey === "rider" ? (
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                            {copiedKey === "rider" ? "Copied" : "Copy"}
-                          </button>
-                        </div>
-                        <p className="text-[11px] text-gray-500 break-all bg-gray-50 p-2 rounded-lg font-mono">
-                          {fullRiderUrl}
-                        </p>
-                      </>
+                      <ShareSendPanel
+                        compact
+                        variant="light"
+                        url={fullRiderUrl}
+                        title="Send Rider Link via WhatsApp / Email"
+                        defaultPhone={order.rider_assignment?.riderPhone ?? ""}
+                        whatsappText={`🛵 TouchGift Delivery Dispatch — #${order.id.slice(0, 8)}\n\nGift: ${order.products?.name || "Curated Gift"}\nRecipient: ${order.recipient_name} (${order.recipient_phone})\n\nTap to view drop-off pin, start live GPS & mark Delivered:\n${fullRiderUrl}`}
+                        emailSubject={`TouchGift Rider Dispatch — #${order.id.slice(0, 8)}`}
+                      />
                     )}
                   </div>
                 ) : (
                   <button
-                    onClick={dispatchRider}
+                    type="button"
+                    onClick={() => setShowDispatchModal(true)}
                     disabled={updating || isUnpaid}
                     className="w-full flex items-center justify-center gap-2 py-3 bg-[#9B1B5A] text-white rounded-xl font-semibold text-sm hover:bg-[#7A1345] transition-colors disabled:opacity-50 min-h-[46px]"
                   >
-                    {updating ? (
-                      <span className="flex items-center gap-2">
-                        <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        Dispatching...
-                      </span>
-                    ) : isUnpaid ? (
+                    {isUnpaid ? (
                       <>
                         <Lock className="w-4 h-4" /> Locked Until Paystack Confirms Payment
                       </>
                     ) : (
                       <>
-                        <Truck className="w-4 h-4" /> Assign Rider & Generate Live Link
+                        <Truck className="w-4 h-4" /> Attach Driver &amp; Generate Live Link
                       </>
                     )}
                   </button>
@@ -1001,10 +1018,55 @@ export default function AdminOrderDetailPage() {
                   {copiedKey === "cust" ? "Tracking Link Copied!" : "Copy Customer Tracking Link"}
                 </span>
               </button>
+              <button
+                type="button"
+                disabled={deletingOrder}
+                onClick={handleDeleteOrder}
+                className="flex items-center justify-center gap-2 w-full p-2.5 rounded-xl text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 font-bold min-h-[40px] transition-colors disabled:opacity-50"
+              >
+                {deletingOrder ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Trash2 className="w-4 h-4" />
+                )}
+                Delete Order
+              </button>
             </div>
           </div>
         </div>
       </div>
+
+      {showDispatchModal && order && (
+        <DriverDispatchModal
+          order={{
+            id: order.id,
+            recipient_name: order.recipient_name,
+            recipient_phone: order.recipient_phone,
+            product_name: order.products?.name ?? null,
+            rider_token: order.rider_token,
+            rider_assignment: order.rider_assignment ?? null,
+          }}
+          onClose={() => setShowDispatchModal(false)}
+          onDispatched={({ riderToken, riderUrl: nextRiderUrl, riderAssignment }) => {
+            setRiderUrl(nextRiderUrl);
+            setOrder((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    status: "dispatched",
+                    rider_token: riderToken,
+                    rider_assignment: riderAssignment,
+                  }
+                : null
+            );
+            setNotice(
+              `Order dispatched${
+                riderAssignment?.riderName ? ` with ${riderAssignment.riderName}` : ""
+              }. Share the GPS link with the driver above.`
+            );
+          }}
+        />
+      )}
     </AdminShell>
   );
 }

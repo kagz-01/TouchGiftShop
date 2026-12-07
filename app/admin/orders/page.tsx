@@ -5,6 +5,10 @@ import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
 import { formatKsh } from "@/lib/utils";
 import {
+  DriverDispatchModal,
+  type DispatchAssignment,
+} from "@/components/admin/DriverDispatchModal";
+import {
   Search,
   Truck,
   CheckCircle2,
@@ -21,11 +25,12 @@ import {
   EyeOff,
   PhoneOff,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 
 const NEXT_STAGE: Record<string, { status: string; label: string }> = {
   processing: { status: "wrapped", label: "Mark Wrapped" },
-  wrapped: { status: "dispatched", label: "Dispatch" },
+  wrapped: { status: "dispatched", label: "Attach Driver & Dispatch" },
   dispatched: { status: "delivered", label: "Mark Delivered" },
 };
 
@@ -41,15 +46,14 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 };
 
 const STATUS_FILTERS = [
-  "all",
-  "pending_payment",
+  "paid_active",
   "processing",
   "wrapped",
   "dispatched",
   "delivered",
-  "failed",
-  "cancelled",
+  "unpaid_clutter",
   "refunded",
+  "all",
 ];
 
 interface Order {
@@ -72,6 +76,7 @@ interface Order {
   recipient_pin_requested: boolean;
   delivery_lat: number | null;
   rider_token: string | null;
+  rider_assignment?: DispatchAssignment | null;
   products: { name: string; image_url: string | null } | null;
 }
 
@@ -104,11 +109,16 @@ interface SettlementsPayload {
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [total, setTotal] = useState(0);
+  const [unpaidCount, setUnpaidCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState("all");
+  // Default strictly to Paid & Active orders so abandoned checkout clicks never clutter fulfillment
+  const [statusFilter, setStatusFilter] = useState("paid_active");
   const [search, setSearch] = useState("");
   const [advancingId, setAdvancingId] = useState<string | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [cleaningUnpaid, setCleaningUnpaid] = useState(false);
+  const [dispatchOrder, setDispatchOrder] = useState<Order | null>(null);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
 
   const [showBankPanel, setShowBankPanel] = useState(false);
@@ -119,6 +129,30 @@ export default function AdminOrdersPage() {
     setNotice({ type, msg });
     setTimeout(() => setNotice(null), 5000);
   };
+
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    const params = new URLSearchParams();
+    params.set("limit", "50");
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    if (search) params.set("search", search);
+
+    try {
+      const res = await fetch(`/api/admin/orders?${params}`);
+      const data = await res.json();
+      setOrders(data.orders ?? []);
+      setTotal(data.total ?? 0);
+      setUnpaidCount(data.unpaidCount ?? 0);
+    } catch {
+      setOrders([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter, search]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
 
   const fetchSettlements = useCallback(async () => {
     setLoadingSettlements(true);
@@ -152,25 +186,15 @@ export default function AdminOrdersPage() {
         return;
       }
       if (data.transaction?.status === "completed") {
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.id === orderId
-              ? {
-                  ...o,
-                  status: data.orderStatus || "processing",
-                  mpesa_receipt_number: data.receiptNumber ?? o.mpesa_receipt_number,
-                }
-              : o
-          )
-        );
         showToast(
           "ok",
-          `Paystack confirmed! Receipt ${data.receiptNumber || data.trackingReference} · Order unlocked for fulfillment.`
+          `Paystack confirmed! Receipt ${data.receiptNumber || data.trackingReference} · Order moved into Paid & Active.`
         );
+        void fetchOrders();
       } else {
         showToast(
           "err",
-          `Paystack status is "${data.transaction?.status || "pending"}". Order stays locked.`
+          `Paystack status is "${data.transaction?.status || "pending"}". Order stays unpaid.`
         );
       }
     } finally {
@@ -178,18 +202,25 @@ export default function AdminOrdersPage() {
     }
   };
 
-  const handleAdvanceStatus = async (orderId: string, nextStatus: string) => {
-    setAdvancingId(orderId);
+  const handleAdvanceStatus = async (order: Order, nextStatus: string) => {
+    // Dispatching ALWAYS goes through DriverDispatchModal so a driver & live rider_token are attached cleanly
+    if (nextStatus === "dispatched") {
+      setDispatchOrder(order);
+      return;
+    }
+
+    setAdvancingId(order.id);
     try {
-      const res = await fetch(`/api/admin/orders/${orderId}`, {
+      const res = await fetch(`/api/admin/orders/${order.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
       });
       if (res.ok) {
         setOrders((prev) =>
-          prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
+          prev.map((o) => (o.id === order.id ? { ...o, status: nextStatus } : o))
         );
+        showToast("ok", `Order #${order.id.slice(0, 8)} updated to ${STATUS_CONFIG[nextStatus]?.label || nextStatus}.`);
       } else {
         const data = await res.json().catch(() => ({}));
         showToast("err", data.error || "Could not update order status");
@@ -199,43 +230,97 @@ export default function AdminOrdersPage() {
     }
   };
 
-  const fetchOrders = useCallback(async () => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    params.set("limit", "50");
-    if (statusFilter !== "all") params.set("status", statusFilter);
-    if (search) params.set("search", search);
+  const handleDeleteOrder = async (order: Order) => {
+    const isPaid = ["processing", "wrapped", "dispatched", "delivered"].includes(order.status);
+    const confirmMsg = isPaid
+      ? `Delete paid order #${order.id.slice(0, 8)} (${order.recipient_name}, ${formatKsh(order.total_amount)})?\n\nOnly do this for test or canceled records.`
+      : `Delete unpaid order #${order.id.slice(0, 8)} (${order.recipient_name})?`;
+    if (!window.confirm(confirmMsg)) return;
 
+    setDeletingId(order.id);
     try {
-      const res = await fetch(`/api/admin/orders?${params}`);
-      const data = await res.json();
-      setOrders(data.orders ?? []);
-      setTotal(data.total ?? 0);
-    } catch {
-      setOrders([]);
+      const url = isPaid
+        ? `/api/admin/orders/${order.id}?force=true`
+        : `/api/admin/orders/${order.id}`;
+      const res = await fetch(url, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.recovered) {
+          showToast("ok", data.error);
+          void fetchOrders();
+          return;
+        }
+        showToast("err", data.error || "Could not delete order");
+        return;
+      }
+      setOrders((prev) => prev.filter((o) => o.id !== order.id));
+      setTotal((t) => Math.max(0, t - 1));
+      if (!isPaid) setUnpaidCount((c) => Math.max(0, c - 1));
+      showToast("ok", `Deleted order #${order.id.slice(0, 8)}.`);
     } finally {
-      setLoading(false);
+      setDeletingId(null);
     }
-  }, [statusFilter, search]);
+  };
 
-  useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+  const handleCleanUnpaid = async () => {
+    if (
+      !window.confirm(
+        `Sync all ${unpaidCount} unpaid/failed orders with Paystack and permanently delete every unfulfilled/abandoned one?`
+      )
+    ) {
+      return;
+    }
+    setCleaningUnpaid(true);
+    try {
+      const res = await fetch("/api/admin/orders", { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast("err", data.error || "Cleanup failed");
+        return;
+      }
+      showToast(
+        "ok",
+        `Cleared ${data.deleted ?? 0} unpaid/test orders.${
+          data.recoveredPaid > 0 ? ` (${data.recoveredPaid} settled as paid on Paystack!)` : ""
+        }`
+      );
+      void fetchOrders();
+    } finally {
+      setCleaningUnpaid(false);
+    }
+  };
 
   return (
     <AdminShell
       title="Orders & Bank Reconciliation"
-      subtitle={`${total} orders — Paystack-locked fulfillment, live bank payouts & rider tracking`}
+      subtitle={`${total} ${statusFilter === "paid_active" ? "paid & active " : ""}orders — Paystack-locked fulfillment, driver dispatch & live payouts`}
       actions={
-        <button
-          type="button"
-          onClick={() => setShowBankPanel((v) => !v)}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#D4A853]/60 bg-[#D4A853]/15 text-xs font-bold text-[#1A000A] hover:bg-[#D4A853]/25 min-h-[40px]"
-        >
-          <Landmark className="w-4 h-4 text-[#9B1B5A]" />
-          Paystack & Bank Payouts
-          {showBankPanel ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {unpaidCount > 0 && (
+            <button
+              type="button"
+              disabled={cleaningUnpaid}
+              onClick={handleCleanUnpaid}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-xs font-bold text-red-700 hover:bg-red-100 min-h-[40px] disabled:opacity-50"
+            >
+              {cleaningUnpaid ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5" />
+              )}
+              Clean {unpaidCount} Unpaid
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowBankPanel((v) => !v)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#D4A853]/60 bg-[#D4A853]/15 text-xs font-bold text-[#1A000A] hover:bg-[#D4A853]/25 min-h-[40px]"
+          >
+            <Landmark className="w-4 h-4 text-[#9B1B5A]" />
+            Paystack &amp; Bank Payouts
+            {showBankPanel ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+        </div>
       }
     >
       <div>
@@ -259,10 +344,10 @@ export default function AdminOrdersPage() {
                 <Landmark className="w-5 h-5 text-[#9B1B5A]" />
                 <div>
                   <h2 className="font-display font-bold text-base text-[#1A000A]">
-                    Paystack Merchant Balance & Bank Settlement Batches
+                    Paystack Merchant Balance &amp; Bank Settlement Batches
                   </h2>
                   <p className="text-xs text-gray-500">
-                    Paystack collects M-Pesa/Card instantly and settles into Touch Line Ltd&apos;s bank account per payout batch.
+                    Unsettled Paystack balance drops to KES 0 after each payout batch sweeps funds into Touch Line Ltd&apos;s bank account.
                   </p>
                 </div>
               </div>
@@ -293,7 +378,7 @@ export default function AdminOrdersPage() {
                     </p>
                   </div>
                   <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3">
-                    <p className="text-gray-500">Paystack Balance</p>
+                    <p className="text-gray-500">Unsettled Paystack Wallet</p>
                     <p className="font-bold text-sm mt-0.5 text-[#1A000A]">
                       {settlementsData.paystack.balances.length
                         ? settlementsData.paystack.balances
@@ -303,14 +388,14 @@ export default function AdminOrdersPage() {
                     </p>
                   </div>
                   <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3">
-                    <p className="text-gray-500">Paid Orders (Recent 200)</p>
+                    <p className="text-gray-500">Confirmed Paid Orders</p>
                     <p className="font-bold text-sm mt-0.5 text-emerald-700">
                       {settlementsData.ordersSummary.confirmedOrdersCount} ·{" "}
                       {formatKsh(settlementsData.ordersSummary.confirmedOrdersAmount)}
                     </p>
                   </div>
                   <div className="rounded-xl bg-[#FAF7F5] border border-stone-200 p-3">
-                    <p className="text-gray-500">Locked Unpaid Orders</p>
+                    <p className="text-gray-500">Abandoned / Unpaid Locks</p>
                     <p className="font-bold text-sm mt-0.5 text-amber-700">
                       {settlementsData.ordersSummary.pendingPaymentCount} ·{" "}
                       {formatKsh(settlementsData.ordersSummary.pendingPaymentAmount)}
@@ -378,19 +463,29 @@ export default function AdminOrdersPage() {
 
         {/* Status filters */}
         <div className="flex gap-2 mb-5 overflow-x-auto pb-1 -mx-1 px-1">
-          {STATUS_FILTERS.map((s) => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
-                statusFilter === s
-                  ? "bg-brand text-white"
-                  : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
-              }`}
-            >
-              {s === "all" ? "All" : STATUS_CONFIG[s]?.label || s}
-            </button>
-          ))}
+          {STATUS_FILTERS.map((s) => {
+            const label =
+              s === "paid_active"
+                ? "Paid & Active"
+                : s === "unpaid_clutter"
+                ? `Unpaid / Failed${unpaidCount > 0 ? ` (${unpaidCount})` : ""}`
+                : s === "all"
+                ? "All Records"
+                : STATUS_CONFIG[s]?.label || s;
+            return (
+              <button
+                key={s}
+                onClick={() => setStatusFilter(s)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[40px] ${
+                  statusFilter === s
+                    ? "bg-brand text-white"
+                    : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Orders list (mobile cards + desktop table) */}
@@ -403,7 +498,11 @@ export default function AdminOrdersPage() {
         ) : orders.length === 0 ? (
           <div className="text-center py-12 bg-white rounded-2xl border border-gray-200">
             <Package className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-500">No orders found</p>
+            <p className="text-gray-500 font-medium">
+              {statusFilter === "paid_active"
+                ? "No confirmed paid orders in queue right now."
+                : "No orders found"}
+            </p>
           </div>
         ) : (
           <>
@@ -457,6 +556,11 @@ export default function AdminOrdersPage() {
                           <ShieldAlert className="w-3 h-3" /> Paystack verification needed
                         </span>
                       ) : null}
+                      {order.rider_assignment && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700">
+                          <Truck className="w-3 h-3" /> Driver: {order.rider_assignment.riderName}
+                        </span>
+                      )}
                       {order.is_anonymous && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-gray-800">
                           <EyeOff className="w-3 h-3" /> Anonymous
@@ -474,7 +578,7 @@ export default function AdminOrdersPage() {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
                       {isLocked ? (
                         <button
                           type="button"
@@ -493,25 +597,51 @@ export default function AdminOrdersPage() {
                         <button
                           type="button"
                           disabled={advancingId === order.id}
-                          onClick={() =>
-                            handleAdvanceStatus(order.id, NEXT_STAGE[order.status].status)
-                          }
+                          onClick={() => handleAdvanceStatus(order, NEXT_STAGE[order.status].status)}
                           className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-[#9B1B5A] text-white hover:bg-[#7A1345] transition-colors disabled:opacity-50 min-h-[44px]"
                         >
                           {advancingId === order.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : order.status === "wrapped" ? (
+                            <Truck className="w-3.5 h-3.5" />
                           ) : (
                             <CheckCircle2 className="w-3.5 h-3.5" />
                           )}
                           {NEXT_STAGE[order.status].label}
                         </button>
                       ) : null}
+
+                      {(order.status === "processing" || order.status === "dispatched") && (
+                        <button
+                          type="button"
+                          onClick={() => setDispatchOrder(order)}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100 min-h-[44px]"
+                        >
+                          <Truck className="w-3.5 h-3.5" />
+                          {order.status === "dispatched" ? "Driver Link" : "Dispatch"}
+                        </button>
+                      )}
+
                       <Link
                         href={`/admin/orders/${order.id}`}
                         className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-stone-100 text-[#1A000A] hover:bg-stone-200 transition-colors min-h-[44px]"
                       >
-                        Manage <ExternalLink className="w-3.5 h-3.5" />
+                        View <ExternalLink className="w-3.5 h-3.5" />
                       </Link>
+
+                      <button
+                        type="button"
+                        disabled={deletingId === order.id}
+                        onClick={() => handleDeleteOrder(order)}
+                        aria-label={`Delete order ${order.id.slice(0, 8)}`}
+                        className="inline-flex items-center justify-center p-2.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 min-h-[44px]"
+                      >
+                        {deletingId === order.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-4 h-4" />
+                        )}
+                      </button>
                     </div>
                   </div>
                 );
@@ -526,10 +656,10 @@ export default function AdminOrdersPage() {
                     <tr>
                       <th className="text-left px-4 py-3 font-semibold text-gray-600">Order / Sender</th>
                       <th className="text-left px-4 py-3 font-semibold text-gray-600">Recipient</th>
-                      <th className="text-left px-4 py-3 font-semibold text-gray-600">Gift & Custom</th>
+                      <th className="text-left px-4 py-3 font-semibold text-gray-600">Gift &amp; Custom</th>
                       <th className="text-right px-4 py-3 font-semibold text-gray-600">Amount</th>
                       <th className="text-left px-4 py-3 font-semibold text-gray-600">Payment / Status</th>
-                      <th className="text-left px-4 py-3 font-semibold text-gray-600">Alerts</th>
+                      <th className="text-left px-4 py-3 font-semibold text-gray-600">Driver &amp; Alerts</th>
                       <th className="text-right px-4 py-3 font-semibold text-gray-600">Actions</th>
                     </tr>
                   </thead>
@@ -581,6 +711,11 @@ export default function AdminOrdersPage() {
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap items-center gap-1">
+                              {order.rider_assignment && (
+                                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700">
+                                  <Truck className="w-2.5 h-2.5" /> {order.rider_assignment.riderName}
+                                </span>
+                              )}
                               {order.is_anonymous && (
                                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-gray-700">
                                   Anon
@@ -596,7 +731,7 @@ export default function AdminOrdersPage() {
                                   <MapPin className="w-2.5 h-2.5" /> Pin pending
                                 </span>
                               )}
-                              {order.rider_token && order.status === "dispatched" && (
+                              {!order.rider_assignment && order.rider_token && order.status === "dispatched" && (
                                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-orange-100 text-orange-600">
                                   <Truck className="w-2.5 h-2.5" /> Rider active
                                 </span>
@@ -624,24 +759,58 @@ export default function AdminOrdersPage() {
                                   type="button"
                                   disabled={advancingId === order.id}
                                   onClick={() =>
-                                    handleAdvanceStatus(order.id, NEXT_STAGE[order.status].status)
+                                    handleAdvanceStatus(order, NEXT_STAGE[order.status].status)
                                   }
                                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#9B1B5A] text-white hover:bg-[#7A1345] transition-colors disabled:opacity-50"
                                 >
                                   {advancingId === order.id ? (
                                     <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : order.status === "wrapped" ? (
+                                    <Truck className="w-3 h-3" />
                                   ) : (
                                     <CheckCircle2 className="w-3 h-3" />
                                   )}
                                   {NEXT_STAGE[order.status].label}
                                 </button>
                               ) : null}
+
+                              {(order.status === "processing" || order.status === "dispatched") && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDispatchOrder(order)}
+                                  title={
+                                    order.status === "dispatched"
+                                      ? "View or change driver / WhatsApp rider link"
+                                      : "Fast-dispatch directly with driver"
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100 transition-colors"
+                                >
+                                  <Truck className="w-3 h-3" />
+                                  {order.status === "dispatched" ? "Driver" : "Dispatch"}
+                                </button>
+                              )}
+
                               <Link
                                 href={`/admin/orders/${order.id}`}
                                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
                               >
                                 View <ExternalLink className="w-3 h-3" />
                               </Link>
+
+                              <button
+                                type="button"
+                                disabled={deletingId === order.id}
+                                onClick={() => handleDeleteOrder(order)}
+                                title="Delete order"
+                                aria-label={`Delete order ${order.id.slice(0, 8)}`}
+                                className="inline-flex items-center justify-center p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 transition-colors disabled:opacity-50"
+                              >
+                                {deletingId === order.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                )}
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -654,6 +823,40 @@ export default function AdminOrdersPage() {
           </>
         )}
       </div>
+
+      {dispatchOrder && (
+        <DriverDispatchModal
+          order={{
+            id: dispatchOrder.id,
+            recipient_name: dispatchOrder.recipient_name,
+            recipient_phone: dispatchOrder.recipient_phone,
+            product_name: dispatchOrder.products?.name ?? null,
+            rider_token: dispatchOrder.rider_token,
+            rider_assignment: dispatchOrder.rider_assignment ?? null,
+          }}
+          onClose={() => setDispatchOrder(null)}
+          onDispatched={({ orderId, riderToken, riderAssignment }) => {
+            setOrders((prev) =>
+              prev.map((o) =>
+                o.id === orderId
+                  ? {
+                      ...o,
+                      status: "dispatched",
+                      rider_token: riderToken,
+                      rider_assignment: riderAssignment,
+                    }
+                  : o
+              )
+            );
+            showToast(
+              "ok",
+              `Order #${orderId.slice(0, 8)} dispatched${
+                riderAssignment?.riderName ? ` with ${riderAssignment.riderName}` : ""
+              }.`
+            );
+          }}
+        />
+      )}
     </AdminShell>
   );
 }
