@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createServerSupabase } from "@/lib/supabase-server";
+import { savePoolBundle } from "@/lib/pool-bundles";
 
 function slugify(text: string): string {
   return text
@@ -19,10 +20,21 @@ const CreatePoolSchema = z.object({
   title: z.string().min(3).max(255),
   description: z.string().max(500).optional(),
   // Gift
-  giftProductId: z.string().uuid().optional(),
+  giftProductId: z.string().uuid().optional().or(z.literal("")),
   giftName: z.string().max(200).optional(),
   giftPrice: z.number().positive().optional(),
   giftImageUrl: z.string().optional().or(z.literal("")),
+  selectedItems: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string().min(1).max(200),
+        price: z.number().positive(),
+        quantity: z.number().int().positive().default(1),
+        imageUrl: z.string().optional().or(z.literal("")),
+      })
+    )
+    .optional(),
   // Financial
   targetAmount: z.number().positive(),
   minContribution: z.number().min(1).default(50),
@@ -95,7 +107,7 @@ export async function POST(req: Request) {
       title: d.title,
       description: d.description ?? null,
       slug,
-      gift_product_id: d.giftProductId ?? null,
+      gift_product_id: d.giftProductId || null,
       gift_name: d.giftName ?? null,
       gift_price: d.giftPrice ?? null,
       gift_image_url: d.giftImageUrl || null,
@@ -119,6 +131,19 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: error?.message ?? "Failed to create pool" },
       { status: 500 }
+    );
+  }
+
+  if (d.selectedItems && d.selectedItems.length > 0) {
+    await savePoolBundle(
+      pool.id,
+      d.selectedItems.map((i) => ({
+        id: i.id,
+        name: i.name,
+        price: i.price,
+        quantity: i.quantity,
+        imageUrl: i.imageUrl ?? "",
+      }))
     );
   }
 

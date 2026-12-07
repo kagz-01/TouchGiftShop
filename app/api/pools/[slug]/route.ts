@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { resolvePoolBalance, isSchemaMissing } from "@/lib/pool-ledger";
 import { poolMoneyTotals } from "@/lib/pool-money";
+import { getPoolBundle } from "@/lib/pool-bundles";
 
 export async function GET(
   _req: Request,
@@ -96,8 +97,31 @@ export async function GET(
     }
   }
 
+  const bundleItems = !isCorporate ? await getPoolBundle(pool.id) : [];
+
+  let parsedPollOptions = pool.poll_options;
+  if (typeof parsedPollOptions === "string") {
+    try {
+      parsedPollOptions = JSON.parse(parsedPollOptions);
+    } catch {
+      parsedPollOptions = null;
+    }
+  }
+  if (Array.isArray(parsedPollOptions)) {
+    parsedPollOptions = parsedPollOptions.map((o: Record<string, unknown>) => ({
+      ...o,
+      imageUrl: (o.imageUrl as string) || (o.image as string) || "",
+    }));
+  }
+
   return NextResponse.json({
-    pool: { ...pool, current_balance: liveBalance, is_corporate: isCorporate },
+    pool: {
+      ...pool,
+      poll_options: parsedPollOptions,
+      bundle_items: bundleItems,
+      current_balance: liveBalance,
+      is_corporate: isCorporate,
+    },
     contributions: contributions ?? [],
     progressPercent: Math.min(
       100,

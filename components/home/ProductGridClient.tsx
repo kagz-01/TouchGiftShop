@@ -8,12 +8,30 @@ import type { Product } from "@/lib/types";
 import CategorySuggestions from "./CategorySuggestions";
 import ProductHoverImage from "@/components/product/ProductHoverImage";
 import { useCart } from "@/lib/cart";
-import { Loader2, Pencil, PackageSearch, Sparkles, X, ShoppingBag, Check } from "lucide-react";
+import { Loader2, Pencil, PackageSearch, Sparkles, X, ShoppingBag, Check, Plus } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { MotionCard } from "@/components/motion/MotionCard";
+import { PoolShopBanner } from "@/components/pool/PoolShopBanner";
+import {
+  addProductToPoolDraft,
+  loadPoolDraft,
+  type PoolDraftState,
+} from "@/lib/pool-draft";
 
-export function ProductCard({ product, index, categorySlug }: { product: Product; index: number; categorySlug?: string }) {
+export function ProductCard({
+  product,
+  index,
+  categorySlug,
+  poolPickTarget,
+  onPickForPool,
+}: {
+  product: Product;
+  index: number;
+  categorySlug?: string;
+  poolPickTarget?: string | null;
+  onPickForPool?: (product: Product) => void;
+}) {
   const { addItem } = useCart();
   const [justAdded, setJustAdded] = useState(false);
   const badges = getProductBadges(product, index, categorySlug);
@@ -108,7 +126,35 @@ export function ProductCard({ product, index, categorySlug }: { product: Product
             )}
           </Link>
 
-          {canQuickAdd && (
+          {poolPickTarget && onPickForPool && product.in_stock && !product.is_coming_soon ? (
+            <button
+              type="button"
+              onClick={() => {
+                onPickForPool(product);
+                setJustAdded(true);
+                setTimeout(() => setJustAdded(false), 1400);
+              }}
+              className={cn(
+                "absolute bottom-2.5 left-2.5 right-2.5 z-20 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md transition-all",
+                justAdded
+                  ? "bg-emerald-600 text-white"
+                  : "bg-brand text-white hover:bg-brand-dark"
+              )}
+            >
+              {justAdded ? (
+                <>
+                  <Check className="w-3.5 h-3.5" /> Added to Pool!
+                </>
+              ) : (
+                <>
+                  <Plus className="w-3.5 h-3.5" />
+                  {poolPickTarget.startsWith("poll-")
+                    ? `Pick for Option ${Number(poolPickTarget.replace("poll-", "")) + 1}`
+                    : "Add to Pool"}
+                </>
+              )}
+            </button>
+          ) : canQuickAdd ? (
             <button
               type="button"
               onClick={handleQuickAdd}
@@ -123,7 +169,7 @@ export function ProductCard({ product, index, categorySlug }: { product: Product
             >
               {justAdded ? <Check className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
             </button>
-          )}
+          ) : null}
         </div>
 
         {/* Content */}
@@ -247,7 +293,37 @@ export default function ProductGridClient({
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [poolPickTarget, setPoolPickTarget] = useState<string | null>(null);
+  const [poolDraft, setPoolDraft] = useState<PoolDraftState | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const pick = new URLSearchParams(window.location.search).get("poolPick");
+    if (pick) {
+      setPoolPickTarget(pick);
+      setPoolDraft(loadPoolDraft());
+    }
+  }, []);
+
+  const handlePickProductForPool = (product: Product) => {
+    if (!poolPickTarget) return;
+    const unitPrice =
+      product.sale_price && product.sale_price < product.price
+        ? Number(product.sale_price)
+        : Number(product.price);
+    const updated = addProductToPoolDraft(poolPickTarget, {
+      id: product.id,
+      name: product.name,
+      price: unitPrice,
+      imageUrl: product.image_url || "",
+      description: product.description?.slice(0, 120) || "",
+    });
+    setPoolDraft(updated);
+    if (poolPickTarget.startsWith("poll-")) {
+      router.push("/pool/create?resume=2");
+    }
+  };
 
   // router.refresh() re-renders the server component and passes new props, but
   // client state is preserved — sync it so catalog broadcasts actually show.
@@ -350,6 +426,7 @@ export default function ProductGridClient({
   return (
     <section className="py-4 md:py-5">
       <div className="page-container-capped">
+        {poolPickTarget && <PoolShopBanner target={poolPickTarget} draft={poolDraft} />}
         <h2 className="font-display font-bold text-brand-deep dark:text-white text-center mb-3 md:mb-4 animate-fade-in-up">
           {!hideHeading && (
             <span className="hidden md:block text-2xl xl:text-3xl">{heading || "All Gifts"}</span>
@@ -522,7 +599,14 @@ export default function ProductGridClient({
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">
             {products.map((product, index) => (
-              <ProductCard key={product.id} product={product} index={index} categorySlug={category} />
+              <ProductCard
+                key={product.id}
+                product={product}
+                index={index}
+                categorySlug={category}
+                poolPickTarget={poolPickTarget}
+                onPickForPool={handlePickProductForPool}
+              />
             ))}
           </div>
         )}

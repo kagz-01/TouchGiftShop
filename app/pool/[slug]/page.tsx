@@ -17,11 +17,12 @@ type Pool = {
   id: string; slug: string; title: string; description: string | null;
   recipient_name: string; recipient_photo_url: string | null; occasion: string | null;
   gift_name: string | null; gift_price: number | null; gift_image_url: string | null;
+  bundle_items?: Array<{ id?: string; name: string; price: number; quantity: number; imageUrl?: string }> | null;
   target_amount: number; current_balance: number; min_contribution: number;
   privacy_mode: "named" | "anonymous"; surprise_mode: boolean;
   voice_message_url: string | null; expires_at: string; status: string;
   is_poll_mode: boolean;
-  poll_options: Array<{ name: string; price: number; imageUrl?: string }> | null;
+  poll_options: Array<{ name: string; price: number; imageUrl?: string; image?: string; description?: string }> | null;
 };
 type Contribution = {
   id: string; contributor_name: string | null; amount: number;
@@ -53,7 +54,7 @@ function TimeLeft({ expiresAt }: { expiresAt: string }) {
 function PollBallot({
   options, contributions, isClosed, slug
 }: {
-  options: Array<{ name: string; price: number; imageUrl?: string }>;
+  options: Array<{ name: string; price: number; imageUrl?: string; image?: string; description?: string }>;
   contributions: Contribution[];
   isClosed: boolean;
   slug: string;
@@ -83,9 +84,10 @@ function PollBallot({
       {options.map((opt, idx) => {
         const pct = grandTotal > 0 ? Math.round((voteTotals[idx] / grandTotal) * 100) : 0;
         const isLeading = idx === leadingIdx && grandTotal > 0;
+        const optImg = opt.imageUrl || opt.image;
         return (
           <div key={idx} className={`relative overflow-hidden rounded-2xl border-2 transition-all ${
-            isLeading ? "border-rose-400/60 shadow-[0_0_20px_rgba(217,70,239,0.2)]" : "border-white/10"
+            isLeading ? "border-rose-400/60 shadow-[0_0_20px_rgba(155,27,90,0.28)]" : "border-white/10"
           }`}>
             {/* Vote bar background */}
             <div
@@ -93,13 +95,22 @@ function PollBallot({
               style={{ width: `${pct}%` }}
             />
             <div className="relative p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className={`w-8 h-8 rounded-full bg-gradient-to-br ${OPTION_COLORS[idx]} flex items-center justify-center text-white text-xs font-bold flex-shrink-0`}>
-                  {idx + 1}
-                </div>
-                <div>
-                  <p className="font-semibold text-white text-sm">{opt.name}</p>
+              <div className="flex items-center gap-3 min-w-0">
+                {optImg ? (
+                  <img
+                    src={optImg}
+                    alt={opt.name}
+                    className="w-12 h-12 rounded-xl object-contain bg-white border border-white/15 shrink-0"
+                  />
+                ) : (
+                  <div className={`w-8 h-8 rounded-full bg-gradient-to-br ${OPTION_COLORS[idx]} flex items-center justify-center text-white text-xs font-bold flex-shrink-0`}>
+                    {idx + 1}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="font-semibold text-white text-sm truncate">{opt.name}</p>
                   <p className="text-xs text-white/50">KES {opt.price.toLocaleString()}</p>
+                  {opt.description && <p className="text-[11px] text-white/40 line-clamp-1">{opt.description}</p>}
                 </div>
               </div>
               <div className="text-right flex-shrink-0 ml-4">
@@ -465,7 +476,36 @@ export default function PoolLandingPage() {
             </div>
           ) : (
             <>
-              {pool.gift_name && !pool.surprise_mode && (
+              {!pool.surprise_mode && pool.bundle_items && pool.bundle_items.length > 0 ? (
+                <div className="mt-5 space-y-2.5">
+                  <p className="text-xs font-semibold text-white/50 uppercase tracking-wider">
+                    Curated Gift{pool.bundle_items.length > 1 ? ` Bundle (${pool.bundle_items.length} items)` : ""}
+                  </p>
+                  {pool.bundle_items.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-3 p-3 rounded-2xl bg-rose-500/5 border border-rose-500/15">
+                      {item.imageUrl ? (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          className="w-14 h-14 object-contain bg-white rounded-xl border border-white/10 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-14 h-14 rounded-xl bg-rose-500/10 flex items-center justify-center shrink-0">
+                          <Sparkles className="w-6 h-6 text-rose-400/40" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-white text-sm truncate">
+                          {item.quantity > 1 ? `${item.quantity}× ` : ""}{item.name}
+                        </p>
+                        <p className="text-sm text-rose-400">
+                          KES {(Number(item.price) * Number(item.quantity || 1)).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : pool.gift_name && !pool.surprise_mode && (
                 <div className="mt-5 flex items-center gap-3 p-3 rounded-2xl bg-rose-500/5 border border-rose-500/10">
                   {pool.gift_image_url
                     ? <img src={pool.gift_image_url} alt="" className="w-14 h-14 object-cover rounded-xl" />

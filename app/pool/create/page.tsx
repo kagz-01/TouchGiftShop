@@ -5,88 +5,85 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase-browser";
 import { stripLeadingEmoji } from "@/lib/display";
 import ShareSendPanel from "@/components/ui/ShareSendPanel";
+import { PoolShopPickerModal } from "@/components/pool/PoolShopPickerModal";
 import {
-  Gift, Users, Settings, Eye, Share2, CheckCircle2,
-  ChevronRight, ChevronLeft, Upload, Calendar, Lock,
-  Globe, Sparkles, Target, ArrowRight, UserRound,
-  Plus, Vote, X, Mic
+  clearPoolDraft,
+  createDefaultPoolDraft,
+  deriveGiftSummary,
+  loadPoolDraft,
+  savePoolDraft,
+  type PoolDraftState,
+  type PoolSelectedItem,
+  type PoolVoteOption,
+} from "@/lib/pool-draft";
+import {
+  Gift,
+  Users,
+  Settings,
+  Eye,
+  Share2,
+  CheckCircle2,
+  ChevronRight,
+  ChevronLeft,
+  Upload,
+  Calendar,
+  Lock,
+  Globe,
+  Sparkles,
+  Target,
+  UserRound,
+  Plus,
+  Minus,
+  Vote,
+  X,
+  Mic,
+  ShoppingBag,
+  ExternalLink,
+  Trash2,
 } from "lucide-react";
 
-// ─── Step config ────────────────────────────────────────────────────────────
 const STEPS = [
-  { id: 1, title: "Recipient",    icon: Gift,     desc: "Who are you gifting?" },
-  { id: 2, title: "Gift",        icon: Sparkles,  desc: "Curate the perfect gift" },
-  { id: 3, title: "Pool Setup",  icon: Settings,  desc: "Target & deadline" },
-  { id: 4, title: "Privacy",     icon: Lock,      desc: "Control the experience" },
-  { id: 5, title: "Preview",     icon: Eye,       desc: "See your pool page" },
-  { id: 6, title: "Launch",      icon: Share2,    desc: "Share and collect" },
+  { id: 1, title: "Recipient", icon: Gift, desc: "Who are you gifting?" },
+  { id: 2, title: "Gift", icon: Sparkles, desc: "Pick gifts or vote options" },
+  { id: 3, title: "Pool Setup", icon: Settings, desc: "Target & deadline" },
+  { id: 4, title: "Privacy", icon: Lock, desc: "Control the experience" },
+  { id: 5, title: "Preview", icon: Eye, desc: "See your pool page" },
+  { id: 6, title: "Launch", icon: Share2, desc: "Share and collect" },
 ];
 
 const OCCASIONS = [
-  "🎂 Birthday", "💍 Wedding", "🎊 Anniversary", "👶 Baby Shower",
-  "🎓 Graduation", "💼 Promotion", "🏠 Housewarming", "💝 Just Because",
-  "🎄 Christmas", "🌸 Mother's Day", "👨 Father's Day", "💑 Valentine's",
+  "🎂 Birthday",
+  "💍 Wedding",
+  "🎊 Anniversary",
+  "👶 Baby Shower",
+  "🎓 Graduation",
+  "💼 Promotion",
+  "🏠 Housewarming",
+  "💝 Just Because",
+  "🎄 Christmas",
+  "🌸 Mother's Day",
+  "👨 Father's Day",
+  "💑 Valentine's",
   "✨ Other / Custom",
 ];
 
-type PollOption = {
-  name: string;
-  price: number;
-  imageUrl: string;
-  description: string;
-};
-
-type WizardData = {
-  // Step 1
-  recipientName: string;
-  recipientPhoto: string;
-  occasion: string;
-  customOccasion: string;
-  surpriseMode: boolean;
-  // Step 2
-  isPollMode: boolean;
-  giftName: string;
-  giftPrice: number;
-  giftImageUrl: string;
-  giftProductId: string;
-  aiQuery: string;
-  pollOptions: PollOption[];
-  // Step 3
-  title: string;
-  description: string;
-  targetAmount: number;
-  minContribution: number;
-  deadline: string;
-  overTargetBehaviour: "wallet_credit" | "gift_upgrade";
-  // Step 4
-  privacyMode: "named" | "anonymous";
-  ghostModeAllowed: boolean;
-  voiceMessageUrl: string;
-};
-
-const defaultData: WizardData = {
-  recipientName: "", recipientPhoto: "", occasion: "", customOccasion: "", surpriseMode: true,
-  isPollMode: false,
-  giftName: "", giftPrice: 0, giftImageUrl: "", giftProductId: "", aiQuery: "",
-  pollOptions: [
-    { name: "", price: 0, imageUrl: "", description: "" },
-    { name: "", price: 0, imageUrl: "", description: "" },
-  ],
-  title: "", description: "", targetAmount: 0, minContribution: 200,
-  deadline: (() => { const d = new Date(); d.setDate(d.getDate() + 7); return d.toISOString().split("T")[0]; })(),
-  overTargetBehaviour: "wallet_credit",
-  privacyMode: "named", ghostModeAllowed: true, voiceMessageUrl: "",
-};
-
-// ─── Step components ──────────────────────────────────────────────────────
-
-function StepRecipient({ data, set }: { data: WizardData; set: (k: keyof WizardData, v: unknown) => void }) {
+// ─── Step 1: Recipient ──────────────────────────────────────────────────────
+function StepRecipient({
+  data,
+  set,
+}: {
+  data: PoolDraftState;
+  set: (k: keyof PoolDraftState, v: unknown) => void;
+}) {
   const [photoLoading, setPhotoLoading] = useState(false);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { alert("File too large. Max 5MB."); return; }
+    if (file.size > 5 * 1024 * 1024) {
+      alert("File too large. Max 5MB.");
+      return;
+    }
     setPhotoLoading(true);
     try {
       const supabase = createClient();
@@ -106,23 +103,33 @@ function StepRecipient({ data, set }: { data: WizardData; set: (k: keyof WizardD
   return (
     <div className="space-y-6">
       <div>
-        <label className="block text-sm font-semibold text-brand-deep mb-2">Recipient&apos;s Name *</label>
+        <label className="block text-sm font-semibold text-brand-deep mb-2">
+          Recipient&apos;s Name *
+        </label>
         <input
           value={data.recipientName}
-          onChange={e => { set("recipientName", e.target.value); set("title", `Gift Pool for ${e.target.value}`); }}
+          onChange={(e) => {
+            set("recipientName", e.target.value);
+            set("title", `Gift Pool for ${e.target.value}`);
+          }}
           placeholder="e.g. Amira"
           className="w-full px-4 py-3 rounded-2xl border-2 border-brand/10 focus:border-brand focus:outline-none font-sans text-brand-deep bg-white transition-colors"
         />
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-brand-deep mb-2">Occasion</label>
+        <label className="block text-sm font-semibold text-brand-deep mb-2">
+          Occasion
+        </label>
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-          {OCCASIONS.map(occ => (
+          {OCCASIONS.map((occ) => (
             <button
               key={occ}
               type="button"
-              onClick={() => { set("occasion", occ); if (occ !== "✨ Other / Custom") set("customOccasion", ""); }}
+              onClick={() => {
+                set("occasion", occ);
+                if (occ !== "✨ Other / Custom") set("customOccasion", "");
+              }}
               className={`py-2 px-3 rounded-xl text-sm font-medium transition-all duration-200 text-left ${
                 data.occasion === occ
                   ? "bg-brand text-white shadow-md scale-[1.02]"
@@ -136,7 +143,7 @@ function StepRecipient({ data, set }: { data: WizardData; set: (k: keyof WizardD
         {data.occasion === "✨ Other / Custom" && (
           <input
             value={data.customOccasion}
-            onChange={e => set("customOccasion", e.target.value)}
+            onChange={(e) => set("customOccasion", e.target.value)}
             placeholder="Type your custom occasion, e.g. Retirement, Send-off..."
             className="w-full mt-3 px-4 py-3 rounded-2xl border-2 border-brand/10 focus:border-brand focus:outline-none font-sans text-brand-deep bg-white transition-colors"
             autoFocus
@@ -145,7 +152,12 @@ function StepRecipient({ data, set }: { data: WizardData; set: (k: keyof WizardD
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-brand-deep mb-2">Recipient Photo <span className="text-brand-deep/40 font-normal">(optional — shown on pool page)</span></label>
+        <label className="block text-sm font-semibold text-brand-deep mb-2">
+          Recipient Photo{" "}
+          <span className="text-brand-deep/40 font-normal">
+            (optional — shown on pool page)
+          </span>
+        </label>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -156,9 +168,15 @@ function StepRecipient({ data, set }: { data: WizardData; set: (k: keyof WizardD
         <label htmlFor="recipient-photo" className="block">
           {data.recipientPhoto ? (
             <div className="relative rounded-2xl overflow-hidden border-2 border-brand/20 group">
-              <img src={data.recipientPhoto} alt="Recipient" className="w-full h-40 object-cover" />
+              <img
+                src={data.recipientPhoto}
+                alt="Recipient"
+                className="w-full h-40 object-cover"
+              />
               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                <span className="text-white text-sm font-semibold">{photoLoading ? "Uploading..." : "Change Photo"}</span>
+                <span className="text-white text-sm font-semibold">
+                  {photoLoading ? "Uploading..." : "Change Photo"}
+                </span>
               </div>
             </div>
           ) : (
@@ -168,7 +186,9 @@ function StepRecipient({ data, set }: { data: WizardData; set: (k: keyof WizardD
               ) : (
                 <Upload className="w-8 h-8 text-brand/30 group-hover:text-brand/60 mx-auto mb-2 transition-colors" />
               )}
-              <p className="text-sm text-brand-deep/50">{photoLoading ? "Uploading..." : "Click to upload or drag & drop"}</p>
+              <p className="text-sm text-brand-deep/50">
+                {photoLoading ? "Uploading..." : "Click to upload or drag & drop"}
+              </p>
               <p className="text-xs text-brand-deep/30 mt-1">JPG, PNG up to 5MB</p>
             </div>
           )}
@@ -178,24 +198,37 @@ function StepRecipient({ data, set }: { data: WizardData; set: (k: keyof WizardD
       <div className="flex items-center justify-between p-4 rounded-2xl bg-brand/5 border border-brand/10">
         <div>
           <p className="font-semibold text-brand-deep text-sm">Surprise Mode</p>
-          <p className="text-xs text-brand-deep/60 mt-0.5">Recipient is notified only when the gift ships, not during collection</p>
+          <p className="text-xs text-brand-deep/60 mt-0.5">
+            Recipient is notified only when the gift ships, not during collection
+          </p>
         </div>
         <button
+          type="button"
           onClick={() => set("surpriseMode", !data.surpriseMode)}
-          className={`relative w-12 h-6 rounded-full transition-colors duration-300 ${data.surpriseMode ? "bg-brand" : "bg-gray-200"}`}
+          className={`relative w-12 h-6 rounded-full transition-colors duration-300 ${
+            data.surpriseMode ? "bg-brand" : "bg-gray-200"
+          }`}
         >
-          <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-all duration-300 ${data.surpriseMode ? "left-7" : "left-1"}`} />
+          <span
+            className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-all duration-300 ${
+              data.surpriseMode ? "left-7" : "left-1"
+            }`}
+          />
         </button>
       </div>
     </div>
   );
 }
 
-// ─── Per-option AI helper ─────────────────────────────────────────────────
-function OptionAISuggester({ recipientName, onPick }: { recipientName: string; onPick: (s: { name: string; price: number }) => void }) {
+// ─── Per-option AI helper ────────────────────────────────────────────────────
+function OptionAISuggester({
+  onPick,
+}: {
+  onPick: (s: { name: string; price: number; image?: string }) => void;
+}) {
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<{ name: string; price: number }[]>([]);
+  const [results, setResults] = useState<{ name: string; price: number; image?: string }[]>([]);
   const [open, setOpen] = useState(false);
 
   const runAI = async () => {
@@ -203,8 +236,16 @@ function OptionAISuggester({ recipientName, onPick }: { recipientName: string; o
     setLoading(true);
     try {
       const res = await fetch(`/api/ai/suggest?q=${encodeURIComponent(q)}&limit=4`);
-      if (res.ok) { const d = await res.json(); setResults(d.suggestions ?? []); setOpen(true); }
-    } catch { /* noop */ } finally { setLoading(false); }
+      if (res.ok) {
+        const d = await res.json();
+        setResults(d.suggestions ?? []);
+        setOpen(true);
+      }
+    } catch {
+      /* noop */
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -212,20 +253,37 @@ function OptionAISuggester({ recipientName, onPick }: { recipientName: string; o
       <div className="flex gap-2">
         <input
           value={q}
-          onChange={e => setQ(e.target.value)}
-          onKeyDown={e => e.key === "Enter" && runAI()}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), runAI())}
           placeholder={`e.g. "tech lover, 25th birthday"`}
           className="flex-1 px-3 py-2 rounded-xl text-xs border border-rose-200 focus:border-rose-400 focus:outline-none bg-white"
         />
-        <button onClick={runAI} disabled={loading} className="px-3 py-2 bg-rose-500 text-white rounded-xl text-xs font-semibold hover:bg-rose-600 transition-colors disabled:opacity-50">
-          {loading ? "…" : <><Sparkles className="w-3.5 h-3.5 inline" /> AI</>}
+        <button
+          type="button"
+          onClick={runAI}
+          disabled={loading}
+          className="px-3 py-2 bg-rose-500 text-white rounded-xl text-xs font-semibold hover:bg-rose-600 transition-colors disabled:opacity-50"
+        >
+          {loading ? "…" : (
+            <>
+              <Sparkles className="w-3.5 h-3.5 inline" /> AI
+            </>
+          )}
         </button>
       </div>
       {open && results.length > 0 && (
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           {results.map((r, i) => (
-            <button key={i} onClick={() => { onPick(r); setOpen(false); setQ(""); }}
-              className="p-2 rounded-xl text-left text-xs bg-rose-50 hover:bg-rose-100 border border-rose-100 transition-all">
+            <button
+              key={i}
+              type="button"
+              onClick={() => {
+                onPick(r);
+                setOpen(false);
+                setQ("");
+              }}
+              className="p-2 rounded-xl text-left text-xs bg-rose-50 hover:bg-rose-100 border border-rose-100 transition-all"
+            >
               <div className="font-semibold text-rose-900 truncate">{r.name}</div>
               <div className="text-rose-600">KES {r.price.toLocaleString()}</div>
             </button>
@@ -236,238 +294,575 @@ function OptionAISuggester({ recipientName, onPick }: { recipientName: string; o
   );
 }
 
-function StepGift({ data, set }: { data: WizardData; set: (k: keyof WizardData, v: unknown) => void }) {
+// ─── Step 2: Gift Curation (Bundle Shop Picker + Visual Poll) ─────────────────
+function StepGift({
+  data,
+  setData,
+  set,
+  onOpenFullShop,
+}: {
+  data: PoolDraftState;
+  setData: React.Dispatch<React.SetStateAction<PoolDraftState>>;
+  set: (k: keyof PoolDraftState, v: unknown) => void;
+  onOpenFullShop: (target: string) => void;
+}) {
+  const router = useRouter();
+  const [pickerTarget, setPickerTarget] = useState<string | null>(null);
+  const [showCustomForm, setShowCustomForm] = useState(false);
+  const [customName, setCustomName] = useState("");
+  const [customPrice, setCustomPrice] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
-  const [aiSuggestions, setAiSuggestions] = useState<{ name: string; price: number; image: string }[]>([]);
-  const [aiSource, setAiSource] = useState<"gemini" | "fallback" | null>(null);
+  const [aiSuggestions, setAiSuggestions] = useState<
+    { name: string; price: number; image: string }[]
+  >([]);
+
+  const syncItems = (nextItems: PoolSelectedItem[]) => {
+    const summary = deriveGiftSummary(nextItems);
+    setData((prev) => ({
+      ...prev,
+      selectedItems: nextItems,
+      ...summary,
+      targetAmount: summary.giftPrice,
+    }));
+  };
+
+  const handleAddBundleItem = (item: PoolSelectedItem) => {
+    const existingIdx = data.selectedItems.findIndex(
+      (i) => (item.id && i.id === item.id) || i.name === item.name
+    );
+    const nextItems =
+      existingIdx >= 0
+        ? data.selectedItems.map((i, idx) =>
+            idx === existingIdx ? { ...i, quantity: i.quantity + 1 } : i
+          )
+        : [...data.selectedItems, { ...item, quantity: item.quantity || 1 }];
+    syncItems(nextItems);
+  };
+
+  const handleUpdateQty = (idx: number, delta: number) => {
+    const nextItems = data.selectedItems
+      .map((item, i) =>
+        i === idx ? { ...item, quantity: item.quantity + delta } : item
+      )
+      .filter((item) => item.quantity > 0);
+    syncItems(nextItems);
+  };
+
+  const handleAddCustomItem = () => {
+    const priceNum = Number(customPrice);
+    if (!customName.trim() || !(priceNum > 0)) return;
+    handleAddBundleItem({
+      name: customName.trim(),
+      price: priceNum,
+      quantity: 1,
+      imageUrl: "",
+    });
+    setCustomName("");
+    setCustomPrice("");
+    setShowCustomForm(false);
+  };
 
   const runAI = async () => {
     if (!data.aiQuery.trim()) return;
     setAiLoading(true);
-    setAiSource(null);
     try {
-      const res = await fetch(`/api/ai/suggest?q=${encodeURIComponent(data.aiQuery)}&limit=4`);
+      const res = await fetch(
+        `/api/ai/suggest?q=${encodeURIComponent(data.aiQuery)}&limit=4`
+      );
       if (res.ok) {
         const d = await res.json();
         setAiSuggestions(d.suggestions ?? []);
-        setAiSource(d.source ?? "fallback");
       }
-    } catch { /* noop */ } finally { setAiLoading(false); }
+    } catch {
+      /* noop */
+    } finally {
+      setAiLoading(false);
+    }
   };
 
-  const updatePollOption = (index: number, field: keyof PollOption, value: string | number) => {
-    const updated = data.pollOptions.map((opt, i) => i === index ? { ...opt, [field]: value } : opt);
-    set("pollOptions", updated);
-    // In poll mode, set targetAmount to max option price
-    if (field === "price") {
-      const maxPrice = Math.max(...updated.map(o => Number(o.price) || 0));
-      set("targetAmount", maxPrice);
-    }
+  const updatePollOption = (
+    index: number,
+    patch: Partial<PoolVoteOption>
+  ) => {
+    const updated = data.pollOptions.map((opt, i) =>
+      i === index ? { ...opt, ...patch } : opt
+    );
+    const maxPrice = Math.max(...updated.map((o) => Number(o.price) || 0));
+    setData((prev) => ({
+      ...prev,
+      pollOptions: updated,
+      ...(maxPrice > 0 ? { targetAmount: maxPrice } : {}),
+    }));
   };
 
   const addPollOption = () => {
     if (data.pollOptions.length >= 4) return;
-    set("pollOptions", [...data.pollOptions, { name: "", price: 0, imageUrl: "", description: "" }]);
+    set("pollOptions", [
+      ...data.pollOptions,
+      { name: "", price: 0, imageUrl: "", description: "" },
+    ]);
   };
 
   const removePollOption = (index: number) => {
     if (data.pollOptions.length <= 2) return;
-    set("pollOptions", data.pollOptions.filter((_, i) => i !== index));
+    set(
+      "pollOptions",
+      data.pollOptions.filter((_, i) => i !== index)
+    );
   };
 
   return (
     <div className="space-y-5">
-
       {/* Mode toggle */}
       <div className="flex rounded-2xl overflow-hidden border-2 border-brand/10">
         <button
+          type="button"
           onClick={() => set("isPollMode", false)}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 text-sm font-semibold transition-all ${
-            !data.isPollMode ? "bg-brand text-white" : "bg-white text-brand-deep/50 hover:bg-brand/5"
+          className={`flex-1 flex items-center justify-center gap-2 py-3 px-2 text-xs sm:text-sm font-semibold transition-all ${
+            !data.isPollMode
+              ? "bg-brand text-white"
+              : "bg-white text-brand-deep/60 hover:bg-brand/5"
           }`}
         >
-          <Gift className="w-4 h-4" /> One Gift
+          <Gift className="w-4 h-4 shrink-0" />
+          <span>Choose Gift(s) ({data.selectedItems.length || 1}+)</span>
         </button>
         <button
+          type="button"
           onClick={() => set("isPollMode", true)}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 text-sm font-semibold transition-all ${
-            data.isPollMode ? "bg-brand text-white" : "bg-white text-brand-deep/50 hover:bg-brand/5"
+          className={`flex-1 flex items-center justify-center gap-2 py-3 px-2 text-xs sm:text-sm font-semibold transition-all ${
+            data.isPollMode
+              ? "bg-brand text-white"
+              : "bg-white text-brand-deep/60 hover:bg-brand/5"
           }`}
         >
-          <Vote className="w-4 h-4" /> Let Them Vote
+          <Vote className="w-4 h-4 shrink-0" />
+          <span>Let Contributors Vote</span>
         </button>
       </div>
 
       {!data.isPollMode ? (
-        /* ── SINGLE GIFT MODE ── */
-        <div className="space-y-5">
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-amber-50/50 border border-amber-200">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-500" />
-                <span className="text-sm font-semibold text-brand-deep">AI Gift Suggester</span>
-              </div>
-              {aiSource === "gemini" && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gradient-to-r from-teal-500/10 via-cyan-500/10 to-blue-500/10 border border-teal-500/20">
-                  <span className="text-[12px] font-bold bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 bg-clip-text text-transparent">
-                    Powered by Gemini AI
-                  </span>
-                </div>
-              )}
+        /* ── CURATE SINGLE GIFT OR MULTI-ITEM BUNDLE ── */
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-[#FFF5F8] border border-brand/15 p-4 space-y-3">
+            <div>
+              <p className="text-sm font-bold text-brand-deep">
+                Select gifts from TouchGift Shop
+              </p>
+              <p className="text-xs text-brand-deep/65 mt-0.5">
+                Pick 1 gift or combine multiple items into one group pool — contributors will see photos of everything you choose.
+              </p>
             </div>
-            <div className="flex gap-2">
-              <input
-                value={data.aiQuery}
-                onChange={e => set("aiQuery", e.target.value)}
-                onKeyDown={e => e.key === "Enter" && runAI()}
-                placeholder={`Describe ${data.recipientName || "the recipient"}… e.g. "loves cooking, 30th birthday"`}
-                className="flex-1 px-3 py-2 rounded-xl text-sm border border-amber-200 focus:border-amber-400 focus:outline-none bg-white"
-              />
-              <button onClick={runAI} disabled={aiLoading}
-                className="px-4 py-2 bg-amber-500 text-white rounded-xl text-sm font-semibold hover:bg-amber-600 transition-colors disabled:opacity-50">
-                {aiLoading ? "…" : "Find"}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPickerTarget("gift")}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-brand text-white text-xs sm:text-sm font-bold hover:bg-brand-dark transition-colors shadow-sm"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                Pick from Catalog
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenFullShop("gift")}
+                className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white border border-brand/20 text-brand-deep text-xs sm:text-sm font-bold hover:border-brand transition-colors"
+              >
+                Browse Full Shop
+                <ExternalLink className="w-3.5 h-3.5 text-brand" />
               </button>
             </div>
-            {aiSuggestions.length > 0 && (
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {aiSuggestions.map((s, i) => (
-                  <button key={i}
-                    onClick={() => { set("giftName", s.name); set("giftPrice", s.price); set("targetAmount", s.price); set("giftImageUrl", s.image); }}
-                    className={`p-2.5 rounded-xl text-left text-xs transition-all border-2 ${
-                      data.giftName === s.name ? "border-brand bg-brand/5" : "border-transparent bg-white hover:border-brand/30"
-                    }`}>
-                    <div className="font-semibold text-brand-deep truncate">{s.name}</div>
-                    <div className="text-amber-600 font-medium">KES {s.price.toLocaleString()}</div>
-                  </button>
-                ))}
+          </div>
+
+          {/* Selected items bundle list */}
+          {data.selectedItems.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold uppercase tracking-wider text-brand-deep/60">
+                  Selected Gift Bundle ({data.selectedItems.reduce((s, i) => s + i.quantity, 0)} item
+                  {data.selectedItems.reduce((s, i) => s + i.quantity, 0) > 1 ? "s" : ""})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPickerTarget("gift")}
+                  className="text-xs font-bold text-brand hover:underline flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Another Item
+                </button>
               </div>
-            )}
-          </div>
 
-          <div className="relative flex items-center gap-3">
-            <div className="flex-1 h-px bg-brand/10" />
-            <span className="text-xs text-brand-deep/40 font-medium">or enter manually</span>
-            <div className="flex-1 h-px bg-brand/10" />
-          </div>
+              {data.selectedItems.map((item, idx) => (
+                <div
+                  key={`${item.name}-${idx}`}
+                  className="flex items-center gap-3 p-3 rounded-2xl border border-black/10 bg-white"
+                >
+                  <div className="w-14 h-14 rounded-xl bg-stone-50 border border-black/5 overflow-hidden shrink-0 flex items-center justify-center">
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.name}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <Gift className="w-5 h-5 text-brand/40" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-bold text-brand-deep truncate">
+                      {item.name}
+                    </p>
+                    <p className="text-xs font-semibold text-brand">
+                      KES {(item.price * item.quantity).toLocaleString()}
+                      {item.quantity > 1 && (
+                        <span className="text-brand-deep/40 font-normal">
+                          {" "}
+                          (KES {item.price.toLocaleString()} each)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateQty(idx, -1)}
+                      aria-label="Decrease quantity"
+                      className="w-7 h-7 rounded-lg bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-brand-deep"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="w-6 text-center text-xs font-bold">
+                      {item.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateQty(idx, 1)}
+                      aria-label="Increase quantity"
+                      className="w-7 h-7 rounded-lg bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-brand-deep"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        syncItems(data.selectedItems.filter((_, i) => i !== idx))
+                      }
+                      aria-label={`Remove ${item.name}`}
+                      className="w-7 h-7 rounded-lg text-red-500 hover:bg-red-50 flex items-center justify-center ml-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
 
-          <div className="grid grid-cols-1 gap-4">
-            <div>
-              <label className="block text-sm font-semibold text-brand-deep mb-2">Gift Name</label>
-              <input value={data.giftName} onChange={e => set("giftName", e.target.value)}
-                placeholder="e.g. Premium Spa Hamper"
-                className="w-full px-4 py-3 rounded-2xl border-2 border-brand/10 focus:border-brand focus:outline-none font-sans text-brand-deep bg-white" />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-brand-deep mb-2">Gift Price (KES)</label>
-              <input type="number" value={data.giftPrice || ""}
-                onChange={e => { const v = Number(e.target.value); set("giftPrice", v); set("targetAmount", v); }}
-                placeholder="e.g. 5000"
-                className="w-full px-4 py-3 rounded-2xl border-2 border-brand/10 focus:border-brand focus:outline-none font-sans text-brand-deep bg-white" />
-            </div>
-          </div>
-
-          {data.giftName && (
-            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
-              <div>
-                <p className="text-sm font-semibold text-brand-deep">{data.giftName}</p>
-                {data.giftPrice > 0 && <p className="text-xs text-brand-deep/60">Target: KES {data.giftPrice.toLocaleString()}</p>}
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-emerald-900">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="text-xs font-semibold">Combined Pool Target</span>
+                </div>
+                <span className="text-sm font-extrabold text-emerald-800">
+                  KES {data.giftPrice.toLocaleString()}
+                </span>
               </div>
             </div>
           )}
+
+          {/* Custom / Cash / AI fallback */}
+          <div className="pt-1 space-y-3">
+            <button
+              type="button"
+              onClick={() => setShowCustomForm((v) => !v)}
+              className="w-full py-2.5 px-4 rounded-xl border border-dashed border-brand/25 text-xs font-semibold text-brand-deep/75 hover:border-brand hover:text-brand transition-colors flex items-center justify-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {showCustomForm
+                ? "Hide Custom Item / AI Suggester"
+                : "Or add a custom item / ask AI Suggester"}
+            </button>
+
+            {showCustomForm && (
+              <div className="p-4 rounded-2xl border border-black/10 bg-stone-50/70 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_130px_auto] gap-2 items-end">
+                  <div>
+                    <label className="block text-[11px] font-bold text-brand-deep/70 mb-1">
+                      Custom Item Name
+                    </label>
+                    <input
+                      value={customName}
+                      onChange={(e) => setCustomName(e.target.value)}
+                      placeholder="e.g. Custom Spa Voucher"
+                      className="w-full px-3 py-2 rounded-xl border border-black/10 text-sm bg-white focus:outline-none focus:border-brand"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-brand-deep/70 mb-1">
+                      Price (KES)
+                    </label>
+                    <input
+                      type="number"
+                      value={customPrice}
+                      onChange={(e) => setCustomPrice(e.target.value)}
+                      placeholder="5000"
+                      className="w-full px-3 py-2 rounded-xl border border-black/10 text-sm bg-white focus:outline-none focus:border-brand"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddCustomItem}
+                    className="px-4 py-2 rounded-xl bg-brand-deep text-white text-xs font-bold hover:bg-brand transition-colors h-[38px]"
+                  >
+                    Add Item
+                  </button>
+                </div>
+
+                <div className="pt-3 border-t border-black/8">
+                  <p className="text-xs font-semibold text-brand-deep mb-2 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" /> AI Gift Suggester
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      value={data.aiQuery}
+                      onChange={(e) => set("aiQuery", e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), runAI())}
+                      placeholder={`Describe ${data.recipientName || "recipient"}… e.g. "loves coffee & books"`}
+                      className="flex-1 px-3 py-2 rounded-xl text-xs border border-amber-200 focus:border-amber-400 focus:outline-none bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={runAI}
+                      disabled={aiLoading}
+                      className="px-3.5 py-2 bg-amber-500 text-white rounded-xl text-xs font-semibold hover:bg-amber-600 transition-colors disabled:opacity-50"
+                    >
+                      {aiLoading ? "…" : "Find"}
+                    </button>
+                  </div>
+                  {aiSuggestions.length > 0 && (
+                    <div className="mt-2.5 grid grid-cols-2 gap-2">
+                      {aiSuggestions.map((s, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() =>
+                            handleAddBundleItem({
+                              name: s.name,
+                              price: s.price,
+                              quantity: 1,
+                              imageUrl: s.image || "",
+                            })
+                          }
+                          className="p-2 rounded-xl text-left text-xs bg-white border border-black/10 hover:border-brand transition-all flex items-center gap-2"
+                        >
+                          {s.image && (
+                            <img
+                              src={s.image}
+                              alt=""
+                              className="w-8 h-8 rounded-lg object-cover shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-brand-deep truncate">{s.name}</p>
+                            <p className="text-amber-700 font-bold">KES {s.price.toLocaleString()}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
-        /* ── POLL MODE ── */
+        /* ── VISUAL VOTE / POLL MODE ── */
         <div className="space-y-4">
-          <div className="p-3 rounded-2xl bg-rose-50 border border-rose-100 text-center">
-            <p className="text-xs font-semibold text-rose-700">Contributors vote with their contributions — the most-funded option wins!</p>
+          <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-100 text-center">
+            <p className="text-xs font-semibold text-rose-800">
+              Pick 2–4 products from TouchGift Shop — contributors see each item&apos;s photo &amp; price and vote with their contribution!
+            </p>
           </div>
 
           {data.pollOptions.map((opt, index) => (
-            <div key={index} className="relative p-4 rounded-2xl border-2 border-rose-100 bg-white space-y-3 shadow-sm">
-              {/* Option header */}
+            <div
+              key={index}
+              className="relative p-4 rounded-2xl border-2 border-rose-100 bg-white space-y-3 shadow-sm"
+            >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-rose-500 text-white text-xs font-bold flex items-center justify-center">{index + 1}</div>
-                  <span className="text-sm font-bold text-brand-deep">Option {index + 1}</span>
+                  <div className="w-7 h-7 rounded-full bg-brand text-white text-xs font-bold flex items-center justify-center">
+                    {index + 1}
+                  </div>
+                  <span className="text-sm font-bold text-brand-deep">
+                    Option {index + 1}
+                  </span>
                 </div>
-                {data.pollOptions.length > 2 && (
-                  <button onClick={() => removePollOption(index)}
-                    className="p-1 rounded-lg hover:bg-red-50 text-red-400 hover:text-red-600 transition-colors">
-                    <X className="w-4 h-4" />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPickerTarget(`poll-${index}`)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-bold hover:bg-brand-dark transition-colors"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" /> Pick from Shop
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenFullShop(`poll-${index}`)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-stone-100 text-brand-deep text-xs font-semibold hover:bg-stone-200 transition-colors"
+                    title="Browse full storefront to pick this option"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </button>
+                  {data.pollOptions.length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() => removePollOption(index)}
+                      className="p-1.5 rounded-lg hover:bg-red-50 text-red-400 hover:text-red-600 transition-colors"
+                      aria-label={`Remove option ${index + 1}`}
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Photo preview if chosen from catalog */}
+              <div className="flex items-start gap-3">
+                {opt.imageUrl && (
+                  <div className="w-16 h-16 rounded-xl bg-stone-50 border border-black/10 overflow-hidden shrink-0">
+                    <img
+                      src={opt.imageUrl}
+                      alt={opt.name || `Option ${index + 1}`}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
                 )}
+                <div className="flex-1 space-y-2">
+                  <input
+                    value={opt.name}
+                    onChange={(e) => updatePollOption(index, { name: e.target.value })}
+                    placeholder={`Option ${index + 1} gift name`}
+                    className="w-full px-3 py-2 rounded-xl border border-rose-100 focus:border-brand focus:outline-none text-sm text-brand-deep bg-white"
+                  />
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-brand-deep/60 w-10 shrink-0">
+                      KES
+                    </span>
+                    <input
+                      type="number"
+                      value={opt.price || ""}
+                      onChange={(e) =>
+                        updatePollOption(index, { price: Number(e.target.value) })
+                      }
+                      placeholder="Price"
+                      className="flex-1 px-3 py-2 rounded-xl border border-rose-100 focus:border-brand focus:outline-none text-sm text-brand-deep bg-white"
+                    />
+                  </div>
+                </div>
               </div>
 
-              {/* Gift name */}
-              <input
-                value={opt.name}
-                onChange={e => updatePollOption(index, "name", e.target.value)}
-                placeholder={`Option ${index + 1} name, e.g. Luxury Spa Day`}
-                className="w-full px-3 py-2.5 rounded-xl border-2 border-rose-100 focus:border-rose-400 focus:outline-none text-sm text-brand-deep bg-white"
-              />
-
-              {/* Price */}
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-brand-deep/60 w-12 flex-shrink-0">KES</span>
-                <input
-                  type="number"
-                  value={opt.price || ""}
-                  onChange={e => updatePollOption(index, "price", Number(e.target.value))}
-                  placeholder="Price"
-                  className="flex-1 px-3 py-2 rounded-xl border-2 border-rose-100 focus:border-rose-400 focus:outline-none text-sm text-brand-deep bg-white"
-                />
-              </div>
-
-              {/* AI assistant per option */}
               <div>
-                <p className="text-xs font-semibold text-rose-600 mb-1.5 flex items-center gap-1"><Sparkles className="w-3 h-3" /> AI Suggest for this option</p>
+                <p className="text-[11px] font-semibold text-rose-700 mb-1 flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" /> Or ask AI Suggest
+                </p>
                 <OptionAISuggester
-                  recipientName={data.recipientName}
-                  onPick={s => { updatePollOption(index, "name", s.name); updatePollOption(index, "price", s.price); }}
+                  onPick={(s) =>
+                    updatePollOption(index, {
+                      name: s.name,
+                      price: s.price,
+                      imageUrl: s.image || opt.imageUrl,
+                    })
+                  }
                 />
               </div>
             </div>
           ))}
 
           {data.pollOptions.length < 4 && (
-            <button onClick={addPollOption}
-              className="w-full py-3 border-2 border-dashed border-rose-200 rounded-2xl text-sm font-semibold text-rose-500 hover:bg-rose-50 hover:border-rose-300 transition-all flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={addPollOption}
+              className="w-full py-3 border-2 border-dashed border-rose-200 rounded-2xl text-sm font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-300 transition-all flex items-center justify-center gap-2"
+            >
               <Plus className="w-4 h-4" /> Add Option ({data.pollOptions.length}/4)
             </button>
           )}
 
-          {data.pollOptions.filter(o => o.name && o.price > 0).length >= 2 && (
+          {data.pollOptions.filter((o) => o.name && o.price > 0).length >= 2 && (
             <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               <p className="text-xs font-semibold text-emerald-700">
-                {data.pollOptions.filter(o => o.name && o.price > 0).length} options ready · Highest priced option sets the pool target (KES {Math.max(...data.pollOptions.map(o => Number(o.price) || 0)).toLocaleString()})
+                {data.pollOptions.filter((o) => o.name && o.price > 0).length} options ready · Target set to highest option (KES{" "}
+                {Math.max(
+                  ...data.pollOptions.map((o) => Number(o.price) || 0)
+                ).toLocaleString()}
+                )
               </p>
             </div>
           )}
         </div>
       )}
+
+      {/* Catalog Modal Picker */}
+      {pickerTarget && (
+        <PoolShopPickerModal
+          title={
+            pickerTarget === "gift"
+              ? "Add Gifts to Pool"
+              : `Pick Product for Option ${Number(pickerTarget.replace("poll-", "")) + 1}`
+          }
+          multiSelect={pickerTarget === "gift"}
+          selectedItems={pickerTarget === "gift" ? data.selectedItems : []}
+          onPickProduct={(item) => {
+            if (pickerTarget === "gift") {
+              handleAddBundleItem(item);
+            } else if (pickerTarget.startsWith("poll-")) {
+              const idx = Number(pickerTarget.replace("poll-", ""));
+              updatePollOption(idx, {
+                name: item.name,
+                price: item.price,
+                imageUrl: item.imageUrl,
+              });
+            }
+          }}
+          onOpenFullShop={() => {
+            const target = pickerTarget;
+            setPickerTarget(null);
+            onOpenFullShop(target);
+          }}
+          onClose={() => setPickerTarget(null)}
+        />
+      )}
     </div>
   );
 }
 
-function StepPoolSetup({ data, set }: { data: WizardData; set: (k: keyof WizardData, v: unknown) => void }) {
+// ─── Step 3: Pool Setup ──────────────────────────────────────────────────────
+function StepPoolSetup({
+  data,
+  set,
+}: {
+  data: PoolDraftState;
+  set: (k: keyof PoolDraftState, v: unknown) => void;
+}) {
   return (
     <div className="space-y-5">
       <div>
-        <label className="block text-sm font-semibold text-brand-deep mb-2">Pool Title</label>
+        <label className="block text-sm font-semibold text-brand-deep mb-2">
+          Pool Title
+        </label>
         <input
           value={data.title}
-          onChange={e => set("title", e.target.value)}
+          onChange={(e) => set("title", e.target.value)}
           placeholder={`Gift Pool for ${data.recipientName || "Recipient"}`}
           className="w-full px-4 py-3 rounded-2xl border-2 border-brand/10 focus:border-brand focus:outline-none font-sans text-brand-deep bg-white"
         />
       </div>
       <div>
-        <label className="block text-sm font-semibold text-brand-deep mb-2">Message to Contributors <span className="text-brand-deep/40 font-normal">(optional)</span></label>
+        <label className="block text-sm font-semibold text-brand-deep mb-2">
+          Message to Contributors{" "}
+          <span className="text-brand-deep/40 font-normal">(optional)</span>
+        </label>
         <textarea
           value={data.description}
-          onChange={e => set("description", e.target.value)}
+          onChange={(e) => set("description", e.target.value)}
           rows={3}
           placeholder={`Help us celebrate ${data.recipientName || "someone special"}!`}
           className="w-full px-4 py-3 rounded-2xl border-2 border-brand/10 focus:border-brand focus:outline-none font-sans text-brand-deep bg-white resize-none"
@@ -475,47 +870,67 @@ function StepPoolSetup({ data, set }: { data: WizardData; set: (k: keyof WizardD
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-semibold text-brand-deep mb-2">Target (KES)</label>
+          <label className="block text-sm font-semibold text-brand-deep mb-2">
+            Target (KES)
+          </label>
           <input
             type="number"
             value={data.targetAmount || ""}
-            onChange={e => set("targetAmount", Number(e.target.value))}
+            onChange={(e) => set("targetAmount", Number(e.target.value))}
             className="w-full px-4 py-3 rounded-2xl border-2 border-brand/10 focus:border-brand focus:outline-none font-sans text-brand-deep bg-white"
           />
         </div>
         <div>
-          <label className="block text-sm font-semibold text-brand-deep mb-2">Min Contribution</label>
+          <label className="block text-sm font-semibold text-brand-deep mb-2">
+            Min Contribution
+          </label>
           <input
             type="number"
             value={data.minContribution || ""}
-            onChange={e => set("minContribution", Number(e.target.value))}
+            onChange={(e) => set("minContribution", Number(e.target.value))}
             className="w-full px-4 py-3 rounded-2xl border-2 border-brand/10 focus:border-brand focus:outline-none font-sans text-brand-deep bg-white"
           />
         </div>
       </div>
       <div>
         <label className="block text-sm font-semibold text-brand-deep mb-2">
-          <Calendar className="w-4 h-4 inline mr-1" />Deadline
+          <Calendar className="w-4 h-4 inline mr-1" />
+          Deadline
         </label>
         <input
           type="date"
           value={data.deadline}
           min={new Date().toISOString().split("T")[0]}
-          onChange={e => set("deadline", e.target.value)}
+          onChange={(e) => set("deadline", e.target.value)}
           className="w-full px-4 py-3 rounded-2xl border-2 border-brand/10 focus:border-brand focus:outline-none font-sans text-brand-deep bg-white"
         />
       </div>
       <div>
-        <label className="block text-sm font-semibold text-brand-deep mb-3">If we overshoot the target…</label>
+        <label className="block text-sm font-semibold text-brand-deep mb-3">
+          If we overshoot the target…
+        </label>
         <div className="grid grid-cols-2 gap-3">
           {[
-            { val: "wallet_credit", label: "Platform Credit", desc: "Excess goes to your TouchGift wallet" },
-            { val: "gift_upgrade", label: "Upgrade Gift", desc: "We suggest a better gift from the catalogue" },
-          ].map(opt => (
+            {
+              val: "wallet_credit",
+              label: "Platform Credit",
+              desc: "Excess goes to your TouchGift wallet",
+            },
+            {
+              val: "gift_upgrade",
+              label: "Upgrade Gift",
+              desc: "We suggest a better gift from the catalogue",
+            },
+          ].map((opt) => (
             <button
               key={opt.val}
+              type="button"
               onClick={() => set("overTargetBehaviour", opt.val)}
-              className={`p-3 rounded-2xl text-left border-2 transition-all ${data.overTargetBehaviour === opt.val ? "border-brand bg-brand/5" : "border-brand/10 hover:border-brand/30"}`}
+              className={`p-3 rounded-2xl text-left border-2 transition-all ${
+                data.overTargetBehaviour === opt.val
+                  ? "border-brand bg-brand/5"
+                  : "border-brand/10 hover:border-brand/30"
+              }`}
             >
               <div className="font-semibold text-sm text-brand-deep">{opt.label}</div>
               <div className="text-xs text-brand-deep/50 mt-1">{opt.desc}</div>
@@ -527,22 +942,50 @@ function StepPoolSetup({ data, set }: { data: WizardData; set: (k: keyof WizardD
   );
 }
 
-function StepPrivacy({ data, set }: { data: WizardData; set: (k: keyof WizardData, v: unknown) => void }) {
+// ─── Step 4: Privacy ─────────────────────────────────────────────────────────
+function StepPrivacy({
+  data,
+  set,
+}: {
+  data: PoolDraftState;
+  set: (k: keyof PoolDraftState, v: unknown) => void;
+}) {
   return (
     <div className="space-y-5">
       <div>
-        <label className="block text-sm font-semibold text-brand-deep mb-3">Contributor Visibility</label>
+        <label className="block text-sm font-semibold text-brand-deep mb-3">
+          Contributor Visibility
+        </label>
         <div className="grid grid-cols-2 gap-3">
           {[
-            { val: "named", icon: Globe, label: "Named", desc: "Wanjiru contributed KES 500 — warm and social" },
-            { val: "anonymous", icon: Lock, label: "Anonymous", desc: "Only the total shown — total privacy" },
-          ].map(opt => (
+            {
+              val: "named",
+              icon: Globe,
+              label: "Named",
+              desc: "Wanjiru contributed KES 500 — warm and social",
+            },
+            {
+              val: "anonymous",
+              icon: Lock,
+              label: "Anonymous",
+              desc: "Only the total shown — total privacy",
+            },
+          ].map((opt) => (
             <button
               key={opt.val}
+              type="button"
               onClick={() => set("privacyMode", opt.val)}
-              className={`p-4 rounded-2xl text-left border-2 transition-all ${data.privacyMode === opt.val ? "border-brand bg-brand/5" : "border-brand/10 hover:border-brand/30"}`}
+              className={`p-4 rounded-2xl text-left border-2 transition-all ${
+                data.privacyMode === opt.val
+                  ? "border-brand bg-brand/5"
+                  : "border-brand/10 hover:border-brand/30"
+              }`}
             >
-              <opt.icon className={`w-5 h-5 mb-2 ${data.privacyMode === opt.val ? "text-brand" : "text-brand/40"}`} />
+              <opt.icon
+                className={`w-5 h-5 mb-2 ${
+                  data.privacyMode === opt.val ? "text-brand" : "text-brand/40"
+                }`}
+              />
               <div className="font-semibold text-sm text-brand-deep">{opt.label}</div>
               <div className="text-xs text-brand-deep/50 mt-1">{opt.desc}</div>
             </button>
@@ -551,35 +994,59 @@ function StepPrivacy({ data, set }: { data: WizardData; set: (k: keyof WizardDat
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-brand-deep mb-3">Voice/Video Message to Recipient (Optional)</label>
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-100 flex flex-col items-center justify-center gap-3 text-center transition-all hover:bg-rose-100/50 cursor-pointer">
+        <label className="block text-sm font-semibold text-brand-deep mb-3">
+          Voice/Video Message to Recipient (Optional)
+        </label>
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-100 flex flex-col items-center justify-center gap-3 text-center">
           <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-sm">
             <Mic className="w-5 h-5 text-rose-500" />
           </div>
           <div>
             <p className="text-sm font-bold text-rose-900">Record a Message</p>
-            <p className="text-xs text-rose-700 mt-1">Make your gift pool extra special. Plays at the top of the pool page.</p>
+            <p className="text-xs text-rose-700 mt-1">
+              Available from the Organizer Dashboard after launching your pool.
+            </p>
           </div>
-          <button className="px-4 py-2 mt-1 rounded-xl bg-rose-500 text-white text-xs font-bold shadow-md hover:bg-rose-600 transition-colors">
-            Start Recording
-          </button>
         </div>
       </div>
 
       {[
-        { key: "ghostModeAllowed", label: "Allow Ghost Contributions", desc: "Contributors can pay without any name shown anywhere" },
-        { key: "surpriseMode", label: "Surprise Mode", desc: "Recipient notified only when gift is dispatched" },
-      ].map(toggle => (
-        <div key={toggle.key} className="flex items-center justify-between p-4 rounded-2xl bg-brand/5 border border-brand/10">
+        {
+          key: "ghostModeAllowed",
+          label: "Allow Ghost Contributions",
+          desc: "Contributors can pay without any name shown anywhere",
+        },
+        {
+          key: "surpriseMode",
+          label: "Surprise Mode",
+          desc: "Recipient notified only when gift is dispatched",
+        },
+      ].map((toggle) => (
+        <div
+          key={toggle.key}
+          className="flex items-center justify-between p-4 rounded-2xl bg-brand/5 border border-brand/10"
+        >
           <div>
             <p className="font-semibold text-brand-deep text-sm">{toggle.label}</p>
             <p className="text-xs text-brand-deep/60 mt-0.5">{toggle.desc}</p>
           </div>
           <button
-            onClick={() => set(toggle.key as keyof WizardData, !data[toggle.key as keyof WizardData])}
-            className={`relative w-12 h-6 rounded-full transition-colors duration-300 ${data[toggle.key as keyof WizardData] ? "bg-brand" : "bg-gray-200"}`}
+            type="button"
+            onClick={() =>
+              set(
+                toggle.key as keyof PoolDraftState,
+                !data[toggle.key as keyof PoolDraftState]
+              )
+            }
+            className={`relative w-12 h-6 rounded-full transition-colors duration-300 ${
+              data[toggle.key as keyof PoolDraftState] ? "bg-brand" : "bg-gray-200"
+            }`}
           >
-            <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-all duration-300 ${data[toggle.key as keyof WizardData] ? "left-7" : "left-1"}`} />
+            <span
+              className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-all duration-300 ${
+                data[toggle.key as keyof PoolDraftState] ? "left-7" : "left-1"
+              }`}
+            />
           </button>
         </div>
       ))}
@@ -587,46 +1054,163 @@ function StepPrivacy({ data, set }: { data: WizardData; set: (k: keyof WizardDat
   );
 }
 
-function StepPreview({ data }: { data: WizardData }) {
-  const progress = data.targetAmount > 0 ? 0 : 0; // Starts at 0 before launch
+// ─── Step 5: Preview ─────────────────────────────────────────────────────────
+function StepPreview({ data }: { data: PoolDraftState }) {
+  const validPollOptions = data.pollOptions.filter(
+    (o) => o.name.trim() && o.price > 0
+  );
+
   return (
     <div className="space-y-4">
-      <p className="text-sm text-brand-deep/60 text-center">This is exactly what contributors will see when they open your pool link.</p>
+      <p className="text-sm text-brand-deep/60 text-center">
+        This is what contributors will see when they open your pool link.
+      </p>
       <div className="rounded-3xl overflow-hidden border-2 border-brand/10 shadow-lg">
-        {/* Mock Pool Landing */}
         <div className="bg-gradient-to-br from-brand-deep to-brand p-6 text-white text-center">
-          <div className="w-16 h-16 rounded-full bg-white/20 mx-auto mb-3 flex items-center justify-center text-3xl">
-            {data.recipientPhoto ? <img src={data.recipientPhoto} className="w-full h-full object-cover rounded-full" alt="" /> : <Gift className="w-8 h-8" aria-hidden="true" />}
+          <div className="w-16 h-16 rounded-full bg-white/20 mx-auto mb-3 flex items-center justify-center text-3xl overflow-hidden">
+            {data.recipientPhoto ? (
+              <img
+                src={data.recipientPhoto}
+                className="w-full h-full object-cover"
+                alt=""
+              />
+            ) : (
+              <Gift className="w-8 h-8" aria-hidden="true" />
+            )}
           </div>
-          <h3 className="font-display text-2xl font-bold ">{data.title || `Gift Pool for ${data.recipientName}`}</h3>
-          <p className="text-white/70 text-sm mt-1">{data.occasion === "✨ Other / Custom" ? data.customOccasion : stripLeadingEmoji(data.occasion)}</p>
+          <h3 className="font-display text-2xl font-bold">
+            {data.title || `Gift Pool for ${data.recipientName}`}
+          </h3>
+          <p className="text-white/70 text-sm mt-1">
+            {data.occasion === "✨ Other / Custom"
+              ? data.customOccasion
+              : stripLeadingEmoji(data.occasion)}
+          </p>
         </div>
-        <div className="bg-white p-5">
-          <div className="mb-4">
+        <div className="bg-white p-5 space-y-4">
+          <div>
             <div className="flex justify-between text-sm mb-2">
               <span className="font-semibold text-brand-deep">KES 0</span>
-              <span className="text-brand-deep/50">of KES {data.targetAmount.toLocaleString()}</span>
+              <span className="text-brand-deep/50">
+                of KES {data.targetAmount.toLocaleString()}
+              </span>
             </div>
             <div className="h-3 rounded-full bg-brand/10 overflow-hidden">
-              <div className="h-full rounded-full bg-gradient-to-r from-brand to-gold transition-all duration-1000" style={{ width: `${progress}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-brand to-gold w-0" />
             </div>
-            <p className="text-xs text-brand-deep/40 mt-1">0% funded · {data.deadline} deadline</p>
+            <p className="text-xs text-brand-deep/40 mt-1">
+              0% funded · {data.deadline} deadline
+            </p>
           </div>
-          {data.description && <p className="text-sm text-brand-deep/70 italic mb-4">&ldquo;{data.description}&rdquo;</p>}
+
+          {data.description && (
+            <p className="text-sm text-brand-deep/70 italic">
+              &ldquo;{data.description}&rdquo;
+            </p>
+          )}
+
+          {/* Gift preview for contributors */}
+          {data.isPollMode && validPollOptions.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-brand-deep/50">
+                Visual Poll Ballot ({validPollOptions.length} options)
+              </p>
+              {validPollOptions.map((opt, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center gap-3 p-2.5 rounded-xl border border-black/10 bg-stone-50"
+                >
+                  {opt.imageUrl ? (
+                    <img
+                      src={opt.imageUrl}
+                      alt={opt.name}
+                      className="w-10 h-10 rounded-lg object-contain bg-white border border-black/5 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-lg bg-brand/10 flex items-center justify-center text-xs font-bold text-brand shrink-0">
+                      {idx + 1}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-brand-deep truncate">{opt.name}</p>
+                    <p className="text-[11px] text-brand">KES {opt.price.toLocaleString()}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : data.selectedItems.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-brand-deep/50">
+                Curated Gift{data.selectedItems.length > 1 ? " Bundle" : ""}
+              </p>
+              {data.selectedItems.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center gap-3 p-2.5 rounded-xl border border-black/10 bg-stone-50"
+                >
+                  {item.imageUrl ? (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="w-10 h-10 rounded-lg object-contain bg-white border border-black/5 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-lg bg-brand/10 flex items-center justify-center shrink-0">
+                      <Gift className="w-4 h-4 text-brand" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-brand-deep truncate">
+                      {item.quantity > 1 ? `${item.quantity}× ` : ""}
+                      {item.name}
+                    </p>
+                    <p className="text-[11px] text-brand">
+                      KES {(item.price * item.quantity).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
           <div className="space-y-2 text-xs text-brand-deep/50">
-            <div className="flex items-center gap-2"><Users className="w-3.5 h-3.5" /><span>{data.privacyMode === "named" ? "Contributors names visible" : "Anonymous contributions"}</span></div>
-            {data.surpriseMode && <div className="flex items-center gap-2"><Gift className="w-3.5 h-3.5" /><span>Surprise mode — recipient notified on dispatch</span></div>}
+            <div className="flex items-center gap-2">
+              <Users className="w-3.5 h-3.5" />
+              <span>
+                {data.privacyMode === "named"
+                  ? "Contributors names visible"
+                  : "Anonymous contributions"}
+              </span>
+            </div>
+            {data.surpriseMode && (
+              <div className="flex items-center gap-2">
+                <Gift className="w-3.5 h-3.5" />
+                <span>Surprise mode — recipient notified on dispatch</span>
+              </div>
+            )}
           </div>
-          <button className="mt-4 w-full py-3 bg-gradient-to-r from-brand to-brand-deep text-white rounded-2xl font-bold text-sm">Contribute Now</button>
+          <div className="w-full py-3 bg-gradient-to-r from-brand to-brand-deep text-white rounded-2xl font-bold text-sm text-center">
+            Contribute Now
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-function StepLaunch({ data, poolSlug }: { data: WizardData; poolSlug: string }) {
+// ─── Step 6: Launch ──────────────────────────────────────────────────────────
+function StepLaunch({
+  data,
+  poolSlug,
+}: {
+  data: PoolDraftState;
+  poolSlug: string;
+}) {
   const poolTitle = data.title || `Gift Pool for ${data.recipientName}`;
-  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/pool/${poolSlug}` : `/pool/${poolSlug}`;
+  const shareUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/pool/${poolSlug}`
+      : `/pool/${poolSlug}`;
   const whatsappText = `🎁 *${poolTitle}*\n\nHelp us celebrate ${data.recipientName}! We're pooling KES ${data.targetAmount.toLocaleString()} for their gift.\n\n👇 Chip in here:\n${shareUrl}`;
 
   return (
@@ -635,8 +1219,12 @@ function StepLaunch({ data, poolSlug }: { data: WizardData; poolSlug: string }) 
         <CheckCircle2 className="w-10 h-10 text-success" />
       </div>
       <div>
-        <h3 className="font-display text-2xl font-bold text-brand-deep">Your pool is live!</h3>
-        <p className="text-brand-deep/60 mt-1 text-sm">Copy the link, send on WhatsApp, or email contributors to start collecting</p>
+        <h3 className="font-display text-2xl font-bold text-brand-deep">
+          Your pool is live!
+        </h3>
+        <p className="text-brand-deep/60 mt-1 text-sm">
+          Copy the link, send on WhatsApp, or email contributors to start collecting
+        </p>
       </div>
 
       <ShareSendPanel
@@ -667,37 +1255,66 @@ function StepLaunch({ data, poolSlug }: { data: WizardData; poolSlug: string }) 
   );
 }
 
-// ─── Main Wizard ──────────────────────────────────────────────────────────
+// ─── Main Wizard ─────────────────────────────────────────────────────────────
 export default function CreatePoolPage() {
   const router = useRouter();
+  const [data, setData] = useState<PoolDraftState>(createDefaultPoolDraft);
   const [step, setStep] = useState(1);
-  const [data, setData] = useState<WizardData>(defaultData);
+  const [draftHydrated, setDraftHydrated] = useState(false);
   const [poolSlug, setPoolSlug] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [authState, setAuthState] = useState<"loading" | "signed_in" | "anonymous">("loading");
+  const [authState, setAuthState] = useState<"loading" | "signed_in" | "anonymous">(
+    "loading"
+  );
 
-  // Pool creation is an account feature — guests can contribute but not organise
+  // Hydrate saved draft when returning from /shop?poolPick=...
+  useEffect(() => {
+    const resume = new URLSearchParams(window.location.search).get("resume");
+    const saved = loadPoolDraft();
+    if (resume) {
+      setData(saved);
+      setStep(Number(resume) || saved.step || 2);
+    } else if (saved.recipientName || saved.selectedItems.length > 0) {
+      setData(saved);
+    }
+    setDraftHydrated(true);
+  }, []);
+
+  // Persist draft automatically while editing steps 1-5
+  useEffect(() => {
+    if (!draftHydrated || step >= 6) return;
+    savePoolDraft({ ...data, step });
+  }, [data, step, draftHydrated]);
+
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      setAuthState(data.user ? "signed_in" : "anonymous");
+    supabase.auth.getUser().then(({ data: auth }) => {
+      setAuthState(auth.user ? "signed_in" : "anonymous");
     });
   }, []);
 
-  const set = useCallback((key: keyof WizardData, value: unknown) => {
-    setData(prev => ({ ...prev, [key]: value }));
+  const set = useCallback((key: keyof PoolDraftState, value: unknown) => {
+    setData((prev) => ({ ...prev, [key]: value }));
   }, []);
+
+  const handleOpenFullShop = (target: string) => {
+    savePoolDraft({ ...data, step: 2 });
+    router.push(`/shop?poolPick=${encodeURIComponent(target)}`);
+  };
 
   const canNext = () => {
     if (step === 1) {
       if (!data.recipientName.trim()) return false;
-      if (data.occasion === "✨ Other / Custom" && !data.customOccasion.trim()) return false;
+      if (data.occasion === "✨ Other / Custom" && !data.customOccasion.trim())
+        return false;
       return true;
     }
     if (step === 2) {
       if (data.isPollMode) {
-        return data.pollOptions.filter(o => o.name.trim() && o.price > 0).length >= 2;
+        return (
+          data.pollOptions.filter((o) => o.name.trim() && o.price > 0).length >= 2
+        );
       }
       return data.giftName.trim().length > 0 && data.giftPrice > 0;
     }
@@ -713,8 +1330,8 @@ export default function CreatePoolPage() {
         data.occasion === "✨ Other / Custom"
           ? data.customOccasion.trim() || undefined
           : data.occasion
-            ? stripLeadingEmoji(data.occasion)
-            : undefined;
+          ? stripLeadingEmoji(data.occasion)
+          : undefined;
 
       const payload: Record<string, unknown> = {
         recipientName: data.recipientName.trim(),
@@ -734,20 +1351,23 @@ export default function CreatePoolPage() {
 
       if (data.isPollMode) {
         const validOptions = data.pollOptions
-          .filter(o => o.name.trim() && Number(o.price) > 0)
+          .filter((o) => o.name.trim() && Number(o.price) > 0)
           .map((o, idx) => ({
             id: `opt-${idx + 1}`,
             name: o.name.trim(),
             price: Number(o.price),
-            ...(o.imageUrl ? { image: o.imageUrl } : {}),
+            ...(o.imageUrl ? { imageUrl: o.imageUrl } : {}),
+            ...(o.description ? { description: o.description } : {}),
           }));
-        payload.giftName = `Vote: ${validOptions.map(o => o.name).join(" vs ")}`;
-        payload.giftPrice = Math.max(...validOptions.map(o => o.price));
+        payload.giftName = `Vote: ${validOptions.map((o) => o.name).join(" vs ")}`;
+        payload.giftPrice = Math.max(...validOptions.map((o) => o.price));
         payload.pollOptions = validOptions;
       } else {
         payload.giftName = data.giftName.trim();
         payload.giftPrice = Number(data.giftPrice);
         if (data.giftImageUrl) payload.giftImageUrl = data.giftImageUrl;
+        if (data.giftProductId) payload.giftProductId = data.giftProductId;
+        if (data.selectedItems.length > 0) payload.selectedItems = data.selectedItems;
       }
 
       const res = await fetch("/api/pools", {
@@ -763,6 +1383,7 @@ export default function CreatePoolPage() {
             : "Could not finalize pool. Please check your details and try again.";
         throw new Error(msg);
       }
+      clearPoolDraft();
       setPoolSlug(json.pool.slug);
       setStep(6);
     } catch (err) {
@@ -774,7 +1395,14 @@ export default function CreatePoolPage() {
 
   const stepComponents: Record<number, React.ReactNode> = {
     1: <StepRecipient data={data} set={set} />,
-    2: <StepGift data={data} set={set} />,
+    2: (
+      <StepGift
+        data={data}
+        setData={setData}
+        set={set}
+        onOpenFullShop={handleOpenFullShop}
+      />
+    ),
     3: <StepPoolSetup data={data} set={set} />,
     4: <StepPrivacy data={data} set={set} />,
     5: <StepPreview data={data} />,
@@ -783,7 +1411,6 @@ export default function CreatePoolPage() {
 
   const currentStep = STEPS[step - 1];
 
-  // ─── Sign-in gate: organising a pool requires an account ───
   if (authState === "loading") {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#FFF5F8] to-[#FDF8F4] flex items-center justify-center">
@@ -800,7 +1427,9 @@ export default function CreatePoolPage() {
             <UserRound className="w-7 h-7 text-brand" />
           </div>
           <div>
-            <h1 className="font-display text-xl font-bold text-brand-deep">An account is needed to organise a pool</h1>
+            <h1 className="font-display text-xl font-bold text-brand-deep">
+              An account is needed to organise a pool
+            </h1>
             <p className="text-sm text-brand-muted mt-2">
               You&apos;ll be the organiser — you pick the gift, invite contributors and track progress. Anyone can contribute to a pool without an account.
             </p>
@@ -808,7 +1437,7 @@ export default function CreatePoolPage() {
           <div className="flex flex-col gap-2.5">
             <a
               href="/login?mode=signup&next=/pool/create"
-              className="w-full bg-brand text-white font-bold text-sm py-3 rounded-xl hover:bg-brand-dark hover:shadow-lg hover:-translate-y-0.5 transition-all"
+              className="w-full bg-brand text-white font-bold text-sm py-3 rounded-xl hover:bg-brand-dark transition-all"
             >
               Create account
             </a>
@@ -821,7 +1450,12 @@ export default function CreatePoolPage() {
           </div>
           <p className="text-xs text-brand-muted">
             Want to contribute to someone&apos;s pool instead?{" "}
-            <button onClick={() => router.push("/pool")} className="text-brand underline font-semibold">Browse pools</button>
+            <button
+              onClick={() => router.push("/pool")}
+              className="text-brand underline font-semibold"
+            >
+              Browse pools
+            </button>
           </p>
         </div>
       </div>
@@ -830,18 +1464,21 @@ export default function CreatePoolPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#FFF5F8] to-[#FDF8F4]">
-      <div className="max-w-xl mx-auto px-4 py-8 pb-24">
-
+      <div className="max-w-xl mx-auto px-4 pt-12 pb-28">
         {/* Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-brand/5 rounded-full border border-brand/10 mb-4">
             <Gift className="w-4 h-4 text-brand" />
-            <span className="text-xs font-semibold text-brand uppercase tracking-widest">Gift Pool</span>
+            <span className="text-xs font-semibold text-brand uppercase tracking-widest">
+              Gift Pool
+            </span>
           </div>
           <h1 className="font-display text-3xl md:text-4xl font-bold text-brand-deep">
             Create a Gift Pool
           </h1>
-          <p className="text-brand-deep/60 mt-2 text-sm">Gather friends &amp; family to gift something extraordinary</p>
+          <p className="text-brand-deep/60 mt-2 text-sm">
+            Gather friends &amp; family to gift something extraordinary
+          </p>
         </div>
 
         {/* Step Indicator */}
@@ -850,6 +1487,7 @@ export default function CreatePoolPage() {
             {STEPS.slice(0, 5).map((s, i) => (
               <div key={s.id} className="flex items-center">
                 <button
+                  type="button"
                   onClick={() => i < step - 1 && setStep(s.id)}
                   className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 text-xs font-bold ${
                     s.id === step
@@ -861,7 +1499,13 @@ export default function CreatePoolPage() {
                 >
                   {s.id < step ? "✓" : s.id}
                 </button>
-                {i < 4 && <div className={`w-6 h-0.5 mx-1 transition-colors duration-500 ${s.id < step ? "bg-brand/30" : "bg-brand/10"}`} />}
+                {i < 4 && (
+                  <div
+                    className={`w-6 h-0.5 mx-1 transition-colors duration-500 ${
+                      s.id < step ? "bg-brand/30" : "bg-brand/10"
+                    }`}
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -875,24 +1519,35 @@ export default function CreatePoolPage() {
                 <currentStep.icon className="w-5 h-5 text-brand" />
               </div>
               <div>
-                <p className="text-xs font-bold text-brand/60 uppercase tracking-widest">Step {step} of 5</p>
-                <h2 className="font-display text-xl font-bold text-brand-deep">{currentStep.desc}</h2>
+                <p className="text-xs font-bold text-brand/60 uppercase tracking-widest">
+                  Step {step} of 5
+                </p>
+                <h2 className="font-display text-xl font-bold text-brand-deep">
+                  {currentStep.desc}
+                </h2>
               </div>
             </div>
           )}
 
           {stepComponents[step]}
 
-          {error && <p className="mt-4 text-red-500 text-sm text-center">{error}</p>}
+          {error && (
+            <p className="mt-4 text-red-600 text-sm text-center font-medium">
+              {error}
+            </p>
+          )}
         </div>
 
         {/* Navigation */}
         {step < 6 && (
           <div className="flex justify-between mt-6">
             <button
-              onClick={() => step > 1 && setStep(s => s - 1)}
+              type="button"
+              onClick={() => step > 1 && setStep((s) => s - 1)}
               className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-semibold text-sm transition-all ${
-                step === 1 ? "opacity-0 pointer-events-none" : "text-brand-deep/60 hover:text-brand-deep hover:bg-brand/5"
+                step === 1
+                  ? "opacity-0 pointer-events-none"
+                  : "text-brand-deep/60 hover:text-brand-deep hover:bg-brand/5"
               }`}
             >
               <ChevronLeft className="w-4 h-4" /> Back
@@ -900,19 +1555,30 @@ export default function CreatePoolPage() {
 
             {step < 5 ? (
               <button
-                onClick={() => canNext() && setStep(s => s + 1)}
+                type="button"
+                onClick={() => canNext() && setStep((s) => s + 1)}
                 disabled={!canNext()}
-                className="flex items-center gap-2 px-6 py-3 bg-brand text-white rounded-2xl font-semibold text-sm hover:bg-brand/90 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-md hover:shadow-lg hover:-translate-y-0.5"
+                className="flex items-center gap-2 px-6 py-3 bg-brand text-white rounded-2xl font-semibold text-sm hover:bg-brand-dark transition-all shadow-md hover:shadow-lg disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Next <ChevronRight className="w-4 h-4" />
               </button>
             ) : (
               <button
+                type="button"
                 onClick={handleLaunch}
                 disabled={loading}
-                className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-brand to-gold text-white rounded-2xl font-bold text-sm hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50"
+                className="flex items-center gap-2 px-7 py-3 bg-gradient-to-r from-brand to-brand-dark text-white rounded-2xl font-bold text-sm hover:shadow-lg transition-all disabled:opacity-60"
               >
-                {loading ? "Launching..." : <>Launch Pool <ArrowRight className="w-4 h-4" /></>}
+                {loading ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Launching…
+                  </>
+                ) : (
+                  <>
+                    Launch Gift Pool <Sparkles className="w-4 h-4" />
+                  </>
+                )}
               </button>
             )}
           </div>
