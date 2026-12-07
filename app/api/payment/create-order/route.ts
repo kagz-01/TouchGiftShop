@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createPaymentOrder } from "@/lib/payment";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getAllOrderBreakdowns } from "@/lib/order-breakdown";
+import { processSuccessfulPayment } from "@/lib/payment-settlement";
 
 /**
  * Stores the payment tracking/reference id against the order it pays for.
@@ -26,6 +27,18 @@ async function rememberTrackingId(merchantReference: string, trackingId: string)
   }
 }
 
+async function resolveWalletRow(rawPhone: string) {
+  const digits = rawPhone.replace(/\D/g, "");
+  const canonical254 = digits.startsWith("0") ? "254" + digits.slice(1) : digits;
+  const canonicalPlus = "+" + canonical254;
+  const { data } = await supabaseAdmin
+    .from("user_wallets")
+    .select("id, balance, phone")
+    .or(`phone.eq.${rawPhone},phone.eq.${canonicalPlus},phone.eq.${canonical254}`)
+    .maybeSingle();
+  return data;
+}
+
 /**
  * Verifies authoritative floor total from database records for order checkouts
  * so a tampered client payload cannot initialize an underpriced Paystack session.
@@ -35,14 +48,14 @@ async function resolveAuthoritativeAmount(
   clientAmount: number,
   walletPhone?: string,
   walletDiscountRequested?: number
-): Promise<number> {
+): Promise<{ total: number; walletId?: string; verifiedWallet: number }> {
   const isSpecialRef =
     merchantReference.startsWith("giftcard-") ||
     merchantReference.startsWith("pool-") ||
     merchantReference.startsWith("corp-");
 
   if (isSpecialRef) {
-    return Number(clientAmount);
+    return { total: Number(clientAmount), verifiedWallet: 0 };
   }
 
   const orderIds = merchantReference.startsWith("multi-")
@@ -84,25 +97,27 @@ async function resolveAuthoritativeAmount(
   );
 
   let verifiedWallet = 0;
+  let walletId: string | undefined;
   if (walletPhone && walletDiscountRequested && walletDiscountRequested > 0) {
-    const { data: w } = await supabaseAdmin
-      .from("user_wallets")
-      .select("balance")
-      .eq("phone", walletPhone)
-      .maybeSingle();
+    const w = await resolveWalletRow(walletPhone);
     if (w) {
       verifiedWallet = Math.min(Number(w.balance || 0), Number(walletDiscountRequested));
+      walletId = w.id;
     }
   }
 
   const dbFloorTotal = Math.max(
-    1,
+    0,
     itemsSum + shippingFee + wrappingSum - discountsSum - verifiedWallet
   );
-  return Math.max(Number(clientAmount), dbFloorTotal);
+  return {
+    total: Math.max(Number(clientAmount), dbFloorTotal),
+    walletId,
+    verifiedWallet,
+  };
 }
 
-// POST /api/payment/create-order — creates a Paystack checkout session.
+// POST /api/payment/create-order — creates a Paystack checkout session or settles 100% credit orders directly.
 export async function POST(req: Request) {
   const {
     amount,
@@ -117,7 +132,12 @@ export async function POST(req: Request) {
     walletDiscount,
   } = await req.json();
 
-  if (!amount || !merchantReference) {
+  if (
+    amount == null ||
+    Number.isNaN(Number(amount)) ||
+    Number(amount) < 0 ||
+    !merchantReference
+  ) {
     return NextResponse.json(
       { error: "amount and merchantReference required" },
       { status: 400 }
@@ -136,12 +156,63 @@ export async function POST(req: Request) {
   const finalCallbackUrl = callbackUrl || `${siteUrl}/payment-success?ref=${merchantReference}`;
 
   try {
-    const authoritativeAmount = await resolveAuthoritativeAmount(
+    const {
+      total: authoritativeAmount,
+      walletId,
+      verifiedWallet,
+    } = await resolveAuthoritativeAmount(
       merchantReference,
       Number(amount),
       typeof walletPhone === "string" ? walletPhone : undefined,
       typeof walletDiscount === "number" ? walletDiscount : undefined
     );
+
+    if (
+      authoritativeAmount === 0 &&
+      !merchantReference.startsWith("giftcard-") &&
+      !merchantReference.startsWith("pool-") &&
+      !merchantReference.startsWith("corp-")
+    ) {
+      if (walletId && verifiedWallet > 0) {
+        const { data: walletRow } = await supabaseAdmin
+          .from("user_wallets")
+          .select("balance")
+          .eq("id", walletId)
+          .maybeSingle();
+        const curBal = Number(walletRow?.balance ?? 0);
+        if (curBal < verifiedWallet) {
+          return NextResponse.json(
+            { error: "Wallet balance changed; please refresh checkout." },
+            { status: 409 }
+          );
+        }
+        await supabaseAdmin
+          .from("user_wallets")
+          .update({ balance: curBal - verifiedWallet, updated_at: new Date().toISOString() })
+          .eq("id", walletId)
+          .eq("balance", curBal);
+        await supabaseAdmin.from("wallet_transactions").insert({
+          wallet_id: walletId,
+          amount: verifiedWallet,
+          type: "debit",
+          description: `Order payment (${merchantReference})`,
+          reference_type: "order_payment",
+          reference_id: merchantReference,
+        });
+      }
+
+      await processSuccessfulPayment({
+        merchantReference,
+        receiptNumber: "GIFT-CREDIT",
+        amount: 0,
+      });
+
+      return NextResponse.json({
+        settledDirect: true,
+        orderTrackingId: merchantReference,
+        redirectUrl: finalCallbackUrl,
+      });
+    }
 
     const result = await createPaymentOrder({
       amount: authoritativeAmount,

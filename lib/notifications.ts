@@ -89,8 +89,18 @@ export async function sendWhatsApp(to: string, message: string) {
   return { success: true, sid: data.sid };
 }
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export async function deliverGiftCard(options: {
   code: string;
+  amount?: number | null;
   recipientPhone?: string | null;
   recipientEmail?: string | null;
   recipientName?: string | null;
@@ -101,19 +111,53 @@ export async function deliverGiftCard(options: {
 }) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://touchgiftshop.co.ke";
   const viewUrl = `${siteUrl}/gift-cards/view/${encodeURIComponent(options.code)}`;
-  const fromLabel = options.senderName ? options.senderName : options.alias ? options.alias : "A friend";
+  const fromLabel = options.senderName ? options.senderName : options.alias ? options.alias : "Someone Special";
+  const toLabel = options.recipientName?.trim() || "there";
+  const amtText =
+    options.amount && options.amount > 0
+      ? `KSh ${Number(options.amount).toLocaleString("en-KE")}`
+      : "a TouchGift";
 
-  const text = `You've received a KSh gift card from ${fromLabel}!\n\nMessage: ${options.message || ""}\n\nOpen your card: ${viewUrl}`;
-  const html = `<p>You've received a <strong>KSh gift card</strong> from ${fromLabel}!</p><p>${options.message || ""}</p><p><a href="${viewUrl}">Open your card</a></p>`;
+  const noteLine = options.message?.trim()
+    ? `\n\n"${options.message.trim()}"\n`
+    : "\n";
+
+  const text = `Hi ${toLabel}! You received ${amtText} TouchGift digital gift card from ${fromLabel}.${noteLine}\nUnwrap & redeem your card (Code: ${options.code}):\n${viewUrl}`;
+
+  const html = `
+    <div style="font-family:Georgia,serif;max-width:560px;margin:0 auto;background:#FCF6F0;padding:32px 24px;border-radius:20px;border:1px solid #ead8d0;color:#2D0A1B;">
+      <div style="background:linear-gradient(135deg,#9B1B5A,#6E103E);color:#FFF3EA;border-radius:16px;padding:28px 24px;margin-bottom:24px;">
+        <p style="margin:0 0 8px;font-size:11px;letter-spacing:0.24em;text-transform:uppercase;color:#E2BD66;">TOUCH GIFT SHOP · DIGITAL GIFT CARD</p>
+        <h1 style="margin:0 0 6px;font-size:28px;font-weight:700;color:#FFF3EA;">${escapeHtml(amtText)}</h1>
+        <p style="margin:0;font-size:15px;color:#F8E4D9;">For <strong>${escapeHtml(toLabel)}</strong> &middot; From ${escapeHtml(fromLabel)}</p>
+      </div>
+      ${
+        options.message?.trim()
+          ? `<blockquote style="margin:0 0 20px;padding:16px 20px;background:#FFFFFF;border-left:3px solid #D4A853;border-radius:10px;font-style:italic;font-size:16px;color:#2D0A1B;">&ldquo;${escapeHtml(options.message.trim())}&rdquo;</blockquote>`
+          : ""
+      }
+      <p style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#573242;margin:0 0 20px;">
+        Spend it across 700+ gifts at TouchGift or claim into your TouchGift Wallet. Your card balance stays live until completely used (valid 3 months).
+      </p>
+      <div style="text-align:center;margin:24px 0;">
+        <a href="${viewUrl}" style="display:inline-block;background:#9B1B5A;color:#FFFFFF;text-decoration:none;font-family:Arial,sans-serif;font-weight:700;font-size:14px;padding:14px 28px;border-radius:999px;">Unwrap &amp; Redeem Gift Card &rarr;</a>
+      </div>
+      <p style="font-family:monospace;text-align:center;font-size:13px;color:#7C1447;margin:0;">Code: <strong>${escapeHtml(options.code)}</strong></p>
+    </div>
+  `.trim();
 
   const results: Record<string, any> = {};
 
   for (const m of options.methods) {
     if (m === "email" && options.recipientEmail) {
-      results.email = await sendEmail(options.recipientEmail, "You've received a TouchGift gift card", html, text);
+      results.email = await sendEmail(
+        options.recipientEmail,
+        `You received ${amtText} TouchGift card from ${fromLabel}!`,
+        html,
+        text
+      );
     }
     if (m === "sms" && options.recipientPhone) {
-      // Ensure phone is in +254 format
       const phone = options.recipientPhone.replace(/[^0-9+]/g, "");
       results.sms = await sendSms(phone, text);
     }

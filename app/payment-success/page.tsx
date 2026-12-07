@@ -35,9 +35,9 @@ async function getActiveGiftCard(ref: string) {
 
     const { data } = await supabaseAdmin
       .from("gift_cards")
-      .select("code, recipient_name, recipient_phone, recipient_email, initial_amount, status")
+      .select("code, recipient_name, recipient_phone, recipient_email, initial_amount, status, send_date, style, message, sender_name")
       .eq("id", cardId)
-      .eq("status", "active")
+      .in("status", ["active", "scheduled"])
       .maybeSingle();
 
     return data;

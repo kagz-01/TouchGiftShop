@@ -36,7 +36,7 @@ export default async function GiftCardViewPage({ params }: Props) {
   const { data: card } = await supabaseAdmin
     .from("gift_cards")
     .select(
-      "code, initial_amount, balance, status, expires_at, recipient_name, sender_name, message, style"
+      "id, code, initial_amount, balance, status, expires_at, recipient_name, sender_name, message, style"
     )
     .eq("code", code)
     .maybeSingle();
@@ -60,20 +60,34 @@ export default async function GiftCardViewPage({ params }: Props) {
     );
   }
 
+  const { data: redemptions } = await supabaseAdmin
+    .from("gift_card_redemptions")
+    .select("id, order_id, amount, created_at, reversed_at")
+    .eq("gift_card_id", card.id)
+    .order("created_at", { ascending: false })
+    .limit(20);
+
   const isExpired =
     card.expires_at && new Date(card.expires_at) < new Date();
 
   return (
     <GiftCardRecipientView
       code={card.code}
-      amount={card.initial_amount}
-      balance={card.balance}
+      amount={Number(card.initial_amount)}
+      balance={Number(card.balance)}
       recipientName={card.recipient_name}
       senderName={card.sender_name}
       message={card.message}
       style={card.style}
       expiresAt={card.expires_at}
       isExpired={!!isExpired}
+      redemptions={(redemptions ?? []).map((r) => ({
+        id: r.id,
+        orderRef: r.order_id ? `#${String(r.order_id).slice(0, 8)}` : "Order",
+        amount: Number(r.amount),
+        createdAt: r.created_at,
+        reversedAt: r.reversed_at,
+      }))}
     />
   );
 }

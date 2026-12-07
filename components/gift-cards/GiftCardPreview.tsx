@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { resolveFontCss, resolvePreviewStyle } from "@/lib/gift-card-styles";
 
 export type GiftCardStyle = {
   /** Preset name, kept for display and stored with the card. */
@@ -13,6 +14,7 @@ export type GiftCardStyle = {
   textPrimary?: string;
   textSecondary?: string;
   bowColor?: string;
+  font?: string;
 };
 
 export const FONTS = ["Georgia", "Playfair Display", "Cormorant Garamond", "Arial"];
@@ -132,7 +134,8 @@ export default function GiftCardPreview({
     if (confettiOnFlip) setConfettiActive(true);
   };
 
-  const s = { ...CARD_PRESETS.default, ...style };
+  const s = resolvePreviewStyle(style);
+  const resolvedFont = resolveFontCss(s.font);
   const amt = money(amount);
   const hasRecipient = Boolean(recipientName && recipientName !== "Recipient Name");
   const hasMessage = Boolean(message && message.trim());
@@ -169,6 +172,7 @@ export default function GiftCardPreview({
                     "--gcface-accent": s.accent,
                     "--gcface-bg": s.bg,
                     "--gcface-bgcolor": s.bgcolor ?? "transparent",
+                    "--gcface-font": resolvedFont,
                   } as React.CSSProperties
                 }
               >
@@ -263,6 +267,7 @@ export default function GiftCardPreview({
                     "--gcface-accent": s.accent,
                     "--gcface-bg": s.bg,
                     "--gcface-bgcolor": s.bgcolor ?? "transparent",
+                    "--gcface-font": resolvedFont,
                   } as React.CSSProperties
                 }
               >

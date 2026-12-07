@@ -28,11 +28,15 @@ const PurchaseInput = z.object({
     .optional()
     .or(z.literal("")),
   recipientEmail: z.string().email("Invalid email address").optional().or(z.literal("")),
+  deliveryMethods: z
+    .array(z.enum(["email", "whatsapp", "sms"]))
+    .max(3)
+    .optional(),
   message: z.string().max(200, "Message cannot exceed 200 characters").optional(),
   isAnonymous: z.boolean().optional(),
   sendDate: z.string().optional(),
-  // Card appearance. Colours are validated so a crafted payload cannot inject
-  // arbitrary CSS (the values are inlined into the card's style attribute).
+  // Card appearance. Colours & font are validated so a crafted payload cannot inject
+  // arbitrary CSS (the values are inlined into CSS custom properties).
   style: z
     .object({
       theme: z.string().max(40).optional(),
@@ -40,6 +44,7 @@ const PurchaseInput = z.object({
       accent: HEX.optional(),
       textPrimary: HEX.optional(),
       textSecondary: HEX.optional(),
+      font: z.string().max(40).optional(),
     })
     .strict()
     .optional(),
@@ -55,14 +60,38 @@ export async function POST(req: Request) {
     );
   }
 
-  const { amount, senderName, recipientName, recipientPhone, recipientEmail, message, isAnonymous, sendDate, style } =
-    parsed.data;
+  const {
+    amount,
+    senderName,
+    recipientName,
+    recipientPhone,
+    recipientEmail,
+    deliveryMethods,
+    message,
+    isAnonymous,
+    sendDate,
+    style,
+  } = parsed.data;
 
-  // "Send to recipient" accepts an email or a phone; store each in its own column.
+  // Normalize email and Kenyan phone cleanly so delivery works regardless of input format.
   const trimmedEmail = (recipientEmail ?? "").trim();
-  const trimmedPhone = (recipientPhone ?? "").trim();
+  const rawPhone = (recipientPhone ?? "").trim().replace(/[\s-]/g, "");
+  const trimmedPhone = rawPhone
+    ? rawPhone.startsWith("0")
+      ? `+254${rawPhone.slice(1)}`
+      : rawPhone.startsWith("254")
+      ? `+${rawPhone}`
+      : rawPhone
+    : "";
 
   const effectiveSenderName = isAnonymous ? null : senderName ?? null;
+  const resolvedMethods =
+    deliveryMethods && deliveryMethods.length > 0
+      ? deliveryMethods
+      : [
+          ...(trimmedEmail ? ["email"] : []),
+          ...(trimmedPhone ? ["whatsapp", "sms"] : []),
+        ];
 
   let code = generateCode();
   let attempts = 0;
@@ -82,12 +111,7 @@ export async function POST(req: Request) {
   const expiresAt = new Date(baseDate);
   expiresAt.setMonth(expiresAt.getMonth() + 3);
 
-  const isScheduled = sendDate && new Date(sendDate) > new Date();
-
-  // The live gift_cards table is missing some optional columns (e.g. `style`,
-  // and on older deployments `send_date`). Build the fullest payload we can and
-  // progressively drop any column PostgREST reports as absent, so a purchase is
-  // never blocked by an optional column that was never migrated.
+  // Always start as pending_payment so unpaid scheduled cards cannot fire before payment settles.
   const insertPayload: Record<string, unknown> = {
     code,
     initial_amount: amount,
@@ -97,10 +121,12 @@ export async function POST(req: Request) {
     recipient_phone: trimmedPhone || null,
     recipient_email: trimmedEmail || null,
     message: message || null,
+    is_anonymous: Boolean(isAnonymous),
     expires_at: expiresAt.toISOString(),
     send_date: sendDate || null,
+    delivery_methods: resolvedMethods,
     style: style || null,
-    status: isScheduled ? "scheduled" : "pending_payment",
+    status: "pending_payment",
   };
 
   /** Pulls the column name out of a PostgREST "missing column" error. */
@@ -167,7 +193,7 @@ export async function POST(req: Request) {
   }
 }
 
-// GET /api/gift-cards?code=TG-XXXXXXXX — check balance
+// GET /api/gift-cards?code=TG-XXXXXXXX — check live credit balance & redemption history
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const code = searchParams.get("code");
@@ -176,24 +202,52 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "code required" }, { status: 400 });
   }
 
+  const normalizedCode = code.trim().toUpperCase();
   const { data: card, error } = await supabaseAdmin
     .from("gift_cards")
-    .select("code, balance, initial_amount, expires_at, recipient_name, sender_name, status, style")
-    .eq("code", code.toUpperCase())
+    .select("id, code, balance, initial_amount, expires_at, created_at, send_date, recipient_name, sender_name, message, status, style")
+    .eq("code", normalizedCode)
     .single();
 
   if (error || !card) {
     return NextResponse.json({ error: "Gift card not found" }, { status: 404 });
   }
 
-  const isExpired = card.expires_at && new Date(card.expires_at) < new Date();
+  const { data: redemptions } = await supabaseAdmin
+    .from("gift_card_redemptions")
+    .select("id, order_id, amount, created_at, reversed_at, reversal_reason")
+    .eq("gift_card_id", card.id)
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  const isExpired = Boolean(card.expires_at && new Date(card.expires_at) < new Date());
+  const numericBalance = Number(card.balance ?? 0);
+  const numericInitial = Number(card.initial_amount ?? 0);
 
   return NextResponse.json({
     card: {
-      ...card,
+      code: card.code,
+      balance: numericBalance,
+      initial_amount: numericInitial,
+      expires_at: card.expires_at,
+      created_at: card.created_at,
+      send_date: card.send_date,
+      recipient_name: card.recipient_name,
+      sender_name: card.sender_name,
+      message: card.message,
+      status: card.status,
+      style: card.style,
       is_anonymous: card.sender_name === null,
       is_expired: isExpired,
-      is_usable: card.status === "active" && !isExpired && card.balance > 0,
+      is_usable: card.status === "active" && !isExpired && numericBalance > 0,
+      redemptions: (redemptions ?? []).map((r) => ({
+        id: r.id,
+        order_ref: r.order_id ? `#${String(r.order_id).slice(0, 8)}` : "Order",
+        amount: Number(r.amount),
+        created_at: r.created_at,
+        reversed_at: r.reversed_at,
+        reversal_reason: r.reversal_reason,
+      })),
     },
   });
 }

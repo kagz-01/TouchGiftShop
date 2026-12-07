@@ -262,12 +262,33 @@ export async function POST(req: Request) {
         : input.shippingFee
     )
   );
+  const effectiveWrappingCost = Math.max(0, Math.round(input.wrappingCost ?? 0));
   const deliveryWindowText =
     input.slotName && input.deliveryDate
       ? `${input.slotName} (${input.deliveryDate})`
       : input.deliveryDate
       ? `Scheduled (${input.deliveryDate})`
       : null;
+
+  // Re-evaluate gift card cap against full order total (items + shipping + wrapping - tier/points)
+  // while keeping client requested ceiling as upper bound.
+  if (giftCardCode) {
+    const { data: gcFull } = await supabaseAdmin
+      .from("gift_cards")
+      .select("balance")
+      .eq("code", giftCardCode)
+      .maybeSingle();
+    const liveBalance = Number(gcFull?.balance ?? 0);
+    const maxCoverable = Math.max(
+      0,
+      Number(input.totalAmount) + totalShippingFee + effectiveWrappingCost - tierDiscount - pointsDiscount
+    );
+    const requested = Number(input.giftCardDiscount) || 0;
+    giftCardDiscount = Math.min(liveBalance, maxCoverable, requested);
+    if (giftCardDiscount <= 0) {
+      return NextResponse.json({ error: "Gift card cannot cover this order" }, { status: 400 });
+    }
+  }
 
   const { data: order, error: insertError } = await supabaseAdmin
     .from("orders")

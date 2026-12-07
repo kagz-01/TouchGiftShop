@@ -135,7 +135,7 @@ export default function CheckoutForm({
 
   // Gift card redemption
   const [giftCardCode, setGiftCardCode] = useState("");
-  const [giftCardDiscount, setGiftCardDiscount] = useState(0);
+  const [giftCardBalance, setGiftCardBalance] = useState<number | null>(null);
   const [giftCardError, setGiftCardError] = useState<string | null>(null);
   const [giftCardChecking, setGiftCardChecking] = useState(false);
 
@@ -291,30 +291,51 @@ export default function CheckoutForm({
   }
 
   // Gift card lookup
-  async function lookupGiftCard(code: string) {
-    if (!code || code.length < 5) {
-      setGiftCardDiscount(0);
+  const lookupGiftCard = useCallback(async (rawCode: string) => {
+    const clean = rawCode.trim().toUpperCase();
+    if (!clean || clean.length < 5) {
+      setGiftCardBalance(null);
       setGiftCardError(null);
       return;
     }
     setGiftCardChecking(true);
     try {
-      const res = await fetch(`/api/gift-cards?code=${encodeURIComponent(code)}`);
+      const res = await fetch(`/api/gift-cards?code=${encodeURIComponent(clean)}`);
       const data = await res.json();
-      if (data.card?.is_usable) {
-        const applicable = Math.min(Number(data.card.balance), total);
-        setGiftCardDiscount(applicable);
+      if (data.card?.is_usable && Number(data.card.balance) > 0) {
+        setGiftCardCode(clean);
+        setGiftCardBalance(Number(data.card.balance));
         setGiftCardError(null);
       } else {
-        setGiftCardDiscount(0);
-        setGiftCardError(data.card?.is_expired ? "Gift card expired" : "Gift card invalid or empty");
+        setGiftCardBalance(null);
+        setGiftCardError(
+          data.card?.is_expired
+            ? "Gift card has expired"
+            : data.card?.status === "claimed"
+            ? "This card was already claimed into a TouchGift Wallet"
+            : "Gift card invalid or has zero balance"
+        );
       }
     } catch {
-      setGiftCardDiscount(0);
+      setGiftCardBalance(null);
       setGiftCardError("Failed to check gift card");
     }
     setGiftCardChecking(false);
-  }
+  }, []);
+
+  // Auto-load gift card code from URL (?gc=TG-...) or saved active card
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get("gc")?.trim();
+      const fromStorage = localStorage.getItem("touchgift_active_gift_card")?.trim();
+      const candidate = fromUrl || fromStorage;
+      if (candidate && candidate.length >= 5) {
+        setGiftCardCode(candidate.toUpperCase());
+        void lookupGiftCard(candidate);
+      }
+    } catch {}
+  }, [lookupGiftCard]);
 
   async function lookupWallet(ph: string) {
     if (!ph || ph.replace(/\D/g, "").length < 9) return;
@@ -413,7 +434,15 @@ export default function CheckoutForm({
   const pointsDiscount = pointsDiscountKsh(effectivePoints);
 
   const subtotal = itemsTotal + deliveryFee + wrappingCost - loyaltyDiscount + activeSlotFee;
-  const walletDiscount = walletVerified ? Math.min(walletApply, walletBalance ?? 0) : 0;
+  const giftCardDiscount =
+    giftCardBalance != null
+      ? Math.min(giftCardBalance, Math.max(0, subtotal - pointsDiscount))
+      : 0;
+  const giftCardRemainingAfter =
+    giftCardBalance != null ? Math.max(0, giftCardBalance - giftCardDiscount) : 0;
+  const walletDiscount = walletVerified
+    ? Math.min(walletApply, walletBalance ?? 0, Math.max(0, subtotal - pointsDiscount - giftCardDiscount))
+    : 0;
   const total = Math.max(0, subtotal - giftCardDiscount - pointsDiscount - walletDiscount);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -543,6 +572,21 @@ export default function CheckoutForm({
       }
 
       setRedirectUrl(paymentData.redirectUrl ?? null);
+
+      if (paymentData.settledDirect && paymentData.redirectUrl) {
+        if (isCartCheckout) {
+          try {
+            localStorage.removeItem("touchgift_cart");
+          } catch {}
+        }
+        if (giftCardBalance != null && giftCardRemainingAfter <= 0) {
+          try {
+            localStorage.removeItem("touchgift_active_gift_card");
+          } catch {}
+        }
+        window.location.href = paymentData.redirectUrl;
+        return;
+      }
 
       // Attempt in-page Paystack Popup first for a seamless on-site luxury experience
       if (paymentData.accessCode && typeof window !== "undefined") {
@@ -1181,9 +1225,16 @@ export default function CheckoutForm({
               </button>
             </div>
             {giftCardDiscount > 0 && (
-              <p className="text-xs text-emerald-600 font-medium">
-                Gift card applied: -{formatKsh(giftCardDiscount)}
-              </p>
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800 space-y-0.5">
+                <p className="font-semibold">
+                  Gift card applied: -{formatKsh(giftCardDiscount)}
+                </p>
+                <p className="text-[11px] text-emerald-700">
+                  {giftCardRemainingAfter > 0
+                    ? `${formatKsh(giftCardRemainingAfter)} credit stays live on ${giftCardCode} for your next gift.`
+                    : "Uses full remaining balance on this card."}
+                </p>
+              </div>
             )}
             {giftCardError && (
               <p className="text-xs text-red-500">{giftCardError}</p>
@@ -1362,7 +1413,7 @@ export default function CheckoutForm({
             }
             className="w-full py-4 bg-gradient-to-r from-gold to-gold-light text-brand-deep rounded-2xl font-bold text-base shadow-gold hover:shadow-gold-lg hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
           >
-            Pay {formatKsh(total)} →
+            {total === 0 ? "Complete Order with Gift Credit →" : `Pay ${formatKsh(total)} →`}
           </button>
 
           {/* Corporate Transparency & Payment Disclosure */}

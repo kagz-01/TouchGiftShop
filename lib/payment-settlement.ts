@@ -45,9 +45,9 @@ export async function processSuccessfulPayment(data: SettlementResult): Promise<
           Number(r.tier_discount || 0),
         0
       );
-      const minExpected = Math.max(1, sumItems - sumDiscounts);
-      // Allow legitimate wallet deductions only up to items subtotal when > 0 paid; reject blatant underpayment (< 1 KES)
-      if (amount + 2 < minExpected && amount < 1) {
+      const minExpected = Math.max(0, sumItems - sumDiscounts);
+      // Allow zero-cash settlement only when verified discounts fully cover the order subtotal
+      if (minExpected > 0 && amount + 2 < minExpected && amount < 1) {
         console.error(
           `[payment-settlement] REJECTED underpaid multi-order ${merchantReference}: paid=${amount}, expectedMin=${minExpected}`
         );
@@ -82,35 +82,48 @@ export async function processFailedPayment(merchantReference: string): Promise<v
 
 export async function handleGiftCardPayment(
   reference: string,
-  receiptNumber: string | undefined
+  _receiptNumber: string | undefined
 ) {
   const cardId = reference.replace("giftcard-", "");
 
   const { data: card } = await supabaseAdmin
     .from("gift_cards")
-    .select("id, code, initial_amount, recipient_email, recipient_phone, recipient_name, sender_name, message, is_anonymous, style, status")
+    .select(
+      "id, code, initial_amount, recipient_email, recipient_phone, recipient_name, sender_name, message, is_anonymous, send_date, delivery_methods, style, status"
+    )
     .eq("id", cardId)
     .single();
 
   if (!card) return;
 
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const isFutureScheduled = Boolean(card.send_date && card.send_date > todayStr);
+  const nextStatus = isFutureScheduled ? "scheduled" : "active";
+
   const { error: updateError } = await supabaseAdmin
     .from("gift_cards")
-    .update({ status: "active", balance: card.initial_amount })
+    .update({ status: nextStatus, balance: card.initial_amount })
     .eq("id", cardId)
     .eq("status", "pending_payment");
 
   if (updateError) return;
 
-  // Dispatch delivery via requested channels if record contains recipient contact
+  // Scheduled cards hold their funded balance until send_date triggers dispatch.
+  if (isFutureScheduled) return;
+
   try {
-    const methods: string[] = [];
-    if (card.recipient_email) methods.push("email");
-    if (card.recipient_phone) methods.push("sms", "whatsapp");
+    const methods: string[] = Array.isArray(card.delivery_methods)
+      ? [...card.delivery_methods]
+      : [];
+    if (methods.length === 0) {
+      if (card.recipient_email) methods.push("email");
+      if (card.recipient_phone) methods.push("sms", "whatsapp");
+    }
 
     if (methods.length > 0) {
       await deliverGiftCard({
         code: card.code,
+        amount: Number(card.initial_amount),
         recipientEmail: card.recipient_email,
         recipientPhone: card.recipient_phone,
         recipientName: card.recipient_name,
@@ -119,6 +132,11 @@ export async function handleGiftCardPayment(
         message: card.message,
         methods,
       });
+
+      await supabaseAdmin
+        .from("gift_cards")
+        .update({ sent_at: new Date().toISOString() })
+        .eq("id", cardId);
     }
   } catch (e) {
     console.error("Failed to deliver gift card after activation:", e);
@@ -282,13 +300,13 @@ export async function handleOrderPayment(
 
   if (typeof paidAmount === "number") {
     const netExpected = Math.max(
-      1,
+      0,
       Number(order.total_amount || 0) -
         Number(order.points_discount || 0) -
         Number(order.gift_card_discount || 0) -
         Number(order.tier_discount || 0)
     );
-    if (paidAmount + 2 < netExpected && paidAmount < 1) {
+    if (netExpected > 0 && paidAmount + 2 < netExpected && paidAmount < 1) {
       console.error(
         `[payment-settlement] REJECTED underpaid order ${orderId}: paid=${paidAmount}, expected=${netExpected}`
       );

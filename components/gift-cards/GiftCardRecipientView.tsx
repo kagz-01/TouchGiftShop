@@ -1,13 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import GiftCardPreview, { GiftCardStyle } from "./GiftCardPreview";
+import { ShareSendPanel } from "@/components/ui/ShareSendPanel";
 import { formatKsh } from "@/lib/utils";
-import { Copy, CheckCircle2, ShoppingBag, Wallet, ArrowRight, Loader2, AlertCircle, Sparkles } from "lucide-react";
+import {
+  Copy,
+  CheckCircle2,
+  ShoppingBag,
+  Wallet,
+  Loader2,
+  AlertCircle,
+  Sparkles,
+  Share2,
+  Receipt,
+} from "lucide-react";
 import Confetti from "react-confetti";
 import { useWindowSize } from "react-use";
 import { validatePhone, formatPhoneDisplay } from "@/lib/phone";
+
+interface RecipientRedemption {
+  id: string;
+  orderRef: string;
+  amount: number;
+  createdAt: string;
+  reversedAt?: string | null;
+}
 
 interface RecipientViewProps {
   code: string;
@@ -19,6 +39,7 @@ interface RecipientViewProps {
   style?: GiftCardStyle;
   expiresAt: string | null;
   isExpired: boolean;
+  redemptions?: RecipientRedemption[];
 }
 
 export default function GiftCardRecipientView({
@@ -31,11 +52,27 @@ export default function GiftCardRecipientView({
   style,
   expiresAt,
   isExpired,
+  redemptions = [],
 }: RecipientViewProps) {
+  const router = useRouter();
   const [balance, setBalance] = useState(initialBalance);
   const [copied, setCopied] = useState(false);
   const [showConfetti, setShowConfetti] = useState(true);
+  const [showShare, setShowShare] = useState(false);
   const { width, height } = useWindowSize();
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const id = "touchgift-giftcard-studio-fonts";
+    if (!document.getElementById(id)) {
+      const link = document.createElement("link");
+      link.id = id;
+      link.rel = "stylesheet";
+      link.href =
+        "https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Dancing+Script:wght@600;700&family=Inter:wght@500;700&display=swap";
+      document.head.appendChild(link);
+    }
+  }, []);
 
   // Wallet claim state
   const [showClaimBox, setShowClaimBox] = useState(false);
@@ -290,16 +327,67 @@ export default function GiftCardRecipientView({
                 )}
               </button>
 
-              {/* Option C: Shop Now & Redeem at Checkout */}
-              <Link
-                href="/shop"
-                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-brand text-white font-bold text-xs shadow-sm hover:bg-brand-dark transition-all"
+              {/* Option C: Shop Now & Auto-Apply at Checkout */}
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    localStorage.setItem("touchgift_active_gift_card", code);
+                  } catch {}
+                  router.push("/shop");
+                }}
+                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-[#9B1B5A] text-white font-bold text-xs shadow-sm hover:bg-[#7C1447] transition-all"
               >
                 <ShoppingBag className="w-4 h-4" />
-                Shop Gifts & Redeem at Checkout
-              </Link>
+                Shop Gifts &amp; Auto-Apply {formatKsh(balance)} at Checkout
+              </button>
+              <p className="text-[11px] text-center text-theme-muted">
+                Spend partially or all at once — unused balance stays live on <span className="font-mono font-bold">{code}</span>.
+              </p>
             </div>
           )}
+
+          {redemptions.length > 0 && (
+            <div className="border-t border-surface-border pt-4 space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-theme-muted flex items-center gap-1.5">
+                <Receipt className="w-3.5 h-3.5 text-brand" /> Redemption History
+              </p>
+              <div className="space-y-1.5">
+                {redemptions.map((r) => (
+                  <div key={r.id} className="flex items-center justify-between text-xs">
+                    <span className="text-theme-heading">
+                      Order {r.orderRef}
+                      {r.reversedAt ? " (Refunded)" : ""}
+                    </span>
+                    <span className={r.reversedAt ? "text-emerald-700 font-bold" : "text-theme-muted font-semibold"}>
+                      {r.reversedAt ? "+" : "-"}{formatKsh(r.amount)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="border-t border-surface-border pt-4 text-center space-y-3">
+            <button
+              type="button"
+              onClick={() => setShowShare((s) => !s)}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand hover:underline"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              {showShare ? "Hide Share Tools" : "Forward or Save Card Link (WhatsApp / Email)"}
+            </button>
+            {showShare && (
+              <ShareSendPanel
+                compact
+                title="Share Digital Gift Card"
+                url={typeof window !== "undefined" ? window.location.href : `https://touchgiftshop.co.ke/gift-cards/view/${code}`}
+                whatsappText={`🎁 TouchGift Digital Gift Card (${code}) — Value: KSh ${amount.toLocaleString()}\nOpen here:\n${typeof window !== "undefined" ? window.location.href : `https://touchgiftshop.co.ke/gift-cards/view/${code}`}`}
+                emailSubject={`TouchGift Digital Gift Card (${code})`}
+                emailBody={`Open & redeem TouchGift gift card ${code} (KSh ${amount.toLocaleString()}):\n${typeof window !== "undefined" ? window.location.href : `https://touchgiftshop.co.ke/gift-cards/view/${code}`}`}
+              />
+            )}
+          </div>
 
           {isExpired && (
             <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-4 text-center">

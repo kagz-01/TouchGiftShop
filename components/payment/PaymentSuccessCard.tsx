@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { formatKsh } from "@/lib/utils";
 import { ShareSendPanel } from "@/components/ui/ShareSendPanel";
+import GiftCardPreview, { type GiftCardStyle } from "@/components/gift-cards/GiftCardPreview";
 
 interface GiftCardShareInfo {
   code?: string;
@@ -25,6 +26,10 @@ interface GiftCardShareInfo {
   recipient_email?: string | null;
   initial_amount?: number | null;
   status?: string | null;
+  send_date?: string | null;
+  style?: GiftCardStyle | null;
+  message?: string | null;
+  sender_name?: string | null;
 }
 
 interface PaymentSuccessCardProps {
@@ -79,7 +84,12 @@ export default function PaymentSuccessCard({
   const confettiFiredRef = useRef(false);
 
   const initialState: ConfirmState = (() => {
-    if (isGiftCard && initialGiftCard?.status === "active") return "confirmed";
+    if (
+      isGiftCard &&
+      (initialGiftCard?.status === "active" || initialGiftCard?.status === "scheduled")
+    ) {
+      return "confirmed";
+    }
     const s = initialOrder?.status;
     if (s && PAID_ORDER_STATUSES.has(s)) return "confirmed";
     if (s === "failed" || s === "cancelled") return "failed";
@@ -250,7 +260,9 @@ export default function PaymentSuccessCard({
             : confirmState === "failed"
             ? "No confirmed charge was received. Your gift will not be packed or dispatched unless payment succeeds."
             : isGiftCard
-            ? "Your gift card is active and ready to be shared with the recipient."
+            ? giftCard?.status === "scheduled"
+              ? `Payment verified. Your gift card is scheduled to auto-deliver on ${giftCard.send_date}.`
+              : "Your gift card is active and ready to be shared with the recipient."
             : isPool
             ? "Your contribution has been verified by Paystack and added to the gift pool balance."
             : "Payment confirmed by Paystack. Our Nairobi fulfillment desk has locked your order in queue and will upload a photo before dispatch."}
@@ -390,9 +402,19 @@ export default function PaymentSuccessCard({
           </div>
         )}
 
-        {/* Gift Card 3-Channel Share Panel */}
+        {/* Gift Card Live Preview + 3-Channel Share Panel */}
         {confirmState === "confirmed" && isGiftCard && giftCard?.code && (
-          <div className="mt-6 text-left">
+          <div className="mt-6 text-left space-y-5">
+            <div className="max-w-[380px] mx-auto">
+              <GiftCardPreview
+                amount={Number(giftCard.initial_amount ?? paidAmount ?? 0)}
+                recipientName={giftCard.recipient_name || "Recipient"}
+                senderName={giftCard.sender_name || "A friend"}
+                message={giftCard.message || ""}
+                code={giftCard.code}
+                style={giftCard.style ?? undefined}
+              />
+            </div>
             <ShareSendPanel
               variant="light"
               title="Send Digital Gift Card"

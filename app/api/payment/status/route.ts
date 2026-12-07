@@ -31,9 +31,9 @@ export async function GET(req: Request) {
         const cardId = trackingId.replace("giftcard-", "").trim();
         const { data: card } = await supabaseAdmin
           .from("gift_cards")
-          .select("code, recipient_name, recipient_phone, recipient_email, initial_amount")
+          .select("code, recipient_name, recipient_phone, recipient_email, initial_amount, status, send_date, style, message, sender_name")
           .eq("id", cardId)
-          .eq("status", "active")
+          .in("status", ["active", "scheduled"])
           .maybeSingle();
 
         return NextResponse.json({ ...status, giftCard: card ?? null });
