@@ -52,7 +52,7 @@ function getSlotLabelAndDescription(
     case "same_day_express":
       return {
         name: slot.slot_name,
-        description: `Order before 2:00 PM EAT for Same-Day rush delivery (${formattedDay}, 2 PM – 6 PM)`,
+        description: `Order before 4:30 PM EAT for Same-Day rush delivery (${formattedDay}, 2 PM – 6 PM)`,
       };
     case "morning":
       return {
@@ -141,9 +141,9 @@ export async function GET(req: Request) {
       let cutoffNote: string | null = null;
 
       if (isToday) {
-        if (slot.slot_key === "same_day_express" && nairobi.hour >= 14) {
+        if (slot.slot_key === "same_day_express" && (nairobi.hour > 16 || (nairobi.hour === 16 && nairobi.minute >= 30))) {
           cutoffPassed = true;
-          cutoffNote = "2:00 PM same-day cutoff passed — choose Evening or Tomorrow";
+          cutoffNote = "4:30 PM same-day cutoff passed — choose Evening or Tomorrow";
         } else if (slot.slot_key === "evening" && nairobi.hour >= 16) {
           cutoffPassed = true;
           cutoffNote = "4:00 PM cutoff passed for tonight — switch to Tomorrow";

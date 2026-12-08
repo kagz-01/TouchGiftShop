@@ -27,9 +27,16 @@ export default function CutoffCountdown({
   className?: string;
 }) {
   const siteConfig = useSiteConfig();
-  const cutoffHour = siteConfig.sameDayCutoffHour || 18;
-  const cutoffMinutes = cutoffHour * 60;
-  const cutoffLabel = cutoffHour > 12 ? `${cutoffHour - 12} PM` : cutoffHour === 12 ? "12 PM" : `${cutoffHour} AM`;
+  const cutoffHour = siteConfig.sameDayCutoffHour ?? 16;
+  const cutoffMinute = siteConfig.sameDayCutoffMinute ?? (cutoffHour === 16 ? 30 : 0);
+  const cutoffMinutes = cutoffHour * 60 + cutoffMinute;
+  const minSuffix = cutoffMinute > 0 ? `:${String(cutoffMinute).padStart(2, "0")}` : "";
+  const cutoffLabel =
+    cutoffHour > 12
+      ? `${cutoffHour - 12}${minSuffix} PM`
+      : cutoffHour === 12
+      ? `12${minSuffix} PM`
+      : `${cutoffHour}${minSuffix} AM`;
   /* null on the server and on first render: the markup must be identical on
      both sides, and a clock reads as "closed" far worse than a static promise. */
   const [minutes, setMinutes] = useState<number | null>(null);

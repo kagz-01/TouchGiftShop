@@ -82,7 +82,7 @@ const FESTIVE_PRESETS = [
     label: "Christmas & New Year",
     subject: "Festive Luxury Gift Hampers Are Here — Same-Day Nairobi Delivery 🎁",
     message:
-      "Celebrate the festive season with TouchGift's curated Christmas hampers, artisan chocolates, fine wines & personalized keepsakes.\n\nOrder before 2 PM for same-day Nairobi dispatch or schedule ahead for your family, friends & corporate clients.",
+      "Celebrate the festive season with TouchGift's curated Christmas hampers, artisan chocolates, fine wines & personalized keepsakes.\n\nOrder before 4:30 PM for same-day Nairobi dispatch or schedule ahead for your family, friends & corporate clients.",
     ctaLabel: "Shop Festive Hampers",
     ctaPath: "/shop?category=gift-sets",
   },

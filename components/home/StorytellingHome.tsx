@@ -383,7 +383,7 @@ export function HeroCinematic({
               <span className="text-white/30 hidden sm:inline">•</span>
               <span className="text-white/80">Free over KES 8,000</span>
               <span className="text-white/30 hidden sm:inline">•</span>
-              <span className="text-white/90 font-medium">Order by 2:00 PM</span>
+              <span className="text-white/90 font-medium">Order by 4:30 PM</span>
             </div>
           </div>
 

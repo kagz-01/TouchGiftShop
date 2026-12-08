@@ -37,7 +37,7 @@ const GIFT_TILES: GiftTile[] = [
     id: "same-day",
     Icon: Zap,
     title: "Same-Day Gifts",
-    sub: "Order before 2 PM",
+    sub: "Order before 4:30 PM",
     href: "/shop?fast_delivery=1",
     badge: "Today",
     from: "#FF6B6B",
