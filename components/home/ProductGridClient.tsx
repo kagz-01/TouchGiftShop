@@ -119,7 +119,7 @@ export function ProductCard({
                 canQuickAdd ? "right-12" : "right-2.5"
               )}
             >
-              <div className="bg-white/95 backdrop-blur-sm rounded-xl px-3 py-2.5 text-center text-xs font-bold text-brand shadow-sm">
+              <div className="bg-[#9B1B5A] rounded-xl px-3 py-2.5 text-center text-xs font-bold text-white shadow-md">
                 View / Buy →
               </div>
             </div>
@@ -219,7 +219,7 @@ export function ProductCard({
                 <p className="text-sm line-through opacity-60" style={{ color: "var(--text-primary)" }}>{formatKsh(product.price)}</p>
               </>
             ) : (
-              <p className="text-gold font-bold text-base">{formatKsh(product.price)}</p>
+              <p className="text-[#8A6216] font-bold text-base">{formatKsh(product.price)}</p>
             )}
             {(() => {
               const unitInfo = parseProductUnitInfo(product);
@@ -266,7 +266,7 @@ export function ProductCard({
 
           <div className="flex items-center justify-between gap-1.5 flex-wrap">
             {product.is_personalizable && (
-              <span className="text-[11px] font-bold bg-brand/8 text-brand px-2 py-0.5 rounded-full flex-shrink-0">
+              <span className="text-[11px] font-bold bg-[#9B1B5A]/10 text-[#7C1447] border border-[#9B1B5A]/20 px-2 py-0.5 rounded-full flex-shrink-0">
                 <Pencil className="w-3 h-3 inline-block -mt-0.5 mr-0.5" aria-hidden="true" /> Custom
               </span>
             )}

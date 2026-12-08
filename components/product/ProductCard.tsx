@@ -229,7 +229,7 @@ export default function ProductCard({ product, index = 0, className }: ProductCa
           </h3>
           <div className="flex items-center justify-between">
             <div className="flex items-baseline gap-1.5 flex-wrap">
-              <p className="text-gold font-bold text-base">{formatKsh(product.price)}</p>
+              <p className="text-[#8A6216] dark:text-[#E8C97A] font-bold text-base">{formatKsh(product.price)}</p>
               {(() => {
                 const u = parseProductUnitInfo(product);
                 return u.priceSuffix ? (
