@@ -954,51 +954,7 @@ export default function LiveCustomizer({
       {/* ── MAIN WORKSPACE: STICKY CANVAS TOP ON MOBILE, SPLIT LEFT/RIGHT ON DESKTOP ── */}
       <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
         {/* PRODUCT STAGE */}
-        <section className="relative h-[44vh] md:h-auto md:flex-1 bg-gradient-to-b from-zinc-900 to-zinc-950 flex items-center justify-center p-3 sm:p-6 overflow-hidden shrink-0">
-          {/* Dynamic Print Zone Guide Bar */}
-          <div className="mb-2.5 flex flex-wrap items-center justify-center gap-1.5 z-20">
-            <span className="text-[11px] font-semibold text-zinc-400 mr-1">Print Zone:</span>
-            {(
-              [
-                { id: "center", label: "Center" },
-                { id: "wide", label: "Wide" },
-                { id: "plate", label: "Lower Plate" },
-                { id: "full", label: "Full" },
-              ] as const
-            ).map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => applyGuidePreset(p.id)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
-                  showGuide && guidePreset === p.id
-                    ? "bg-[#9B1B5A] border-[#9B1B5A] text-white"
-                    : "bg-white/5 border-white/10 text-zinc-300 hover:bg-white/10"
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={toggleAdjustGuide}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
-                adjustingGuide
-                  ? "bg-amber-500 border-amber-400 text-black"
-                  : "bg-white/5 border-white/10 text-amber-300 hover:bg-white/10"
-              }`}
-            >
-              {adjustingGuide ? "Done Resizing" : "Move / Resize"}
-            </button>
-            <button
-              type="button"
-              onClick={toggleGuideVisibility}
-              className="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10 transition-colors"
-            >
-              {showGuide ? "Hide Guide" : "Show Guide"}
-            </button>
-          </div>
-
+        <section className="relative h-[44vh] md:h-auto md:flex-1 bg-gradient-to-b from-zinc-900 to-zinc-950 flex flex-col items-center justify-center p-3 sm:p-6 overflow-hidden shrink-0">
           <div
             ref={containerRef}
             className={`relative w-full max-w-xs sm:max-w-md md:max-w-lg lg:max-w-xl h-full max-h-[320px] sm:max-h-[440px] md:max-h-[560px] bg-white rounded-2xl md:rounded-3xl shadow-2xl overflow-hidden border border-white/10 ${
@@ -1009,12 +965,20 @@ export default function LiveCustomizer({
           </div>
 
           {/* Floating Stage Pill */}
-          <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 z-20 text-[11px] text-zinc-200 whitespace-nowrap">
+          <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/15 z-20 text-[11px] text-zinc-200 whitespace-nowrap">
             <span>
               {userObjects.length} layer{userObjects.length !== 1 ? "s" : ""}
             </span>
             <span className="text-white/30">•</span>
-            <span className="text-amber-300 font-medium">Drag or pinch to resize</span>
+            <button
+              type="button"
+              onClick={toggleAdjustGuide}
+              className={`font-semibold transition-colors ${
+                adjustingGuide ? "text-amber-300" : "text-amber-200 hover:text-white"
+              }`}
+            >
+              {adjustingGuide ? "Done Resizing Zone" : "Resize Print Zone"}
+            </button>
             {selectedObject && (
               <>
                 <span className="text-white/30">•</span>
