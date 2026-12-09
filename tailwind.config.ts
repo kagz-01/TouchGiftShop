@@ -39,7 +39,7 @@ const config: Config = {
         success: "#22C55E",
       },
       fontFamily: {
-        display: ['var(--font-display)', "Georgia", "serif"],
+        display: ['var(--font-sans)', "system-ui", "-apple-system", "sans-serif"],
         sans: ['var(--font-sans)', "system-ui", "-apple-system", "sans-serif"],
       },
       borderRadius: {

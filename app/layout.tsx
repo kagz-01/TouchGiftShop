@@ -20,18 +20,8 @@ import { Analytics } from "@vercel/analytics/next";
    build with no cache, and this machine's route to fonts.gstatic.com is
    unreliable, so builds failed at random. These also remove the same risk from
    production deploys. Variable fonts, latin subset, 300-700. */
-const cormorant = localFont({
-  src: "./../public/fonts/CormorantGaramond-Variable.woff2",
-  weight: "300 700",
-  style: "normal",
-  variable: "--font-display",
-  display: "swap",
-  fallback: ["Georgia", "serif"],
-  adjustFontFallback: false,
-});
-
-const inter = localFont({
-  src: "./../public/fonts/Inter-Variable.woff2",
+const googleSans = localFont({
+  src: "./../public/fonts/GoogleSansFlex-Variable.woff2",
   weight: "300 700",
   style: "normal",
   variable: "--font-sans",
@@ -126,7 +116,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${inter.variable} ${playfair.variable}`}>
+    <html lang="en" className={`${googleSans.variable} ${playfair.variable}`}>
       {/* overflow-x-clip, not overflow-x-hidden: hidden turns <body> into a
           scroll container and silently breaks position:sticky descendants
           (the mobile top bar scrolled away on every page). clip keeps the
