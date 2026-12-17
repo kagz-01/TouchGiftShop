@@ -153,7 +153,14 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                       {/* Qty Controls */}
                       <div className="flex items-center bg-gray-50 border border-black/8 rounded-lg overflow-hidden">
                         <button
-                          onClick={() => updateQuantity(item.productId, item.quantity - 1)}
+                          onClick={() =>
+                            updateQuantity(
+                              item.productId,
+                              item.quantity - 1,
+                              item.selectedColor,
+                              item.selectedSize
+                            )
+                          }
                           disabled={item.quantity <= 1}
                           aria-label="Decrease"
                           className="px-2 py-1 text-brand-muted hover:text-brand hover:bg-brand/5 disabled:opacity-40 transition-colors"
@@ -164,7 +171,14 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                           {item.quantity}
                         </span>
                         <button
-                          onClick={() => updateQuantity(item.productId, item.quantity + 1)}
+                          onClick={() =>
+                            updateQuantity(
+                              item.productId,
+                              item.quantity + 1,
+                              item.selectedColor,
+                              item.selectedSize
+                            )
+                          }
                           aria-label="Increase"
                           className="px-2 py-1 text-brand-muted hover:text-brand hover:bg-brand/5 transition-colors"
                         >
@@ -178,9 +192,11 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                           {formatKsh(item.price * item.quantity)}
                         </span>
                         <button
-                          onClick={() => removeItem(item.productId)}
+                          onClick={() =>
+                            removeItem(item.productId, item.selectedColor, item.selectedSize)
+                          }
                           aria-label={`Remove ${item.name}`}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-all opacity-0 group-hover:opacity-100"
+                          className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all opacity-80 sm:opacity-0 sm:group-hover:opacity-100"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

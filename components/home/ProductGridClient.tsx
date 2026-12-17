@@ -200,6 +200,13 @@ export function ProductCard({
             >
               {justAdded ? <Check className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
             </button>
+          ) : !product.is_coming_soon && product.in_stock ? (
+            <Link
+              href={`/product/${product.slug}`}
+              className="sm:hidden absolute bottom-2 right-2 z-10 px-2.5 py-1 rounded-full bg-[#9B1B5A] text-white text-[11px] font-bold shadow-md"
+            >
+              View →
+            </Link>
           ) : null}
         </div>
 

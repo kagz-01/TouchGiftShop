@@ -23,8 +23,8 @@ export interface CartItem {
 interface CartContextType {
   items: CartItem[];
   addItem: (product: Product, quantity?: number, options?: Partial<Pick<CartItem, "giftNote" | "personalization" | "customizationImageUrl" | "fulfillmentPayload" | "giftWrapping" | "giftWrappingStyle" | "selectedColor" | "selectedSize">>) => void;
-  removeItem: (productId: string) => void;
-  updateQuantity: (productId: string, quantity: number) => void;
+  removeItem: (productId: string, selectedColor?: string, selectedSize?: string) => void;
+  updateQuantity: (productId: string, quantity: number, selectedColor?: string, selectedSize?: string) => void;
   clearCart: () => void;
   subtotal: number;
   itemCount: number;
@@ -64,12 +64,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addItem = useCallback(
     (product: Product, quantity = 1, options?: Partial<Pick<CartItem, "giftNote" | "personalization" | "customizationImageUrl" | "fulfillmentPayload" | "giftWrapping" | "giftWrappingStyle" | "selectedColor" | "selectedSize">>) => {
-      // Calculate effective price: size variant override > sale price > regular price
+      // Calculate effective price: size variant override > color variant override > sale price > regular price
       let effectivePrice = product.sale_price ?? product.price;
       if (options?.selectedSize && product.size_variants?.length) {
         const sizeVariant = product.size_variants.find(v => v.name === options.selectedSize);
         if (sizeVariant?.priceOverride != null) {
           effectivePrice = sizeVariant.priceOverride;
+        }
+      } else if (options?.selectedColor && product.color_variants?.length) {
+        const colorVariant = product.color_variants.find(v => v.name === options.selectedColor);
+        if (colorVariant?.priceOverride != null) {
+          effectivePrice = colorVariant.priceOverride;
         }
       }
 
@@ -113,14 +118,36 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const removeItem = useCallback((productId: string) => {
-    setItems((prev) => prev.filter((i) => i.productId !== productId));
-  }, []);
+  const matchesVariant = (
+    item: CartItem,
+    productId: string,
+    selectedColor?: string,
+    selectedSize?: string
+  ) =>
+    item.productId === productId &&
+    (selectedColor === undefined ? true : item.selectedColor === selectedColor) &&
+    (selectedSize === undefined ? true : item.selectedSize === selectedSize);
 
-  const updateQuantity = useCallback((productId: string, quantity: number) => {
-    if (quantity < 1) return;
-    setItems((prev) => prev.map((i) => (i.productId === productId ? { ...i, quantity } : i)));
-  }, []);
+  const removeItem = useCallback(
+    (productId: string, selectedColor?: string, selectedSize?: string) => {
+      setItems((prev) =>
+        prev.filter((i) => !matchesVariant(i, productId, selectedColor, selectedSize))
+      );
+    },
+    []
+  );
+
+  const updateQuantity = useCallback(
+    (productId: string, quantity: number, selectedColor?: string, selectedSize?: string) => {
+      if (quantity < 1) return;
+      setItems((prev) =>
+        prev.map((i) =>
+          matchesVariant(i, productId, selectedColor, selectedSize) ? { ...i, quantity } : i
+        )
+      );
+    },
+    []
+  );
 
   const clearCart = useCallback(() => setItems([]), []);
 

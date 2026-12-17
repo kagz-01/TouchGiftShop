@@ -3,13 +3,15 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/lib/cart";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { MenuRow } from "@/components/layout/MenuRow";
 import {
   Menu,
+  Search,
+  X,
   ShoppingBag,
   Bell,
   Map,
@@ -28,13 +30,17 @@ import {
 
 export default function MobileTopBar() {
   const pathname = usePathname()!;
+  const router = useRouter();
   const { itemCount } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const wrapRef = useRef<HTMLDivElement>(null);
 
   // Close the dropdown when the route changes (covers row taps and back nav).
   useEffect(() => {
     setMenuOpen(false);
+    setSearchOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -109,6 +115,25 @@ export default function MobileTopBar() {
 
         <div className="flex-1" />
 
+        {/* Mobile Search toggle */}
+        <button
+          type="button"
+          onClick={() => {
+            setMenuOpen(false);
+            setSearchOpen((v) => !v);
+          }}
+          aria-expanded={searchOpen}
+          aria-label="Search gifts"
+          className={cn(
+            "shrink-0 flex items-center justify-center w-11 h-11 rounded-full transition-colors",
+            searchOpen
+              ? "bg-brand text-white shadow-ribbon"
+              : "text-brand-muted hover:text-brand hover:bg-brand/5"
+          )}
+        >
+          {searchOpen ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
+        </button>
+
         {/* Right: profile "T" (create/view profile), then theme */}
         <Link
           href="/account"
@@ -121,6 +146,41 @@ export default function MobileTopBar() {
           <ThemeToggle />
         </div>
       </div>
+
+      {/* Mobile expandable search bar */}
+      {searchOpen && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = searchQuery.trim();
+            if (!q) return;
+            setSearchOpen(false);
+            router.push(`/shop?q=${encodeURIComponent(q)}`);
+          }}
+          className="mt-2 flex items-center gap-2 rounded-2xl border px-3 py-2 shadow-card backdrop-blur-xl"
+          style={{
+            background: "var(--card-bg)",
+            borderColor: "var(--card-border)",
+          }}
+        >
+          <Search className="w-4 h-4 text-brand shrink-0" />
+          <input
+            type="search"
+            autoFocus
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search gifts, flowers, hampers, tech…"
+            aria-label="Search gifts"
+            className="flex-1 bg-transparent text-sm text-brand-deep dark:text-white placeholder:text-brand-muted outline-none"
+          />
+          <button
+            type="submit"
+            className="px-3 py-1.5 rounded-xl bg-[#9B1B5A] text-white text-xs font-bold shrink-0"
+          >
+            Go
+          </button>
+        </form>
+      )}
 
       {/* Dropdown — pure account/utility; every build tool lives in the
           Gift Lab (Build) sheet so nothing is duplicated here. */}

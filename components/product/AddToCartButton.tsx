@@ -203,13 +203,13 @@ export default function AddToCartButton({
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-brand-deep text-sm truncate">{product.name}</p>
                   <div className="flex items-center gap-2 mt-0.5">
-                    {product.sale_price && product.sale_price < product.price ? (
+                    {product.sale_price && product.sale_price < product.price && effectivePrice === product.sale_price ? (
                       <>
-                        <p className="text-red-500 font-bold text-base">{formatKsh(product.sale_price)}</p>
+                        <p className="text-red-500 font-bold text-base">{formatKsh(effectivePrice)}</p>
                         <p className="text-gray-400 text-xs line-through">{formatKsh(product.price)}</p>
                       </>
                     ) : (
-                      <p className="text-gold font-bold text-base">{formatKsh(product.price)}</p>
+                      <p className="text-[#8A6216] font-bold text-base">{formatKsh(effectivePrice)}</p>
                     )}
                   </div>
                 </div>

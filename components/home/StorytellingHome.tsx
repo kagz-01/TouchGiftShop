@@ -456,8 +456,8 @@ export function HeroCinematic({
             })}
             
             {/* Custom Vibe Builder Button */}
-            <button
-              onClick={() => alert("Custom Builder coming soon!")}
+            <Link
+              href="/gift-lab"
               className="snap-center relative px-5 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap transition-all duration-300 border border-white/20 bg-gradient-to-r from-brand/80 to-coral/80 text-white shadow-[0_0_15px_rgba(155,27,90,0.4)] hover:scale-105 flex-shrink-0 flex items-center gap-1.5 group overflow-hidden"
             >
               <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
@@ -465,7 +465,7 @@ export function HeroCinematic({
                 <Sparkles className="w-3.5 h-3.5" />
                 Custom Vibe
               </span>
-            </button>
+            </Link>
           </div>
         </div>
       </div>
@@ -652,7 +652,7 @@ export function SolutionSection({ shots }: { shots: CorporateShot[] }) {
                     <p className="font-display font-semibold text-sm text-theme-heading leading-tight line-clamp-1 group-hover:text-brand transition-colors">
                       {g.label}
                     </p>
-                    <p className="text-xs font-bold text-gold mt-1">{formatKsh(g.price)}</p>
+                    <p className="text-xs font-bold text-[#8A6216] dark:text-[#E8C97A] mt-1">{formatKsh(g.price)}</p>
                   </div>
                 </Link>
               );

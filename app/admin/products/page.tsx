@@ -296,10 +296,42 @@ export default function AdminProductsPage() {
   };
 
   const handleSave = async () => {
+    if (!form.name.trim()) {
+      setActiveTab("basic");
+      alert("Please enter a Product Name.");
+      return;
+    }
+    if (!form.slug.trim()) {
+      setActiveTab("basic");
+      alert("Please enter a URL Slug.");
+      return;
+    }
+    if (!Number.isFinite(Number(form.price)) || Number(form.price) <= 0) {
+      setActiveTab("pricing");
+      alert("Please enter a Regular Price greater than 0.");
+      return;
+    }
+
     setSaving(true);
     try {
+      const cleanColorVariants = form.color_variants
+        .filter((cv) => cv.name.trim().length > 0)
+        .map((cv) => ({
+          ...cv,
+          name: cv.name.trim(),
+          image: cv.image?.trim() || null,
+        }));
+      const cleanSizeVariants = form.size_variants
+        .filter((sv) => sv.name.trim().length > 0)
+        .map((sv) => ({ ...sv, name: sv.name.trim() }));
+
       const payload = {
         ...form,
+        name: form.name.trim(),
+        slug: form.slug.trim(),
+        price: Number(form.price),
+        color_variants: cleanColorVariants,
+        size_variants: cleanSizeVariants,
         sale_price: form.sale_price ? Number(form.sale_price) : null,
         stock_quantity: form.stock_quantity ? Number(form.stock_quantity) : null,
         weight_kg: form.weight_kg ? Number(form.weight_kg) : null,
@@ -308,26 +340,31 @@ export default function AdminProductsPage() {
         seo_description: form.seo_description || null,
       };
 
-      if (editingProduct) {
-        const res = await fetch("/api/admin/products", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: editingProduct.id, ...payload }),
-        });
-        if (!res.ok) throw new Error("Failed to update");
-      } else {
-        const res = await fetch("/api/admin/products", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) throw new Error("Failed to create");
+      const res = editingProduct
+        ? await fetch("/api/admin/products", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: editingProduct.id, ...payload }),
+          })
+        : await fetch("/api/admin/products", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        const msg =
+          typeof errData?.error === "string"
+            ? errData.error
+            : errData?.error?.formErrors?.join(", ") || "Failed to save product";
+        throw new Error(msg);
       }
       setShowCreate(false);
       setEditingProduct(null);
       fetchProducts();
-    } catch {
-      alert("Something went wrong");
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setSaving(false);
     }

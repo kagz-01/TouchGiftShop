@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
@@ -28,6 +28,7 @@ import {
 function useShopParamNav() {
   const router = useRouter();
   const searchParams = useSearchParams()!;
+  const [isPending, startTransition] = useTransition();
 
   function pushParams(updates: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString());
@@ -36,7 +37,9 @@ function useShopParamNav() {
       else params.set(k, v);
     }
     const qs = params.toString();
-    router.push(qs ? `/shop?${qs}` : "/shop");
+    startTransition(() => {
+      router.push(qs ? `/shop?${qs}` : "/shop");
+    });
   }
 
   function toggleParam(key: string, value: string) {
@@ -44,7 +47,7 @@ function useShopParamNav() {
     pushParams({ [key]: current === value ? null : value });
   }
 
-  return { searchParams, pushParams, toggleParam };
+  return { searchParams, pushParams, toggleParam, isPending };
 }
 
 /* ── Bottom sheet primitive ────────────────────────────────────────────────── */
@@ -236,14 +239,19 @@ function BarChip({
 type SheetKind = "sort" | "filters" | null;
 
 export function ShopRefineRail() {
-  const { searchParams, pushParams, toggleParam } = useShopParamNav();
+  const { searchParams, pushParams, toggleParam, isPending } = useShopParamNav();
   const categories = useShopCategories();
   const catRowRef = useRef<HTMLDivElement>(null);
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [customMin, setCustomMin] = useState("");
   const [customMax, setCustomMax] = useState("");
+  const [pendingCategory, setPendingCategory] = useState<string | null>(null);
 
   const activeCategory = searchParams.get("category") ?? "";
+  useEffect(() => {
+    setPendingCategory(null);
+  }, [activeCategory]);
+  const effectiveCategory = pendingCategory !== null ? pendingCategory : activeCategory;
   const activeSubValue = searchParams.get("subcat") || searchParams.get("tag") || "";
   const activeSort = searchParams.get("sort") ?? "";
   const activeOnSale = searchParams.get("onSale") ?? "";
@@ -295,17 +303,20 @@ export function ShopRefineRail() {
         style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
         aria-label="Shop categories"
       >
-        {tabs.map((cat, index) => {
-          const isActive = activeCategory === cat.slug;
+        {tabs.map((cat) => {
+          const isActive = effectiveCategory === cat.slug;
           return (
             <BarChip
               key={cat.slug || "all"}
               active={isActive}
               activeClassName={categoryActiveStyle(cat.slug)}
               data-active={isActive}
-              staggerDelay={index * 0.025}
-              onClick={() => pushParams({ category: cat.slug || null, subcat: null, tag: null })}
+              onClick={() => {
+                setPendingCategory(cat.slug);
+                pushParams({ category: cat.slug || null, subcat: null, tag: null });
+              }}
               aria-pressed={isActive}
+              className={isPending && pendingCategory === cat.slug ? "opacity-80" : undefined}
             >
               <span className="flex items-center [&>svg]:w-3.5 [&>svg]:h-3.5">
                 {categoryIcon(cat.slug)}

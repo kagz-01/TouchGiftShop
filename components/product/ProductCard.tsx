@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { formatKsh, cn } from "@/lib/utils";
 import { parseProductUnitInfo } from "@/lib/product-units";
+import { resolveColorCss } from "@/lib/color-map";
 import type { Product } from "@/lib/types";
 import { useState } from "react";
 import { useSubscription } from "@/components/reminders/SubscriptionProvider";
@@ -257,6 +258,18 @@ export default function ProductCard({ product, index = 0, className }: ProductCa
               </svg>
             </div>
           </div>
+          {product.color_variants && product.color_variants.length > 0 && (
+            <div className="flex items-center gap-1 mt-2 flex-wrap">
+              {product.color_variants.slice(0, 6).map((cv, i) => (
+                <span
+                  key={i}
+                  className="w-3.5 h-3.5 rounded-full border border-black/15"
+                  style={{ background: resolveColorCss(cv.name, (cv as { hex?: string }).hex) }}
+                  title={cv.name.trim()}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </Link>
