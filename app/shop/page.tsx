@@ -158,6 +158,11 @@ const SUB_META: Record<string, { title: string; subtitle: string; parent: string
     subtitle: "Crystal trophies and personalized plaques celebrating excellence.",
     parent: "Categories",
   },
+  "tech-gadgets": {
+    title: "Tech & Gadgets",
+    subtitle: "Smart desk clocks, Bluetooth speakers, magnetic powerbanks & tech accessories.",
+    parent: "Categories",
+  },
   premium: {
     title: "The Platinum Edit",
     subtitle: "Our most exclusive luxury creations for moments that demand perfection.",

@@ -60,7 +60,7 @@ export async function GET() {
     { categories },
     {
       headers: {
-        "cache-control": "public, s-maxage=60, stale-while-revalidate=300",
+        "cache-control": "public, s-maxage=15, stale-while-revalidate=30",
       },
     }
   );

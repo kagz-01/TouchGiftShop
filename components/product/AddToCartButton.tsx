@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { formatKsh } from "@/lib/utils";
+import { resolveColorCss } from "@/lib/color-map";
 import {
   computeCustomStemPrice,
   MAX_FLOWER_STEMS,
@@ -15,7 +16,15 @@ import type { Product } from "@/lib/types";
 import CartDrawer from "@/components/cart/CartDrawer";
 import { X, Minus, Plus, Sparkles, Zap, ShoppingCart, Check, Gift, Flower2 } from "lucide-react";
 
-export default function AddToCartButton({ product }: { product: Product }) {
+export default function AddToCartButton({
+  product,
+  initialColor,
+  initialSize,
+}: {
+  product: Product;
+  initialColor?: string;
+  initialSize?: string;
+}) {
   const router = useRouter();
   const { addItem, itemCount } = useCart();
   const [mounted, setMounted] = useState(false);
@@ -26,8 +35,16 @@ export default function AddToCartButton({ product }: { product: Product }) {
   const [customizationImageUrl, setCustomizationImageUrl] = useState<string | null>(null);
   const [giftNote, setGiftNote] = useState("");
   const [addedToCart, setAddedToCart] = useState(false);
-  const [selectedColor, setSelectedColor] = useState<string | undefined>(undefined);
-  const [selectedSize, setSelectedSize] = useState<string | undefined>(undefined);
+  const [selectedColor, setSelectedColor] = useState<string | undefined>(initialColor);
+  const [selectedSize, setSelectedSize] = useState<string | undefined>(initialSize);
+
+  useEffect(() => {
+    setSelectedColor(initialColor);
+  }, [initialColor]);
+
+  useEffect(() => {
+    setSelectedSize(initialSize);
+  }, [initialSize]);
   const unitInfo = parseProductUnitInfo(product);
   const [customStems, setCustomStems] = useState<number>(
     Math.max(MIN_FLOWER_STEMS, unitInfo.baseStems)
@@ -68,6 +85,9 @@ export default function AddToCartButton({ product }: { product: Product }) {
     if (selectedSize && product.size_variants?.length) {
       const sv = product.size_variants.find(v => v.name === selectedSize);
       if (sv?.priceOverride != null) price = sv.priceOverride;
+    } else if (selectedColor && product.color_variants?.length) {
+      const cv = product.color_variants.find(v => v.name === selectedColor);
+      if (cv?.priceOverride != null) price = cv.priceOverride;
     }
     return price;
   };
@@ -224,8 +244,14 @@ export default function AddToCartButton({ product }: { product: Product }) {
                             : "border-black/10 hover:border-brand/50"
                         }`}
                       >
-                        <span className="w-4 h-4 rounded-full border border-gray-200" style={{ backgroundColor: cv.name.toLowerCase() }} />
-                        {cv.name}
+                        <span
+                          className="w-4 h-4 rounded-full border border-gray-300 shrink-0"
+                          style={{ background: resolveColorCss(cv.name, (cv as { hex?: string }).hex) }}
+                        />
+                        <span>{cv.name}</span>
+                        {cv.priceOverride && (
+                          <span className="text-xs text-brand font-bold">{formatKsh(cv.priceOverride)}</span>
+                        )}
                       </button>
                     ))}
                   </div>

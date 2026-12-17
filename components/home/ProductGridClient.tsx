@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { cn, formatKsh } from "@/lib/utils";
+import { resolveColorCss } from "@/lib/color-map";
 import { getProductBadges } from "@/lib/product-badges";
 import { parseProductUnitInfo, type ProductUnitKind } from "@/lib/product-units";
 import type { Product } from "@/lib/types";
@@ -249,17 +250,17 @@ export function ProductCard({
 
           {/* Color dots */}
           {hasColors && (
-            <div className="flex items-center gap-1 mb-1.5">
-              {product.color_variants!.slice(0, 5).map((cv, i) => (
+            <div className="flex items-center gap-1 mb-1.5 flex-wrap">
+              {product.color_variants!.slice(0, 6).map((cv, i) => (
                 <span
                   key={i}
-                  className="w-3.5 h-3.5 rounded-full border border-gray-200"
-                  style={{ backgroundColor: cv.name.toLowerCase() }}
-                  title={cv.name}
+                  className="w-3.5 h-3.5 rounded-full border border-black/15 shadow-xs"
+                  style={{ background: resolveColorCss(cv.name, (cv as { hex?: string }).hex) }}
+                  title={cv.name.trim()}
                 />
               ))}
-              {product.color_variants!.length > 5 && (
-                <span className="text-[12px] text-gray-400 ml-0.5">+{product.color_variants!.length - 5}</span>
+              {product.color_variants!.length > 6 && (
+                <span className="text-[11px] font-semibold text-brand-muted ml-0.5">+{product.color_variants!.length - 6}</span>
               )}
             </div>
           )}

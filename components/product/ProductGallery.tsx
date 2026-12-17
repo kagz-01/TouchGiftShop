@@ -14,6 +14,7 @@ interface ProductGalleryProps {
   in_stock: boolean;
   is_personalizable: boolean;
   materialType?: "leather" | "metal" | "wood" | "glass" | "fabric" | "apparel" | "drinkware" | "umbrella" | "largeformat" | "default";
+  externalImage?: string | null;
 }
 
 export default function ProductGallery({
@@ -23,17 +24,28 @@ export default function ProductGallery({
   in_stock,
   is_personalizable,
   materialType = "default",
+  externalImage = null,
 }: ProductGalleryProps) {
-  // Merge primary image_url + extra images[] so thumbnails always appear for multi-image products
+  // Merge primary image_url + extra images[] + optional variant externalImage
   const allImages = (() => {
     const all: string[] = [];
     if (image_url) all.push(image_url);
     for (const img of (images ?? [])) {
-      if (img && img !== image_url) all.push(img);
+      if (img && !all.includes(img)) all.push(img);
+    }
+    if (externalImage && !all.includes(externalImage)) {
+      all.unshift(externalImage);
     }
     return all;
   })();
   const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    if (!externalImage) return;
+    const idx = allImages.indexOf(externalImage);
+    if (idx >= 0) setActiveIndex(idx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalImage]);
 
   const [showCustomizer, setShowCustomizer] = useState(false);
 

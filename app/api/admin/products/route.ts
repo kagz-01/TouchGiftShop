@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/admin-auth";
+import { clearProductMemo } from "@/lib/product-cache";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -11,6 +12,7 @@ const supabase = createClient(
 
 const ColorVariantSchema = z.object({
   name: z.string().min(1),
+  hex: z.string().optional().nullable(),
   image: z.string().url().optional().nullable(),
   priceOverride: z.number().optional().nullable(),
 });
@@ -50,10 +52,15 @@ const ALLOWED_FIELDS = [
   "color_variants", "size_variants", "is_coming_soon",
 ];
 
-// Homepage + sitemap are prerendered; without this, edits only show up on the
-// next ISR cycle (or next deploy).
-function revalidateCatalog() {
+// Revalidate storefront pages, category counts, product pages & in-memory cache immediately.
+function revalidateCatalog(slugOrId?: string) {
+  clearProductMemo(slugOrId);
+  revalidatePath("/", "layout");
   revalidatePath("/");
+  revalidatePath("/shop");
+  revalidatePath("/api/categories");
+  revalidatePath("/corporate/catalog");
+  revalidatePath("/product/[id]", "page");
   revalidatePath("/sitemap.xml");
 }
 
@@ -179,13 +186,15 @@ export async function POST(req: Request) {
     await supabase.from("product_categories").insert(links);
   }
 
-  // Broadcast product update for real-time shop refresh
-  const channel = supabase.channel("products-updates");
-  await channel.send({
-    type: "broadcast",
-    event: "product-created",
-    payload: { productId: product.id, name: product.name },
-  });
+  // Broadcast product update on the same channel ProductGridClient subscribes to
+  try {
+    const channel = supabase.channel("shop-products-live");
+    await channel.send({
+      type: "broadcast",
+      event: "product-created",
+      payload: { productId: product.id, name: product.name },
+    });
+  } catch {}
 
   revalidateCatalog();
 
@@ -277,12 +286,14 @@ export async function PATCH(req: Request) {
   }
 
   // Broadcast for real-time shop refresh
-  const channel = supabase.channel("products-updates");
-  await channel.send({
-    type: "broadcast",
-    event: "product-updated",
-    payload: { productId: id, updates: cleanUpdates },
-  });
+  try {
+    const channel = supabase.channel("shop-products-live");
+    await channel.send({
+      type: "broadcast",
+      event: "product-updated",
+      payload: { productId: id, updates: cleanUpdates },
+    });
+  } catch {}
 
   revalidateCatalog();
 
@@ -309,12 +320,14 @@ export async function DELETE(req: Request) {
   }
 
   // Broadcast for real-time shop refresh
-  const channel = supabase.channel("products-updates");
-  await channel.send({
-    type: "broadcast",
-    event: "product-deleted",
-    payload: { productId: id },
-  });
+  try {
+    const channel = supabase.channel("shop-products-live");
+    await channel.send({
+      type: "broadcast",
+      event: "product-deleted",
+      payload: { productId: id },
+    });
+  } catch {}
 
   revalidateCatalog();
 

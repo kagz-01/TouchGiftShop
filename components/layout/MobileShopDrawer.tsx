@@ -79,6 +79,13 @@ const VISUAL_CATEGORIES: VisualCategory[] = [
     icon: <Clock className="w-5 h-5 text-sky-600" />,
     gradient: "from-sky-500/10 via-blue-500/5 to-transparent border-sky-200/50 dark:border-sky-900/30",
   },
+  {
+    title: "Tech & Gadgets",
+    subtitle: "Powerbanks, speakers & smart desk gear",
+    href: "/shop?category=tech-gadgets",
+    icon: <Laptop className="w-5 h-5 text-amber-600" />,
+    gradient: "from-amber-500/10 via-stone-500/5 to-transparent border-amber-200/50 dark:border-amber-900/30",
+  },
 ];
 
 const BUDGET_CHIPS = [

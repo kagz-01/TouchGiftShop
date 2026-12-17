@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useCallback, useState, useEffect } from "react";
+import { useRef, useCallback, useState, useEffect, useTransition } from "react";
 import { cn } from "@/lib/utils";
 import { categoryIcon, categoryActiveStyle } from "@/components/shop/CategoryIcons";
 import { useShopCategories } from "@/components/shop/useShopCategories";
@@ -41,6 +41,12 @@ export default function ShopFilterBar() {
   const [customMin, setCustomMin] = useState("");
   const [customMax, setCustomMax] = useState("");
   const [showCustom, setShowCustom] = useState(false);
+  const [pendingCategory, setPendingCategory] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setPendingCategory(null);
+  }, [activeCategory]);
 
   const checkScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -69,7 +75,9 @@ export default function ShopFilterBar() {
       else params.set(k, v);
     }
     const qs = params.toString();
-    router.push(qs ? `/shop?${qs}` : "/shop");
+    startTransition(() => {
+      router.push(qs ? `/shop?${qs}` : "/shop");
+    });
   }
 
   function toggleParam(key: string, value: string) {
@@ -78,7 +86,8 @@ export default function ShopFilterBar() {
   }
 
   function setCategory(slug: string) {
-    pushParams({ category: slug || null });
+    setPendingCategory(slug);
+    pushParams({ category: slug || null, subcat: null, tag: null });
   }
 
   function setSort(value: string) {
@@ -159,16 +168,19 @@ export default function ShopFilterBar() {
           style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
         >
           {buildCategoryTabs(categories).map((cat) => {
-            const isActive = activeCategory === cat.slug;
+            const effectiveCat = pendingCategory !== null ? pendingCategory : activeCategory;
+            const isActive = effectiveCat === cat.slug;
             return (
               <button
                 key={cat.slug || 'all'}
+                type="button"
                 onClick={() => setCategory(cat.slug)}
                 className={cn(
-                  "relative flex items-center gap-2 shrink-0 h-10 pl-1.5 pr-4 rounded-full text-xs font-semibold transition-all duration-300 border snap-start",
+                  "relative flex items-center gap-2 shrink-0 h-10 pl-1.5 pr-4 rounded-full text-xs font-semibold transition-all duration-200 border snap-start cursor-pointer",
                   isActive
                     ? categoryActiveStyle(cat.slug)
                     : "bg-white/60 hover:bg-white dark:bg-black/20 dark:hover:bg-black/40 border-black/10 dark:border-white/10 hover:border-brand/40",
+                  isPending && pendingCategory === cat.slug && "opacity-80"
                 )}
                 style={!isActive ? {
                   color: "var(--heading-color)",

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { clearProductMemo } from "@/lib/product-cache";
 import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "@/lib/admin-auth";
 
@@ -223,7 +224,13 @@ export async function POST(req: Request) {
     await broadcast("products-imported", { created: summary.created, updated: summary.updated });
     // Homepage is prerendered — purge it so re-imported products show up now,
     // not on the next ISR cycle.
+    clearProductMemo();
+    revalidatePath("/", "layout");
     revalidatePath("/");
+    revalidatePath("/shop");
+    revalidatePath("/api/categories");
+    revalidatePath("/corporate/catalog");
+    revalidatePath("/product/[id]", "page");
     revalidatePath("/sitemap.xml");
   }
 
