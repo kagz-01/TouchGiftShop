@@ -13,6 +13,11 @@ import {
 } from "@/components/admin/DriverDispatchModal";
 import { ConciergeResolutionModal } from "@/components/admin/ConciergeResolutionModal";
 import {
+  ReconcileStatusModal,
+  RECONCILIATION_METHOD_LABELS,
+} from "@/components/admin/ReconcileStatusModal";
+import type { OrderReconciliationEntry } from "@/lib/order-reconciliation";
+import {
   ArrowLeft,
   Package,
   Truck,
@@ -41,6 +46,7 @@ import {
   Lock,
   Trash2,
   HeartHandshake,
+  FileCheck2,
 } from "lucide-react";
 
 const STATUSES = [
@@ -191,6 +197,8 @@ export default function AdminOrderDetailPage() {
   const [riderUrl, setRiderUrl] = useState("");
   const [showDispatchModal, setShowDispatchModal] = useState(false);
   const [showResolutionModal, setShowResolutionModal] = useState(false);
+  const [showReconcileModal, setShowReconcileModal] = useState(false);
+  const [reconciliations, setReconciliations] = useState<OrderReconciliationEntry[]>([]);
   const [reversalModal, setReversalModal] = useState<{
     mode: "failed" | "cancelled" | "refunded";
   } | null>(null);
@@ -204,9 +212,16 @@ export default function AdminOrderDetailPage() {
 
   const fetchOrder = useCallback(async () => {
     try {
-      const res = await fetch(`/api/admin/orders/${orderId}`);
-      const data = await res.json();
+      const [ordRes, recRes] = await Promise.all([
+        fetch(`/api/admin/orders/${orderId}`),
+        fetch(`/api/admin/orders/${orderId}/reconcile`),
+      ]);
+      const data = await ordRes.json();
       setOrder(data.order);
+      if (recRes.ok) {
+        const recJson = await recRes.json().catch(() => ({}));
+        if (Array.isArray(recJson.entries)) setReconciliations(recJson.entries);
+      }
     } catch {
       setError("Failed to load order");
     } finally {
@@ -825,6 +840,74 @@ export default function AdminOrderDetailPage() {
                   </div>
                 </div>
               )}
+
+              <div className="mt-4 pt-4 border-t border-gray-200 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setShowReconcileModal(true)}
+                  disabled={updating}
+                  className="w-full flex items-center gap-3 p-3 rounded-xl bg-[#1A000A] text-white hover:opacity-90 disabled:opacity-50 transition-opacity text-left min-h-[48px]"
+                >
+                  <FileCheck2 className="w-4 h-4 shrink-0 text-[#E8C97A]" />
+                  <span className="flex flex-col">
+                    <span className="font-semibold text-sm">
+                      Convert Status with Proof (Audit Log)
+                    </span>
+                    <span className="text-xs text-white/75">
+                      e.g. Failed → Refunded, Pending → Paid via M-Pesa/Bank with ref &amp; screenshot
+                    </span>
+                  </span>
+                </button>
+
+                {reconciliations.length > 0 && (
+                  <div className="rounded-xl bg-stone-50 border border-stone-200 p-3 space-y-2.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                      Reconciliation Ledger ({reconciliations.length})
+                    </p>
+                    <div className="space-y-2">
+                      {reconciliations.map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="rounded-lg bg-white border border-stone-200 p-2.5 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[#1A000A]">
+                              {entry.fromStatus} → {entry.toStatus}
+                            </span>
+                            {entry.amount > 0 && (
+                              <span className="font-bold text-[#8A6216]">
+                                KSh {entry.amount.toLocaleString()}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-gray-600">
+                            {RECONCILIATION_METHOD_LABELS[entry.paymentMethod] || entry.paymentMethod} · Ref:{" "}
+                            <span className="font-mono font-semibold text-[#1A000A]">
+                              {entry.proofReference}
+                            </span>
+                          </p>
+                          {entry.note && (
+                            <p className="text-[11px] text-gray-500">{entry.note}</p>
+                          )}
+                          <div className="flex items-center justify-between text-[10px] text-gray-400 pt-0.5">
+                            <span>{new Date(entry.createdAt).toLocaleString()}</span>
+                            {entry.proofUrl && (
+                              <a
+                                href={entry.proofUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#9B1B5A] font-bold hover:underline"
+                              >
+                                View Proof ↗
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Rider Dispatch */}
@@ -1375,6 +1458,22 @@ export default function AdminOrderDetailPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {showReconcileModal && order && (
+        <ReconcileStatusModal
+          order={{
+            id: order.id,
+            status: order.status,
+            paidTotal: computeOrderPaidTotal(order),
+          }}
+          onClose={() => setShowReconcileModal(false)}
+          onReconciled={(entries, toStatus) => {
+            setReconciliations(entries);
+            setNotice(`Order status converted to ${toStatus} and proof recorded in the audit ledger.`);
+            void fetchOrder();
+          }}
+        />
       )}
 
       {showResolutionModal && order && (
