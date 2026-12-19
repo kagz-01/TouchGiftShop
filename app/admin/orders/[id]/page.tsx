@@ -11,6 +11,7 @@ import {
   DriverDispatchModal,
   type DispatchAssignment,
 } from "@/components/admin/DriverDispatchModal";
+import { ConciergeResolutionModal } from "@/components/admin/ConciergeResolutionModal";
 import {
   ArrowLeft,
   Package,
@@ -39,6 +40,7 @@ import {
   MessageCircle,
   Lock,
   Trash2,
+  HeartHandshake,
 } from "lucide-react";
 
 const STATUSES = [
@@ -188,6 +190,7 @@ export default function AdminOrderDetailPage() {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [riderUrl, setRiderUrl] = useState("");
   const [showDispatchModal, setShowDispatchModal] = useState(false);
+  const [showResolutionModal, setShowResolutionModal] = useState(false);
   const [reversalModal, setReversalModal] = useState<{
     mode: "failed" | "cancelled" | "refunded";
   } | null>(null);
@@ -747,6 +750,25 @@ export default function AdminOrderDetailPage() {
                     Marking an order <strong>Failed</strong> or <strong>Cancelled</strong> will not move Paystack money unless you explicitly confirm a refund.
                   </p>
                   <div className="space-y-2">
+                    {order.status !== "pending_payment" && order.status !== "refunded" && (
+                      <button
+                        type="button"
+                        onClick={() => setShowResolutionModal(true)}
+                        disabled={updating}
+                        className="w-full flex items-center gap-3 p-3 rounded-xl bg-[#9B1B5A]/10 border border-[#9B1B5A]/25 text-[#9B1B5A] hover:bg-[#9B1B5A]/15 disabled:opacity-50 transition-colors text-left min-h-[48px]"
+                      >
+                        <HeartHandshake className="w-4 h-4 shrink-0" />
+                        <span className="flex flex-col">
+                          <span className="font-semibold text-sm">
+                            Item Unavailable? Offer Concierge Swap
+                          </span>
+                          <span className="text-xs text-[#9B1B5A]/80">
+                            Let buyer swap, top up, or convert to Wallet / Gift Card (+10% bonus)
+                          </span>
+                        </span>
+                      </button>
+                    )}
+
                     {order.status !== "failed" && order.status !== "refunded" && (
                       <button
                         type="button"
@@ -1353,6 +1375,23 @@ export default function AdminOrderDetailPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {showResolutionModal && order && (
+        <ConciergeResolutionModal
+          order={{
+            id: order.id,
+            sender_name: order.sender_name,
+            sender_phone: order.sender_phone,
+            recipient_name: order.recipient_name,
+            total_amount: order.total_amount,
+            product_name: order.products?.name ?? null,
+          }}
+          onClose={() => setShowResolutionModal(false)}
+          onSaved={() => {
+            setNotice("Concierge swap & resolution link saved. Send it to the customer on WhatsApp!");
+          }}
+        />
       )}
 
       {showDispatchModal && order && (
