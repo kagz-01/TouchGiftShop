@@ -107,6 +107,7 @@ export default function CheckoutForm({
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
   const usePinDrop = deliveryMode === "recipient_pin";
   const [senderPhone, setSenderPhone] = useState("");
+  const [senderEmail, setSenderEmail] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
   const [senderCountry, setSenderCountry] = useState<string>("+254");
   const [recipientCountry, setRecipientCountry] = useState<string>("+254");
@@ -553,6 +554,8 @@ export default function CheckoutForm({
             ? `TouchGift order (${cartItems.length} items)`
             : `TouchGift order #${orderIds[0].slice(0, 8)}`,
           phoneNumber: normalizedSender,
+          email: senderEmail.trim() || undefined,
+          name: (form.get("senderName") as string) || undefined,
           preferredChannel: selectedPaymentMethod,
           walletPhone: walletVerified ? walletPhone : undefined,
           walletDiscount: walletVerified ? walletDiscount : 0,
@@ -815,6 +818,23 @@ export default function CheckoutForm({
                 ? <p className="text-xs text-red-500 mt-1.5">{senderPhoneError}</p>
                 : <p className="text-[12px] text-brand-muted mt-1.5">We auto-format common local numbers to the selected country code</p>
               }
+            </div>
+            <div>
+              <label htmlFor="co-sender-email" className="text-xs font-semibold text-brand-muted uppercase tracking-wider block mb-1.5">
+                Email for receipt &amp; updates <span className="normal-case font-normal">(optional)</span>
+              </label>
+              <input
+                id="co-sender-email"
+                name="senderEmail"
+                type="email"
+                value={senderEmail}
+                onChange={(e) => setSenderEmail(e.target.value)}
+                placeholder="e.g. amina@gmail.com"
+                className={INPUT}
+              />
+              <p className="text-[12px] text-brand-muted mt-1.5">
+                Paystack sends your payment receipt &amp; any refund updates here. Leave blank for fast M-Pesa checkout.
+              </p>
             </div>
           </div>
 

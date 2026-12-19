@@ -43,14 +43,14 @@ export function getCustomerEmail(email?: string, phone?: string): string {
   if (phone) {
     try {
       const normalized = normalizeKenyanPhone(phone);
-      return `guest+${normalized}@touchgiftshop.co.ke`;
+      return `guest+${normalized}@receipts.touchgiftshop.co.ke`;
     } catch {
       const clean = phone.replace(/\D/g, "");
-      if (clean) return `guest+${clean}@touchgiftshop.co.ke`;
+      if (clean) return `guest+${clean}@receipts.touchgiftshop.co.ke`;
     }
   }
 
-  return `guest+${Date.now()}@touchgiftshop.co.ke`;
+  return `guest+${Date.now()}@receipts.touchgiftshop.co.ke`;
 }
 
 function getPaystackSecretKey(): string {
