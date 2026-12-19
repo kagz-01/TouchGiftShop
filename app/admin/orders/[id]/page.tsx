@@ -46,7 +46,6 @@ const STATUSES = [
   { value: "wrapped", label: "Wrapped & Ready", icon: <Gift className="w-4 h-4" />, color: "bg-rose-600" },
   { value: "dispatched", label: "Dispatched", icon: <Truck className="w-4 h-4" />, color: "bg-orange-600" },
   { value: "delivered", label: "Delivered", icon: <CheckCircle className="w-4 h-4" />, color: "bg-green-600" },
-  { value: "failed", label: "Failed", icon: <AlertCircle className="w-4 h-4" />, color: "bg-red-600" },
 ];
 
 const STATUS_INDEX: Record<string, number> = {
@@ -57,6 +56,22 @@ const STATUS_INDEX: Record<string, number> = {
   delivered: 4,
   failed: -1,
 };
+
+function computeOrderPaidTotal(order: Order): number {
+  if (order.price_breakdown?.paidTotal != null && Number(order.price_breakdown.paidTotal) > 0) {
+    return Math.round(Number(order.price_breakdown.paidTotal));
+  }
+  return Math.max(
+    0,
+    Math.round(
+      Number(order.total_amount ?? 0) +
+        Number(order.shipping_fee ?? 0) -
+        Number(order.tier_discount ?? 0) -
+        Number(order.points_discount ?? 0) -
+        Number(order.gift_card_discount ?? 0)
+    )
+  );
+}
 
 const REVERSAL_ACTIONS = [
   {
@@ -173,6 +188,11 @@ export default function AdminOrderDetailPage() {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [riderUrl, setRiderUrl] = useState("");
   const [showDispatchModal, setShowDispatchModal] = useState(false);
+  const [reversalModal, setReversalModal] = useState<{
+    mode: "failed" | "cancelled" | "refunded";
+  } | null>(null);
+  const [refundViaPaystack, setRefundViaPaystack] = useState(false);
+  const [customRefundAmount, setCustomRefundAmount] = useState("");
   const [deletingOrder, setDeletingOrder] = useState(false);
   const [pinDropLink, setPinDropLink] = useState<{ url: string; wa: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -233,33 +253,57 @@ export default function AdminOrderDetailPage() {
     }
   };
 
-  const updateStatus = async (newStatus: string) => {
+  const updateStatus = async (
+    newStatus: string,
+    opts?: { issueRefund?: boolean; refundAmount?: number }
+  ) => {
     if (newStatus === "dispatched") {
       setShowDispatchModal(true);
       return;
     }
     setUpdating(true);
     setError("");
+    setNotice("");
     try {
       const res = await fetch(`/api/admin/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({
+          status: newStatus,
+          ...(opts?.issueRefund !== undefined ? { issueRefund: opts.issueRefund } : {}),
+          ...(opts?.refundAmount !== undefined ? { refundAmount: opts.refundAmount } : {}),
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || "Failed to update");
         return;
       }
-      if (REVERSAL_ACTIONS.some((a) => a.value === newStatus)) {
-        setNotice(describeReversal(data));
+      if (newStatus === "failed" || REVERSAL_ACTIONS.some((a) => a.value === newStatus)) {
+        const msg = describeReversal(data);
+        if (data.payment?.state === "failed") {
+          setError(msg);
+        } else {
+          setNotice(msg);
+        }
+      } else {
+        setNotice(`Order status updated to ${newStatus}.`);
       }
-      setOrder((prev) => (prev ? { ...prev, status: newStatus } : null));
+      setReversalModal(null);
+      await fetchOrder();
     } catch {
       setError("Something went wrong");
     } finally {
       setUpdating(false);
     }
+  };
+
+  const openReversalModal = (mode: "failed" | "cancelled" | "refunded") => {
+    if (!order) return;
+    const paidTotal = computeOrderPaidTotal(order);
+    setRefundViaPaystack(mode === "refunded");
+    setCustomRefundAmount(String(paidTotal));
+    setReversalModal({ mode });
   };
 
   const handleUploadPreDispatchPhoto = async (file: File) => {
@@ -690,41 +734,72 @@ export default function AdminOrderDetailPage() {
                 })}
               </div>
 
-              {REVERSIBLE_STATUSES.includes(order.status) && (
+              {(REVERSIBLE_STATUSES.includes(order.status) ||
+                order.status === "pending_payment" ||
+                ((order.status === "failed" || order.status === "cancelled") &&
+                  order.refund_status !== "completed" &&
+                  Boolean(order.pesapal_tracking_id))) && (
                 <div className="mt-6 pt-6 border-t border-gray-200">
                   <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                    Reverse this order
+                    Exceptions, Cancellation &amp; Refunds
                   </h3>
                   <p className="text-xs text-gray-500 mb-4">
-                    Reversing credits back any gift card balance this order used
-                    {order.gift_card_code
-                      ? ` (${order.gift_card_code}, KSh ${Number(order.gift_card_discount ?? 0).toLocaleString()}).`
-                      : "."}
+                    Marking an order <strong>Failed</strong> or <strong>Cancelled</strong> will not move Paystack money unless you explicitly confirm a refund.
                   </p>
                   <div className="space-y-2">
-                    {REVERSAL_ACTIONS.map((a) => (
+                    {order.status !== "failed" && order.status !== "refunded" && (
                       <button
-                        key={a.value}
-                        onClick={() => {
-                          const warn =
-                            `Reverse order ${order.id.slice(0, 8)}?\n\n` +
-                            `Status becomes "${a.value}".` +
-                            (order.gift_card_code
-                              ? `\nGift card ${order.gift_card_code} will be credited back KSh ${Number(order.gift_card_discount ?? 0).toLocaleString()}.`
-                              : "") +
-                            "\n\nThis cannot be undone from here.";
-                          if (window.confirm(warn)) updateStatus(a.value);
-                        }}
+                        type="button"
+                        onClick={() => openReversalModal("failed")}
                         disabled={updating}
-                        className={`w-full flex items-center gap-3 p-3 rounded-xl ${a.color} text-white hover:opacity-90 disabled:opacity-50 transition-opacity text-left min-h-[48px]`}
+                        className="w-full flex items-center gap-3 p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 hover:bg-red-100 disabled:opacity-50 transition-colors text-left min-h-[48px]"
                       >
-                        {a.icon}
+                        <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
                         <span className="flex flex-col">
-                          <span className="font-semibold text-sm">{a.label}</span>
-                          <span className="text-xs opacity-80">{a.hint}</span>
+                          <span className="font-semibold text-sm">Mark as Failed</span>
+                          <span className="text-xs text-red-700/80">
+                            Status only · Does not move Paystack funds
+                          </span>
                         </span>
                       </button>
-                    ))}
+                    )}
+
+                    {order.status !== "cancelled" && order.status !== "refunded" && (
+                      <button
+                        type="button"
+                        onClick={() => openReversalModal("cancelled")}
+                        disabled={updating}
+                        className="w-full flex items-center gap-3 p-3 rounded-xl bg-stone-100 border border-stone-200 text-gray-800 hover:bg-stone-200 disabled:opacity-50 transition-colors text-left min-h-[48px]"
+                      >
+                        <XCircle className="w-4 h-4 shrink-0 text-gray-600" />
+                        <span className="flex flex-col">
+                          <span className="font-semibold text-sm">Cancel Order</span>
+                          <span className="text-xs text-gray-600">
+                            Choose whether to cancel only or also refund via Paystack
+                          </span>
+                        </span>
+                      </button>
+                    )}
+
+                    {order.status !== "pending_payment" &&
+                      order.refund_status !== "completed" && (
+                        <button
+                          type="button"
+                          onClick={() => openReversalModal("refunded")}
+                          disabled={updating}
+                          className="w-full flex items-center gap-3 p-3 rounded-xl bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 transition-colors text-left min-h-[48px]"
+                        >
+                          <RotateCcw className="w-4 h-4 shrink-0" />
+                          <span className="flex flex-col">
+                            <span className="font-semibold text-sm">
+                              Issue Paystack Refund (KSh {computeOrderPaidTotal(order).toLocaleString()})
+                            </span>
+                            <span className="text-xs text-amber-100">
+                              Returns items + shipping + wrapping minus discounts
+                            </span>
+                          </span>
+                        </button>
+                      )}
                   </div>
                 </div>
               )}
@@ -1089,6 +1164,196 @@ export default function AdminOrderDetailPage() {
           </div>
         </div>
       </div>
+
+      {reversalModal && order && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-stone-200 max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                  Order #{order.id.slice(0, 8)}
+                </p>
+                <h3 className="font-display text-lg font-bold text-[#1A000A]">
+                  {reversalModal.mode === "failed"
+                    ? "Mark Order as Failed?"
+                    : reversalModal.mode === "cancelled"
+                    ? "Cancel Order"
+                    : "Confirm Paystack Refund"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReversalModal(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:bg-stone-100 hover:text-gray-700"
+                aria-label="Close modal"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            {reversalModal.mode === "failed" && (
+              <div className="rounded-xl bg-stone-50 border border-stone-200 p-3.5 text-xs text-gray-700 leading-relaxed">
+                <p className="font-semibold text-[#1A000A] mb-1">No money will be moved</p>
+                <p>
+                  This only updates the order status to <strong>Failed</strong>. Paystack will{" "}
+                  <strong>not</strong> be asked to refund the customer automatically. If you need
+                  to return money later, use <strong>Issue Paystack Refund</strong>.
+                </p>
+              </div>
+            )}
+
+            {reversalModal.mode === "cancelled" && (
+              <div className="space-y-3">
+                <p className="text-xs text-gray-600">
+                  Choose whether cancelling this order should also trigger a real-money Paystack
+                  refund:
+                </p>
+                <label className="flex items-start gap-3 p-3 rounded-xl border border-stone-200 cursor-pointer hover:bg-stone-50">
+                  <input
+                    type="radio"
+                    name="cancelRefundMode"
+                    checked={!refundViaPaystack}
+                    onChange={() => setRefundViaPaystack(false)}
+                    className="mt-0.5 accent-[#9B1B5A]"
+                  />
+                  <span className="text-xs">
+                    <span className="block font-bold text-[#1A000A]">
+                      Cancel only (keep payment / settle offline)
+                    </span>
+                    <span className="text-gray-500">
+                      Marks order cancelled without calling Paystack.
+                    </span>
+                  </span>
+                </label>
+                {order.status !== "pending_payment" && order.refund_status !== "completed" && (
+                  <label className="flex items-start gap-3 p-3 rounded-xl border border-amber-200 bg-amber-50/50 cursor-pointer hover:bg-amber-50">
+                    <input
+                      type="radio"
+                      name="cancelRefundMode"
+                      checked={refundViaPaystack}
+                      onChange={() => setRefundViaPaystack(true)}
+                      className="mt-0.5 accent-amber-600"
+                    />
+                    <span className="text-xs">
+                      <span className="block font-bold text-amber-950">
+                        Cancel &amp; refund KSh {computeOrderPaidTotal(order).toLocaleString()} via Paystack
+                      </span>
+                      <span className="text-amber-800">
+                        Includes items + shipping + wrapping minus discounts.
+                      </span>
+                    </span>
+                  </label>
+                )}
+              </div>
+            )}
+
+            {(reversalModal.mode === "refunded" ||
+              (reversalModal.mode === "cancelled" && refundViaPaystack)) && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 space-y-2.5 text-xs">
+                <div className="flex justify-between text-amber-900">
+                  <span>Items subtotal</span>
+                  <span className="font-semibold">KSh {Number(order.total_amount).toLocaleString()}</span>
+                </div>
+                {Number(order.shipping_fee) > 0 && (
+                  <div className="flex justify-between text-amber-900">
+                    <span>Delivery / Shipping fee</span>
+                    <span className="font-semibold">+ KSh {Number(order.shipping_fee).toLocaleString()}</span>
+                  </div>
+                )}
+                {Number(order.price_breakdown?.wrappingCost ?? 0) > 0 && (
+                  <div className="flex justify-between text-amber-900">
+                    <span>Gift wrapping</span>
+                    <span className="font-semibold">
+                      + KSh {Number(order.price_breakdown?.wrappingCost ?? 0).toLocaleString()}
+                    </span>
+                  </div>
+                )}
+                {Number(order.tier_discount ?? 0) +
+                  Number(order.points_discount ?? 0) +
+                  Number(order.gift_card_discount ?? 0) >
+                  0 && (
+                  <div className="flex justify-between text-emerald-800">
+                    <span>Discounts / Gift card</span>
+                    <span className="font-semibold">
+                      - KSh{" "}
+                      {(
+                        Number(order.tier_discount ?? 0) +
+                        Number(order.points_discount ?? 0) +
+                        Number(order.gift_card_discount ?? 0)
+                      ).toLocaleString()}
+                    </span>
+                  </div>
+                )}
+                <div className="pt-2 border-t border-amber-200 flex items-center justify-between gap-3">
+                  <label htmlFor="refund-amount-input" className="font-bold text-amber-950">
+                    Refund amount (KES)
+                  </label>
+                  <input
+                    id="refund-amount-input"
+                    type="number"
+                    min={1}
+                    max={computeOrderPaidTotal(order) || undefined}
+                    value={customRefundAmount}
+                    onChange={(e) => setCustomRefundAmount(e.target.value)}
+                    className="w-32 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-right font-bold text-[#1A000A] focus:outline-none focus:border-[#9B1B5A]"
+                  />
+                </div>
+                <p className="text-[11px] text-amber-900 leading-relaxed">
+                  Paystack will immediately queue this refund back to the customer&apos;s M-Pesa/card.
+                </p>
+              </div>
+            )}
+
+            {order.gift_card_code && Number(order.gift_card_discount ?? 0) > 0 && (
+              <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                Gift card <strong>{order.gift_card_code}</strong> will also be credited back{" "}
+                <strong>KSh {Number(order.gift_card_discount).toLocaleString()}</strong>.
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={updating}
+                onClick={() => setReversalModal(null)}
+                className="px-4 py-2 rounded-xl border border-stone-200 text-xs font-bold text-gray-700 hover:bg-stone-50"
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                disabled={updating}
+                onClick={() => {
+                  const parsedAmount = Number(customRefundAmount);
+                  const shouldRefund =
+                    reversalModal.mode === "refunded" ||
+                    (reversalModal.mode === "cancelled" && refundViaPaystack);
+                  void updateStatus(reversalModal.mode, {
+                    issueRefund: shouldRefund,
+                    ...(shouldRefund && Number.isFinite(parsedAmount) && parsedAmount > 0
+                      ? { refundAmount: Math.round(parsedAmount) }
+                      : {}),
+                  });
+                }}
+                className={`px-4 py-2 rounded-xl text-xs font-bold text-white inline-flex items-center gap-2 disabled:opacity-50 ${
+                  reversalModal.mode === "failed"
+                    ? "bg-red-600 hover:bg-red-700"
+                    : reversalModal.mode === "refunded" || refundViaPaystack
+                    ? "bg-amber-600 hover:bg-amber-700"
+                    : "bg-gray-800 hover:bg-gray-900"
+                }`}
+              >
+                {updating && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {reversalModal.mode === "failed"
+                  ? "Confirm Failed"
+                  : reversalModal.mode === "cancelled" && !refundViaPaystack
+                  ? "Confirm Cancel Only"
+                  : `Confirm Refund (KSh ${Number(customRefundAmount || 0).toLocaleString()})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showDispatchModal && order && (
         <DriverDispatchModal

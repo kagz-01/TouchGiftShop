@@ -24,7 +24,8 @@ type PaymentOutcome =
  */
 async function refundOrderPayment(
   orderId: string,
-  status: string
+  status: string,
+  customAmount?: number
 ): Promise<PaymentOutcome> {
   const record = async (
     state: PaymentOutcome["state"],
@@ -43,13 +44,15 @@ async function refundOrderPayment(
 
   const { data: order } = await supabase
     .from("orders")
-    .select("total_amount, pesapal_tracking_id, refund_status")
+    .select(
+      "total_amount, shipping_fee, tier_discount, points_discount, gift_card_discount, pesapal_tracking_id, refund_status"
+    )
     .eq("id", orderId)
     .maybeSingle();
 
   if (!order) return { state: "skipped", message: "Order not found" };
 
-  if (order.refund_status === "completed") {
+  if (order.refund_status === "completed" && !(customAmount && customAmount > 0)) {
     return { state: "skipped", message: "Already refunded" };
   }
 
@@ -74,9 +77,27 @@ async function refundOrderPayment(
     );
   }
 
-  const amount = Number(order.total_amount);
+  const breakdown = await getOrderBreakdown(orderId);
+  const computedFallback = Math.max(
+    0,
+    Math.round(
+      Number(order.total_amount ?? 0) +
+        Number(order.shipping_fee ?? 0) -
+        Number(order.tier_discount ?? 0) -
+        Number(order.points_discount ?? 0) -
+        Number(order.gift_card_discount ?? 0)
+    )
+  );
+  const fullPaidAmount =
+    breakdown?.paidTotal != null && Number(breakdown.paidTotal) > 0
+      ? Math.round(Number(breakdown.paidTotal))
+      : computedFallback;
+
+  const amount =
+    customAmount && customAmount > 0 ? Math.round(customAmount) : fullPaidAmount;
+
   if (!(amount > 0)) {
-    return record("not_supported", "Order total is zero; nothing to refund.");
+    return record("not_supported", "Order paid total is zero; nothing to refund.");
   }
 
   try {
@@ -88,8 +109,14 @@ async function refundOrderPayment(
     );
 
     if (result.success) {
-      console.log(`[admin] Paystack refund submitted for order ${orderId}: ${amount}`);
-      return await record("completed", result.message);
+      console.log(`[admin] Paystack refund submitted for order ${orderId}: KES ${amount}`);
+      await recordAdminAudit({
+        action: "order.refund",
+        entity_type: "order",
+        entity_id: orderId,
+        summary: `Paystack refund of KES ${amount.toLocaleString()} submitted for order #${orderId.slice(0, 8)} (${status})`,
+      });
+      return await record("completed", `${result.message} (KES ${amount.toLocaleString()})`);
     }
 
     console.error(`[admin] Paystack refund rejected for order ${orderId}: ${result.message}`);
@@ -149,6 +176,12 @@ export async function PATCH(
 
   const body = await req.json();
   const status = typeof body.status === "string" ? body.status : undefined;
+  const issueRefund =
+    typeof body.issueRefund === "boolean" ? body.issueRefund : undefined;
+  const refundAmount =
+    typeof body.refundAmount === "number" && Number.isFinite(body.refundAmount) && body.refundAmount > 0
+      ? body.refundAmount
+      : undefined;
   const preDispatchPhotoUrl =
     typeof body.pre_dispatch_photo_url === "string"
       ? body.pre_dispatch_photo_url.trim()
@@ -266,7 +299,33 @@ export async function PATCH(
       );
     }
 
-    payment = await refundOrderPayment(params.id, status);
+    // Never auto-refund Paystack when marking an order as "failed" or when it was never paid.
+    // "cancelled" only triggers a Paystack refund if explicitly requested (issueRefund: true).
+    // "refunded" triggers a Paystack refund unless explicitly skipped (issueRefund: false).
+    const wasPaid = previous.status !== "pending_payment";
+    const shouldTriggerPaystackRefund =
+      wasPaid &&
+      ((status === "refunded" && issueRefund !== false) ||
+        (status === "cancelled" && issueRefund === true));
+
+    if (status === "failed") {
+      payment = {
+        state: "skipped",
+        message: "Marked as failed without moving Paystack funds. Use 'Issue Refund' if you need to return money.",
+      };
+    } else if (!wasPaid && (status === "refunded" || (status === "cancelled" && issueRefund === true))) {
+      payment = {
+        state: "skipped",
+        message: "Order was unpaid (pending_payment); no Paystack refund needed.",
+      };
+    } else if (status === "cancelled" && issueRefund !== true) {
+      payment = {
+        state: "skipped",
+        message: "Order cancelled without Paystack refund (no money moved).",
+      };
+    } else if (shouldTriggerPaystackRefund) {
+      payment = await refundOrderPayment(params.id, status, refundAmount);
+    }
   }
 
   return NextResponse.json({ success: true, giftCardRestored: restored, payment });
